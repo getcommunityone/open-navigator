@@ -9,11 +9,12 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Play } from 'lucide-react'
 import { fetchReels, type ReelList } from '../../api/reels'
 import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
-import { archiveStill, isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
+import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import { formatDateOnly } from '../../lib/dates'
 import { addressPlace, feedView } from '../../utils/feed'
 import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, viralBadgeLabel, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
 import { useReaderFollows } from '../feed/useReaderFollows'
+import { fileStill } from './clipStill'
 import { visibleStripReels } from './missingStill'
 import { clipsOf, followQuery } from './useReels'
 
@@ -50,7 +51,13 @@ export function clipOutcome(reel: Pick<Reel, 'outcome' | 'voteYes' | 'voteNo'>):
   return tally ? `${reel.outcome} ${tally}` : reel.outcome
 }
 
-const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg` : reel.player === 'file' ? archiveStill(reel.mediaUrl) : null)
+const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg` : fileStill(reel))
+/** What the clip is about, over its picture. A topic clip's headline is its topic already, so it has the body's name. "Viral" has a badge of its own. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const clipTag = (reel: Pick<Reel, 'kind' | 'bodyName' | 'topics'>): string | null =>
+  (reel.kind === 'topic' ? reel.bodyName : reel.topics.find((t) => t.name !== 'Viral')?.name) || null
+/** A longer headline is harder to read in capitals. */
+const MOST_CAPITALS = 45
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
 // A decision clip's headline is our summary and is named as one; topic and viral clips use their own headlines.
 const clipName = (r: Reel) => [r.place, r.kind === 'decision' ? `Clip: Summary: ${r.headline}` : `Clip: ${r.headline}`, r.kind === 'viral' ? viralBadgeLabel(r.viralViewCount) : clipOutcome(r)].filter(Boolean).join(', ')
@@ -59,6 +66,8 @@ const frame = 'relative block aspect-[4/5] min-[640px]:aspect-[3/5] overflow-hid
 
 function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; named: boolean; onMissing?: () => void }) {
   const outcome = clipOutcome(reel)
+  const tag = clipTag(reel)
+  const place = named ? reel.place : ''
   const date = reel.date ? formatDateOnly(reel.date, CLIP_DATE) : null
   const src = still(reel)
   return (
@@ -79,14 +88,19 @@ function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; name
             }}
           />
         )}
-        <Play size={18} fill="currentColor" aria-hidden="true" className="absolute left-2.5 top-2.5 text-white drop-shadow" />
-        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-2.5 pb-2.5 pt-10 text-white">
+        {/* The look of the reels we export (#6044, #6055): the topic, the place and the date on teal, the headline in dark boxes. */}
+        <span className="absolute inset-x-0 top-0 bg-gradient-to-b from-[#115e59] via-[#115e59]/90 to-transparent px-2.5 pb-8 pt-2.5 text-white">
+          <Play size={18} fill="currentColor" aria-hidden="true" className="float-right ml-1.5" />
+          {tag && <span className="line-clamp-2 text-xs font-extrabold uppercase leading-tight tracking-wide text-[#99f6e4]" data-testid="strip-clip-tag">{tag}</span>}
+          {(place || date) && <span className="mt-0.5 block text-xs font-semibold leading-tight">{place && date ? `${place} · ` : place}{date && <span className="whitespace-nowrap">{date}</span>}</span>}
+        </span>
+        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-2.5 pb-3 pt-10 text-white">
           {reel.kind === 'viral'
-            ? <span className="mb-1 inline-block rounded bg-amber-300 px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900" data-testid="strip-viral-badge">{viralBadgeLabel(reel.viralViewCount)}</span>
-            : outcome && <span className="mb-1 inline-block rounded bg-white px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900">{outcome}</span>}
-          <span className="line-clamp-3 text-sm font-bold leading-snug min-[640px]:line-clamp-5">{reel.headline}</span>
-          {named && reel.place && <span className="mt-1 line-clamp-1 text-xs font-semibold">{reel.place}</span>}
-          {date && <span className="mt-0.5 block text-xs">{date}</span>}
+            ? <span className="mb-1.5 inline-block rounded bg-amber-300 px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900" data-testid="strip-viral-badge">{viralBadgeLabel(reel.viralViewCount)}</span>
+            : outcome && <span className="mb-1.5 inline-block rounded bg-white px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900">{outcome}</span>}
+          <span className="line-clamp-4 text-sm leading-[1.55] min-[640px]:line-clamp-5">
+            <span className={`box-decoration-clone bg-[#04181a]/90 px-1.5 py-0.5 font-extrabold ${reel.headline.length <= MOST_CAPITALS ? 'uppercase' : ''}`}>{reel.headline}</span>
+          </span>
         </span>
       </Link>
     </li>

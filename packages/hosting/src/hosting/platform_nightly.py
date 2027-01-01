@@ -8,6 +8,7 @@ They arrived only when a person started the platform reader. This command runs f
 2. **The text** of the agendas and minutes those meetings link to: ``scrapers.platforms.doctext``, first ``--upcoming`` (the
    agendas of coming meetings, soonest first), then ``--days 60``. What is already read isn't fetched again.
 3. **The items**: ``scrapers.platforms.agenda_items`` picks up to three items from each new agenda's text, by rules.
+   Then ``ingestion.meetings.reel_stills`` takes one still frame for each new Reels clip on a city's own portal (#6055).
 4. ``dbt parse``, refuse if any model in ``NIGHTLY_MODELS`` is tagged ``protected_after_drop``, count their rows,
    ``dbt build --select <NIGHTLY_MODELS>`` through ``hosting.dbt_guard`` (which republishes the ``public`` views), and
    count again. A table that lost more than 10% of its rows is reported as a failure.
@@ -79,11 +80,13 @@ MAX_MINUTES = 100.0
 READ_GRACE_MINUTES = 10.0
 
 #: The steps between the read and the build: name, minutes it may take, module and options. The commands are the ones
-#: measured in #5814: about 4,500 files an hour. Neither asks a paid model anything.
+#: measured in #5814: about 4,500 files an hour. None asks a paid model anything.
 TEXT_STEPS: tuple[tuple[str, float, tuple[str, ...]], ...] = (
     ("text_upcoming", 15.0, ("scrapers.platforms.doctext", "--upcoming", "--concurrency", "12")),
     ("text_recent", 30.0, ("scrapers.platforms.doctext", "--days", "60", "--concurrency", "12")),
     ("items", 10.0, ("scrapers.platforms.agenda_items", "--workers", "4")),
+    # The pictures of Reels clips on a city's own portal (#6055), about 15 seconds each; topic-nightly then builds reel_still.
+    ("stills", 5.0, ("ingestion.meetings.reel_stills", "--limit", "15")),
 )
 #: Exit code this job gives a step it stopped at its time limit.
 OUT_OF_TIME = -1
