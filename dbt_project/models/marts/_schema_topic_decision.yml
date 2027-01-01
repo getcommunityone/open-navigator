@@ -1,0 +1,413 @@
+version: 2
+
+models:
+  - name: topic_decision
+    description: >
+      One row per (topic, decision) a local meeting took on a curated topic (#6040): debated decisions (event_decision),
+      items taken up without debate (event_uncontested_item) and votes Open Publica records (openpublica_meeting_vote)
+      whose headline names the topic. A decision on two topics is two rows, so never add topics up. Items only noted,
+      discussed or announced, school board recordings and recordings that aren't a meeting are left out. Data centers keep
+      their own rules; data_center_decision is this table's data center rows. Not served yet (no serving tag).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      indexes:
+        - columns: ["topic_id", "state_code", "meeting_date desc"]
+          type: btree
+        - columns: ["decision_id"]
+          type: btree
+    constraints:
+      - type: foreign_key
+        columns: [event_meeting_id]
+        to: ref('event_meeting')
+        to_columns: [event_meeting_id]
+    columns:
+      - name: topic_decision_id
+        description: "Primary key: md5 of topic_id and decision_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+      - name: topic_id
+        description: "The curated topic the headline names (seed curated_topics). FK civicsearch_topic."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        tests:
+          - relationships:
+              to: ref('curated_topics')
+              field: topic_id
+      - name: decision_id
+        description: "The source row's id: event_decision_id, event_uncontested_item_id or openpublica_meeting_vote_id. One decision has a row for each topic it names. No key: it points at three tables, and event_decision is partitioned."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: event_meeting_id
+        description: "FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint. Null for Open Publica rows (#2904)."
+        data_type: integer
+        tests:
+          - relationships:
+              to: ref('event_meeting')
+              field: event_meeting_id
+      - name: contested
+        description: "true: debated (event_decision); false: taken up without debate (event_uncontested_item)."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: item_id
+        description: "The item's id within the analysis (D001 for a decision, U001 for an uncontested item)."
+        data_type: text
+      - name: headline
+        description: "What was decided, as the analysis wrote it."
+        data_type: text
+      - name: outcome
+        description: "Approved / Denied / Tabled ..., as extracted; null when not stated."
+        data_type: text
+      - name: votes_for
+        description: "Yes votes, only for a contested decision whose tally has both yes and no as whole numbers; else null (never 0 for unknown)."
+        data_type: integer
+      - name: votes_against
+        description: "No votes, under the same rule as votes_for."
+        data_type: integer
+      - name: vote_text
+        description: "An uncontested item's vote as said (voice vote, 5-0, unanimous); null for contested decisions and when not stated."
+        data_type: text
+      - name: vote_side
+        description: "#1290: data centers only, null for every other topic: which way a recorded vote went for the data center ('for' / 'against'), only when the tally records both a yes and a no count; null otherwise and on a tie. A passed motion to pause, ban or prohibit, or a denial, is 'against'; any other passed motion is 'for'; a failed one is the opposite. Keyword reading of the item's own words (development/story-stance-evidence.md)."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['for', 'against']
+      - name: meeting_date
+        description: "Date of the meeting; null when unknown or later than the load date."
+        data_type: date
+      - name: jurisdiction_name
+        description: "Jurisdiction of the meeting."
+        data_type: text
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: video_id
+        description: "YouTube id of the meeting recording."
+        data_type: text
+      - name: video_url
+        description: "Link to the meeting recording."
+        data_type: text
+      - name: decision_url
+        description: "Site path of the decision's page (/decisions/:id); contested decisions only, since uncontested items have no page."
+        data_type: text
+      - name: source
+        description: "#2904: 'youtube' (our analysis of a recording) or 'openpublica' (a vote Open Publica records, from openpublica_meeting_vote)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: meeting_id
+        description: "Open Publica meeting id (FK meeting_openpublica); null for YouTube rows."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
+        constraints:
+          - type: foreign_key
+            to: ref('meeting_openpublica')
+            to_columns: [meeting_id]
+
+unit_tests:
+  # #6040: which decisions count for a topic, and which are left out.
+  - name: topic_decision_matches_topics_and_leaves_out_non_decisions
+    model: topic_decision
+    given:
+      - input: ref('curated_topics')
+        rows:
+          - {topic_id: 100001, keywords: 'data center'}
+          - {topic_id: 100101, keywords: 'adu|accessory dwelling'}
+          - {topic_id: 100110, keywords: 'solar farm'}
+          - {topic_id: 100115, keywords: 'liquor license'}
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select id as analysis_id from unnest(array[1, 2, 3]) as id
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select id as analysis_source_id, 'vid' || id as video_id, id as event_meeting_id from unnest(array[1, 2, 3, 4]) as id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select id as event_meeting_id, 'vid' || id as video_id, '2026-06-01'::text as meeting_date, null::text as event_date,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code, 'Alabama'::text as state,
+                 '2026-06-02'::timestamp as extracted_at
+          from unnest(array[1, 2, 3, 4]) as id
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select id as event_decision_id, meeting as analysis_id, id as decision_id, headline, outcome,
+                 tally::jsonb as vote_tally, '2026-06-02'::timestamp as extracted_at
+          from (values
+            ('two_topics', 1, 'Solar farm and ADU ordinance', 'Approved', '{"yes": 4, "no": 1}'),
+            ('inside_a_word', 1, 'Graduation ceremony', 'Approved', null),
+            ('only_discussed', 1, 'Solar farm update', 'Discussed', null),
+            ('discussed_and_approved', 1, 'Solar farm lease', 'Discussed and approved', '{"yes": "most", "no": 1}'),
+            ('comment_heading', 1, 'Public comment: solar farm', 'Approved', null),
+            ('license', 1, 'Liquor license for a cafe', 'Denied', null),
+            ('school_board', 2, 'Solar farm lease', 'Approved', null),
+            ('not_a_meeting', 3, 'Solar farm lease', 'Approved', null),
+            ('superseded', 4, 'Solar farm lease', 'Approved', null)
+          ) as d(id, meeting, headline, outcome, tally)
+      - input: ref('event_uncontested_item')
+        format: sql
+        rows: |
+          select id as event_uncontested_item_id, 1 as event_meeting_id, id as item_id, headline, 'Approved'::text as outcome,
+                 vote
+          from (values
+            ('same_action', 'Approve liquor license for a cafe', '5-0'),
+            ('own_action', 'Accessory dwelling fee schedule', 'voice vote')
+          ) as u(id, headline, vote)
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as meeting_id, null::text as meeting_key,
+                 null::text as item_label, null::text as outcome, null::integer as votes_for,
+                 null::integer as votes_against, null::date as meeting_date, null::text as jurisdiction_name,
+                 null::text as state_code, null::text as video_url where false
+      - input: ref('openpublica_meeting_vote')
+        rows:
+          - {openpublica_meeting_vote_id: op_kept, meeting_id: m1, item_label: Solar farm permit, outcome: approved, yes_count: 5, no_count: 2}
+          - {openpublica_meeting_vote_id: op_one_count, meeting_id: m1, item_label: ADU rules, outcome: approved, yes_count: 5, no_count: null}
+          - {openpublica_meeting_vote_id: op_read_by_us, meeting_id: m2, item_label: Solar farm permit, outcome: approved, yes_count: 5, no_count: 2}
+          - {openpublica_meeting_vote_id: op_school, meeting_id: m3, item_label: Solar farm permit, outcome: approved, yes_count: 5, no_count: 2}
+      - input: ref('meeting_openpublica')
+        rows:
+          - {meeting_id: m1, video_id: null, state_code: GA, jurisdiction_name: Camden County, meeting_date: '2026-05-01', video_url: null, openpublica_url: 'https://www.openpublica.com/meetings/m1'}
+          - {meeting_id: m2, video_id: vid1, state_code: AL, jurisdiction_name: Mobile, meeting_date: '2026-06-01', video_url: null, openpublica_url: 'https://www.openpublica.com/meetings/m2'}
+          - {meeting_id: m3, video_id: null, state_code: TX, jurisdiction_name: Austin, meeting_date: '2026-05-01', video_url: null, openpublica_url: 'https://www.openpublica.com/meetings/m3'}
+      - input: ref('int_school_board_recording')
+        rows:
+          - {video_id: vid2}
+          - {video_id: 'openpublica:m3'}
+      - input: ref('int_not_a_meeting_recording')
+        rows:
+          - {video_id: vid3}
+    expect:
+      rows:
+        - {topic_id: 100101, decision_id: two_topics, contested: true, votes_for: 4, votes_against: 1, vote_side: null, source: youtube}
+        - {topic_id: 100110, decision_id: two_topics, contested: true, votes_for: 4, votes_against: 1, vote_side: null, source: youtube}
+        - {topic_id: 100110, decision_id: discussed_and_approved, contested: true, votes_for: null, votes_against: null, vote_side: null, source: youtube}
+        - {topic_id: 100115, decision_id: license, contested: true, votes_for: null, votes_against: null, vote_side: null, source: youtube}
+        - {topic_id: 100101, decision_id: own_action, contested: false, votes_for: null, votes_against: null, vote_side: null, source: youtube}
+        - {topic_id: 100110, decision_id: op_kept, contested: true, votes_for: 5, votes_against: 2, vote_side: null, source: openpublica}
+        - {topic_id: 100101, decision_id: op_one_count, contested: false, votes_for: null, votes_against: null, vote_side: null, source: openpublica}
+
+  # #2904: Open Publica votes become decision rows, keyed by the vote id, with no event_meeting_id.
+  - name: topic_decision_dc_openpublica_votes
+    model: topic_decision
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select null::integer as analysis_id where false
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select null::integer as analysis_source_id, null::text as video_id,
+                 null::integer as event_meeting_id where false
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select null::integer as event_meeting_id, null::text as video_id, null::text as meeting_date,
+                 null::text as event_date, null::text as jurisdiction_name, null::text as state_code,
+                 null::text as state, null::timestamp as extracted_at where false
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select null::text as event_decision_id, null::integer as analysis_id, null::text as decision_id,
+                 null::text as headline, null::text as decision_statement, null::text as outcome,
+                 null::jsonb as vote_tally, null::timestamp as extracted_at where false
+      - input: ref('event_uncontested_item')
+        format: sql
+        rows: |
+          select null::text as event_uncontested_item_id, null::integer as event_meeting_id, null::text as item_id,
+                 null::text as headline, null::text as outcome, null::text as vote where false
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select 'v1'::text as openpublica_meeting_vote_id, 'm1'::text as meeting_id, 'openpublica:m1'::text as meeting_key,
+                 'Data center rezoning'::text as item_label, 'approved'::text as outcome, 5::integer as votes_for,
+                 2::integer as votes_against, '2026-06-01'::date as meeting_date, 'Mobile'::text as jurisdiction_name,
+                 'AL'::text as state_code, 'https://www.openpublica.com/meetings/m1'::text as video_url
+          union all
+          select 'v2', 'm1', 'openpublica:m1', 'Data center moratorium', 'approved', 4, 0, '2026-06-01'::date, 'Mobile', 'AL',
+                 'https://www.openpublica.com/meetings/m1'
+      - input: ref('curated_topics')
+        rows:
+          - {topic_id: 100001, keywords: 'data center|hyperscale'}
+      - input: ref('openpublica_meeting_vote')
+        rows: []
+      - input: ref('meeting_openpublica')
+        rows: []
+      - input: ref('int_school_board_recording')
+        rows: []
+      - input: ref('int_not_a_meeting_recording')
+        rows: []
+    expect:
+      rows:
+        - {topic_id: 100001, decision_id: v1, event_meeting_id: null, contested: true, votes_for: 5, votes_against: 2,
+           vote_side: for, video_id: "openpublica:m1", source: openpublica, meeting_id: m1, state_code: AL, state: Alabama}
+        - {topic_id: 100001, decision_id: v2, event_meeting_id: null, contested: false, votes_for: 4, votes_against: 0,
+           vote_side: against, video_id: "openpublica:m1", source: openpublica, meeting_id: m1, state_code: AL,
+           state: Alabama}
+
+  # #2695: event_decision.analysis_id is the stable meeting id. The preferred bronze
+  # analysis (9000) maps to meeting 50 and video goodvid. A decision stored under the
+  # bronze id is not that meeting.
+  - name: topic_decision_dc_uses_the_meeting_from_the_key
+    model: topic_decision
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_id
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'goodvid'::text as video_id,
+                 '2026-06-01'::text as meeting_date, '2026-06-01'::text as event_date,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code,
+                 'Alabama'::text as state, '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 9000, 'wrongvid', '2026-06-01', '2026-06-01', 'Mobile', 'AL', 'Alabama',
+                 '2026-06-02 00:00:00'::timestamp
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select 'd-meeting'::text as event_decision_id, 50::integer as analysis_id, 'D001'::text as decision_id,
+                 'Approve data center rezoning'::text as headline, 'Rezone for a data center'::text as decision_statement,
+                 'approved'::text as outcome, '{"yes": 4, "no": 1}'::jsonb as vote_tally,
+                 '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 'd-bronze', 9000, 'D001', 'Approve data center rezoning', 'Rezone for a data center',
+                 'approved', '{"yes": 9, "no": 0}'::jsonb, '2026-06-02 00:00:00'::timestamp
+      - input: ref('event_uncontested_item')
+        format: sql
+        rows: |
+          select null::text as event_uncontested_item_id, null::integer as event_meeting_id, null::text as item_id,
+                 null::text as headline, null::text as outcome, null::text as vote where false
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as meeting_id, null::text as meeting_key,
+                 null::text as item_label, null::text as outcome, null::integer as votes_for,
+                 null::integer as votes_against, null::date as meeting_date, null::text as jurisdiction_name,
+                 null::text as state_code, null::text as video_url where false
+      - input: ref('curated_topics')
+        rows:
+          - {topic_id: 100001, keywords: 'data center|hyperscale'}
+      - input: ref('openpublica_meeting_vote')
+        rows: []
+      - input: ref('meeting_openpublica')
+        rows: []
+      - input: ref('int_school_board_recording')
+        rows: []
+      - input: ref('int_not_a_meeting_recording')
+        rows: []
+    expect:
+      rows:
+        - {topic_id: 100001, decision_id: d-meeting, event_meeting_id: 50, video_id: goodvid, votes_for: 4, votes_against: 1, source: youtube}
+
+  - name: topic_decision_dc_counts_actions_only
+    model: topic_decision
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_id
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'goodvid'::text as video_id,
+                 '2026-06-01'::text as meeting_date, '2026-06-01'::text as event_date,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code,
+                 'Alabama'::text as state, '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 9000, 'wrongvid', '2026-06-01', '2026-06-01', 'Mobile', 'AL', 'Alabama',
+                 '2026-06-02 00:00:00'::timestamp
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select id as event_decision_id, 50 as analysis_id, id as decision_id, headline, decision_statement, outcome,
+                 null::jsonb as vote_tally, '2026-06-02'::timestamp as extracted_at
+          from (values
+            ('d1', 'Candidate Rose on Representing', 'Data center proposal', 'Approved'),
+            ('d2', 'Water Commission Advocates', 'Data centers use water', 'Approved'),
+            ('d3', 'Public Comment: Data Centers and Taxes', null, 'Noted'),
+            ('d4', 'Data center policy', null, 'Discussion'),
+            ('d5', 'Data center zoning', null, 'Public Comment'),
+            ('d6', 'Data center rezoning', null, 'Approved'),
+            ('d7', 'Data center ordinance', null, 'Rejected'),
+            ('d8', 'Amend data center ordinance on consent agenda', null, 'Passed'),
+            ('d9', 'Approve contract with developer to build data center', null, 'Approved'),
+            ('d10', 'Public comment rules for data centers', null, 'Adopted'),
+            ('d11', 'Public Comment: Data Centers and Taxes', null, null),
+            ('d12', 'Purchase land for facility with Acme Data Center', null, 'Approved')
+          ) as d(id, headline, decision_statement, outcome)
+      - input: ref('event_uncontested_item')
+        format: sql
+        rows: |
+          select id as event_uncontested_item_id, 50 as event_meeting_id, id as item_id,
+                 headline, outcome, null::text as vote
+          from (values
+            ('u1', 'Procure Off-site Data Backup System from Cspire Data Center', 'Approved'),
+            ('u2', 'Agenda order changed: data center and accessory structure items swapped', 'Approved'),
+            ('u3', 'Hyperscale moratorium', 'Adopted')
+          ) as u(id, headline, outcome)
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as meeting_id, null::text as meeting_key,
+                 null::text as item_label, null::text as outcome, null::integer as votes_for,
+                 null::integer as votes_against, null::date as meeting_date, null::text as jurisdiction_name,
+                 null::text as state_code, null::text as video_url where false
+      - input: ref('curated_topics')
+        rows:
+          - {topic_id: 100001, keywords: 'data center|hyperscale'}
+      - input: ref('openpublica_meeting_vote')
+        rows: []
+      - input: ref('meeting_openpublica')
+        rows: []
+      - input: ref('int_school_board_recording')
+        rows: []
+      - input: ref('int_not_a_meeting_recording')
+        rows: []
+    expect:
+      rows:
+        - {topic_id: 100001, decision_id: d6}
+        - {topic_id: 100001, decision_id: d7}
+        - {topic_id: 100001, decision_id: d8}
+        - {topic_id: 100001, decision_id: d9}
+        - {topic_id: 100001, decision_id: d10}
+        - {topic_id: 100001, decision_id: d12}
+        - {topic_id: 100001, decision_id: u3}
