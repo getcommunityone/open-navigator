@@ -73,6 +73,7 @@ class Clip:
     left: float = 0.5
     top: float = 0.0
     zoom: float = 1.0
+    day: date | None = None  # only for a clip from another meeting
 
     @property
     def seconds(self) -> float:
@@ -102,11 +103,25 @@ class Slide:
 
 
 @dataclass(frozen=True)
+class Decision:
+    """How it ended, not how an early vote went. ``date`` is None when we looked and found no decision (#6051)."""
+
+    date: date | None
+    result: str
+    source: str
+
+    @property
+    def stamp(self) -> str:
+        return f"Decided {_day(self.date)}" if self.date else "No vote found"
+
+
+@dataclass(frozen=True)
 class SidesPlan:
     slug: str
     topic: str
     place: str
     date: date
+    decision: Decision
     hook: tuple[str, ...]
     clips: tuple[Clip, ...]
     local: Slide
@@ -135,7 +150,7 @@ def find_plan(name: str) -> Path | None:
 
 
 def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
-    def slide(part: dict[str, Any]) -> Slide:
+    def slide(part: dict[str, Any], foot: str) -> Slide:
         for side in ("for", "against"):
             if not part.get(side):
                 raise PlanError(
@@ -146,7 +161,7 @@ def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
             part["note"],
             Said(**part["for"]),
             Said(**part["against"]),
-            part["foot"],
+            foot,
         )
 
     try:
@@ -155,6 +170,7 @@ def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
             topic=raw["topic"],
             place=raw["place"],
             date=raw["date"],
+            decision=Decision(**raw["decision"]),
             hook=tuple(raw["hook"]),
             clips=tuple(
                 Clip(
@@ -167,8 +183,8 @@ def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
                 )
                 for c in raw["clips"]
             ),
-            local=slide(raw["local"]),
-            national=slide(raw["national"]),
+            local=slide(raw["local"], raw["decision"]["result"]),
+            national=slide(raw["national"], raw["national"]["foot"]),
             question=raw["closing"]["question"],
             sources=tuple(raw["sources"]),
         )
@@ -181,8 +197,19 @@ def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
 def check_plan(plan: SidesPlan) -> None:
     if not isinstance(plan.date, date):
         raise PlanError("date must be the meeting's date, such as 2026-09-28")
-    if not plan.clips:
-        raise PlanError("A Reel needs at least one clip")
+    decided = plan.decision
+    if decided.date is not None and not isinstance(decided.date, date):
+        raise PlanError(
+            "decision.date is the day it was decided, such as 2026-05-12, or null when we found no vote"
+        )
+    if not decided.result or not str(decided.source).startswith("https://"):
+        raise PlanError(
+            "The decision needs its result and the public record it comes from"
+        )
+    if {c.side for c in plan.clips[:2]} != {"for", "against"}:
+        raise PlanError(
+            "The first two clips come from opposite sides: put the other side second"
+        )
     if plan.seconds > MAX_SECONDS:
         raise PlanError(f"The Reel is {plan.seconds:g}s; the most is {MAX_SECONDS:g}s")
     if not plan.sources:
@@ -420,8 +447,15 @@ def _day(day: date) -> str:
     return f"{day:%b} {day.day}, {day.year}".replace("Sep ", "Sept ")
 
 
+def _fitted(text: str, room: float) -> ImageFont.FreeTypeFont:
+    size = 34
+    while _font(size, 600).getlength(text) > room and size > 24:
+        size -= 1
+    return _font(size, 600)
+
+
 def draw_frame(plan: SidesPlan, clip: Clip) -> Image.Image:
-    """What stays up over a clip: our name, the topic, the place and date, the side, and who is speaking."""
+    """What stays up over a clip: our name, when it was decided, the place and topic, the side, who is speaking and when."""
     sheet = Sheet()
     sheet.image.paste(_background().crop((0, 0, WIDTH, VIDEO_TOP)), (0, 0))
     below = VIDEO_TOP + VIDEO_HEIGHT
@@ -432,16 +466,16 @@ def draw_frame(plan: SidesPlan, clip: Clip) -> Image.Image:
         ink.line((0, y, WIDTH, y), fill=(4, 24, 26, int(240 * min(1, (y - 480) / 440))))
     sheet.image.alpha_composite(shade, (0, VIDEO_TOP))
     sheet.brand(140)
-    end = sheet.pill(LEFT, 200, plan.topic.upper(), 34, DARK, MINT)
-    place = f"{plan.place}  \u00b7  {_day(plan.date)}"
-    size = 34
-    while _font(size, 600).getlength(place) > SAFE_RIGHT - end - 22 and size > 24:
-        size -= 1
-    sheet.line(end + 22, 226, place, _font(size, 600), "white", "lm")
+    end = sheet.pill(LEFT, 198, plan.decision.stamp.upper(), 36, DARK, MINT if plan.decision.date else PALE)  # fmt: skip
+    place = f"{plan.place}  \u00b7  {plan.topic}"
+    room = SAFE_RIGHT - end - 22
+    if _font(30, 600).getlength(place) > room:
+        place = plan.place  # the hook and the slides name the topic, so it goes before the type gets too small
+    font = _fitted(place, room)
+    sheet.line(end + 22, 226, place, font, "white", "lm")
     sheet.pill(LEFT, VIDEO_TOP + 30, clip.label, 44, *SIDES[clip.side])
-    sheet.line(
-        LEFT, 1478, f"{clip.who}  \u00b7  Real meeting audio", _font(34, 600), "#a7f3e6"
-    )
+    spoken = f"{clip.who}  \u00b7  Real audio, {_day(clip.day or plan.date)}"
+    sheet.line(LEFT, 1478, spoken, _fitted(spoken, SAFE_RIGHT - LEFT), "#a7f3e6")
     return sheet.image
 
 
@@ -489,16 +523,17 @@ def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
     sheet.line(LEFT, 262, plan.topic.upper(), _font(38, 800), MINT)
     sheet.line(LEFT, 310, part.title, _font(80, 800, True), "white")
     sheet.line(LEFT, 428, part.note, _font(38, 600), PALE)
-    for top, side, said in ((510, "for", part.for_), (940, "against", part.against)):
+    card = 385
+    for top, side, said in ((500, "for", part.for_), (903, "against", part.against)):
         sheet.draw.rounded_rectangle(
-            (LEFT, top, SAFE_RIGHT, top + 410), 28, fill="white"
+            (LEFT, top, SAFE_RIGHT, top + card), 28, fill="white"
         )
         inner, right = LEFT + 36, SAFE_RIGHT - 36
-        sheet.pill(inner, top + 30, said.label, 40, *SIDES[side])
+        sheet.pill(inner, top + 26, said.label, 40, *SIDES[side])
         if said.count:
-            sheet.line(right, top + 61, said.count, _font(36, 600), "#57534e", "rm")
+            sheet.line(right, top + 57, said.count, _font(36, 600), "#57534e", "rm")
         y = sheet.text(
-            top + 108, said.reason, _font(44, 800), "#1c1917", 52, inner, right, most=1
+            top + 98, said.reason, _font(44, 800), "#1c1917", 52, inner, right, most=1
         )
         y = sheet.text(
             y + 6,
@@ -510,9 +545,15 @@ def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
             right,
             most=3,
         )
-        sheet.text(top + 410 - 84 + (22 if _font(32, 700).getlength(said.who) <= right - inner else 0), said.who,
+        sheet.text(top + card - 80 + (22 if _font(32, 700).getlength(said.who) <= right - inner else 0), said.who,
                    _font(32, 700), TEAL, 36, inner, right, most=2)  # fmt: skip
-    sheet.text(1376, part.foot, _font(36, 600), PALE, 46, centred=True, most=3)
+    if part is not plan.local:
+        sheet.text(1340, part.foot, _font(36, 600), PALE, 46, centred=True, most=3)
+        return sheet.image
+    decided = plan.decision
+    sheet.draw.rounded_rectangle((LEFT, 1306, SAFE_RIGHT, SAFE_BOTTOM - 4), 28, fill=MINT if decided.date else PALE)  # fmt: skip
+    sheet.line(LEFT + 36, 1322, decided.stamp.upper(), _font(50, 900), DARK)
+    sheet.text(1386, decided.result, _font(40, 700), DARK, 46, LEFT + 36, SAFE_RIGHT - 36, most=3)  # fmt: skip
     return sheet.image
 
 

@@ -1,6 +1,6 @@
 // CommunityOne Navigator home page. Which Home a reader gets is `homeShape` (#5566, from the prototypes of 2026-12-28):
-//   short   no town known: the picture card (the question, the one search box, the weekly email), what people are talking
-//           about with a picture card a topic, the Reels and Maps tiles, and a link to the whole country's decisions. No feed.
+//   short   no town known: the picture card (the question, the one search box, the weekly email), the Top-10 viral moments,
+//           what people are talking about with a picture card a topic, the Reels and Maps tiles, and a link to the whole country's decisions. No feed.
 //   feed    a town is known, or the address asks for National, a place or a filter: decisions first, with the next meetings and
 //           the weekly email beside them (HomeFeed), then the quotes and the tiles. A signed-in reader with a town has no
 //           picture card: their search is in the header.
@@ -20,6 +20,7 @@ import MissionStrip from '../components/MissionStrip'
 import Notice from '../components/Notice'
 import SiteFooter from '../components/SiteFooter'
 import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
+import { PLACE_PICKED_EVENT } from '../hooks/usePlacePick'
 import { useAuth } from '../contexts/AuthContext'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { useMyTowns, useOwnTowns, useReaderPlace } from '../hooks/useMyTowns'
@@ -30,13 +31,14 @@ import HomeFeed from '../components/feed/HomeFeed'
 import HomeQuotes from '../components/home/HomeQuotes'
 import HomeTalking, { talkingTopics } from '../components/home/HomeTalking'
 import HomeTiles, { weeklySample } from '../components/home/HomeTiles'
+import HomeViral from '../components/home/HomeViral'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { SAY_PATH } from '../components/say/sayWords'
 import { movedHomeSection } from '../utils/homeSections'
 import { ownTown } from '../utils/myTowns'
 import { reelsTabLabel } from '../utils/reels'
-import { addressPlace, feedSources, homeShape, homeState, isBlock, NATIONAL_HREF } from '../utils/feed'
+import { addressPlace, BLOCK_HREF, feedSources, homeShape, homeState, mayBeBlock, NATIONAL_HREF, showsBlock } from '../utils/feed'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 const INK = '#1c1917'
@@ -117,6 +119,17 @@ function useSettleAt(id: string) {
 
 }
 
+/** True once a town is picked in the header while Home is open: the reader asked for that town's list. */
+function usePickedHere(): boolean {
+  const [picked, setPicked] = useState(false)
+  useEffect(() => {
+    const on = () => setPicked(true)
+    window.addEventListener(PLACE_PICKED_EVENT, on)
+    return () => window.removeEventListener(PLACE_PICKED_EVENT, on)
+  }, [])
+  return picked
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────
 export default function HomeV9() {
   // The town selected, else the account's, else the only one they follow (#5628).
@@ -125,13 +138,19 @@ export default function HomeV9() {
   // A place carried in the address (?state=&city=) sets the feed's scope (#975; CLAUDE.md: filters carry over via the URL).
   const [urlParams] = useSearchParams()
   const { user } = useAuth()
-  // #6021: start My block's neighborhood request in parallel with follows/places/topics, sharing BlockFeed's cache key.
-  useMyNeighborhood(isBlock(urlParams) ? user?.id : null, 'decision')
+  // Signed in, Home opens on My block (#6054), unless the address asks for something else or a town was just picked here. A
+  // reader with no neighborhood saved, or whose area can't be read, gets their towns. #6021: both requests start at once, beside
+  // the reader's towns and topics, under the keys BlockFeed reads.
+  const feedFirst = useHomeOpensOnFeed()
+  const picked = usePickedHere()
+  const area = useMyNeighborhood(mayBeBlock(urlParams, picked) ? user?.id : null, 'none')
+  const block = showsBlock(urlParams, { signedIn: feedFirst, townPicked: picked, area })
+  useMyNeighborhood(block ? user?.id : null, 'decision')
+  const params = useMemo(() => (block ? new URLSearchParams(BLOCK_HREF.slice(2)) : urlParams), [block, urlParams])
   useDocumentTitle(null)
 
   // ── Real data ──
   const reader = useReaderFollows()
-  const feedFirst = useHomeOpensOnFeed()
   // The active town and the account's, and the count the menu goes by (#5524): the My town tab lists what Reels plays.
   const own = useOwnTowns()
   const { towns } = useMyTowns()
@@ -141,7 +160,8 @@ export default function HomeV9() {
   const sources = useMemo(() => feedSources(reader.follows, topics ?? [], names, own.towns), [reader.follows, topics, names, own.towns])
   // The reader's town needs its id and followed topics need the catalog: hold the feed until both are known, so National never
   // flashes first.
-  const pending = own.pending || reader.pending || (reader.follows.length > 0 && catalogPending && !catalogFailed)
+  // My block lists no topic, so it doesn't wait for the catalog.
+  const pending = own.pending || reader.pending || (!block && reader.follows.length > 0 && catalogPending && !catalogFailed)
   const shape = homeShape(urlParams, { town: ownTown(location) !== null, sources: sources.length, pending: reader.signedIn && pending })
 
   // The menu's count of towns, and the words Reels uses. Until we know whether there is a list, the tab opens it all the same.
@@ -207,7 +227,8 @@ export default function HomeV9() {
       )}
       {shape === 'short' ? (
         <>
-          <div className="mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4">
+          <div className="mx-auto max-w-[1240px] space-y-6 px-4 pt-4 min-[900px]:space-y-8 min-[900px]:px-6 min-[900px]:pt-5">
+            <HomeViral />
             <HomeTalking topics={talkingTopics(live)} waiting={catalogPending} />
           </div>
           <HomeTiles town={null} placeId={undefined} photo={null} short />
@@ -222,7 +243,7 @@ export default function HomeV9() {
             <div className="v9-feed"><PanelSkeleton what="your feed" minHeight={420} /></div>
           ) : (
             <HomeFeed
-              params={urlParams}
+              params={params}
               sources={sources}
               own={ownTab}
               ownFailed={own.failed}

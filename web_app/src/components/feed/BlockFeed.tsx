@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useMyNeighborhood, type Neighborhood } from '../../lib/myNeighborhood'
+import { TOWNS_HREF } from '../../utils/feed'
 import { withinMiles, whereLabel } from '../../utils/nearHome'
 import AroundYou from '../block/AroundYou'
 import DateBadge from '../DateBadge'
@@ -22,17 +23,20 @@ const Heading = ({ children }: { children: ReactNode }) => (
 )
 
 /** The drawing, apart from its request, so it is tested without one. */
-export function BlockFeedView({ saved, failed, town, around, signedOut = false }: {
+export function BlockFeedView({ saved, failed, near, nearFailed = false, town, around, signedOut = false }: {
+  /** The saved area alone. It is quick, so what is around the reader never waits for the decisions (#6054). */
   saved: Neighborhood | undefined
   failed: boolean
+  /** The same area with its decisions. Undefined while they load. */
+  near: Neighborhood['near'] | undefined
+  nearFailed?: boolean
   /** "Testville", or "my towns". */
   town: string
   /** What our maps hold there (#5864), over the decisions. */
   around?: ReactNode
   signedOut?: boolean
 }) {
-  const near = saved?.near
-  const back = <Link to="/" className={link}>See decisions in {town}</Link>
+  const back = <Link to={TOWNS_HREF} className={link}>See decisions in {town}</Link>
   if (signedOut) {
     return (
       <>
@@ -55,7 +59,7 @@ export function BlockFeedView({ saved, failed, town, around, signedOut = false }
       </>
     )
   }
-  if (!saved) return <PanelSkeleton what="the decisions near you" minHeight={420} />
+  if (!saved) return <PanelSkeleton what="your block" minHeight={420} />
   if (!saved.following) {
     return (
       <>
@@ -70,6 +74,7 @@ export function BlockFeedView({ saved, failed, town, around, signedOut = false }
       </>
     )
   }
+  const pending = near === undefined && !nearFailed
   const unread = !near || near.unavailable?.includes('decision')
   const items = near?.items?.filter((i) => i.kind === 'decision') ?? []
   const total = near?.counts?.decision ?? items.length
@@ -78,7 +83,9 @@ export function BlockFeedView({ saved, failed, town, around, signedOut = false }
     <>
       {around && <div className="mb-5">{around}</div>}
       <Heading>Recent decisions · My block</Heading>
-      {unread ? (
+      {pending ? (
+        <PanelSkeleton what="the decisions near you" minHeight={200} />
+      ) : unread ? (
         <p role="alert" className={box}>Decisions near you could not be loaded right now. {back}</p>
       ) : items.length === 0 ? (
         <p className={box} data-testid="block-none">We have no decisions on record {nearby}. {back}</p>
@@ -120,10 +127,11 @@ export function BlockFeedView({ saved, failed, town, around, signedOut = false }
 
 export default function BlockFeed({ town }: { town: string }) {
   const { user, isLoading } = useAuth()
-  const { data, isError } = useMyNeighborhood(user?.id, 'decision')
-  const near = data?.near?.governing
+  const { data, isError } = useMyNeighborhood(user?.id, 'none')
+  const decisions = useMyNeighborhood(user?.id, 'decision')
+  const governing = data?.near?.governing
   const around = data?.block_group_geoid && (
-    <AroundYou area={{ block_group: data.block_group_geoid, place: near?.jurisdiction_id ?? undefined }} town={near?.name} heading="What is around your block" />
+    <AroundYou area={{ block_group: data.block_group_geoid, place: governing?.jurisdiction_id ?? undefined }} town={governing?.name} heading="What is around your block" />
   )
-  return <BlockFeedView saved={data} failed={isError} town={town} around={around} signedOut={!user && !isLoading} />
+  return <BlockFeedView saved={data} failed={isError} near={decisions.data ? (decisions.data.near ?? null) : undefined} nearFailed={decisions.isError} town={town} around={around} signedOut={!user && !isLoading} />
 }

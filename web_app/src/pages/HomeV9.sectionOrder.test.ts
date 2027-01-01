@@ -15,8 +15,8 @@ const inOrder = (text: string, marks: string[]) => {
 const short = page.slice(page.indexOf("{shape === 'short' ? ("), page.indexOf("{shape === 'wait' ||"))
 
 describe('Home with no town known', () => {
-  it('is the picture card, what people are talking about, the Reels and Maps tiles, and a link to the whole country', () => {
-    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)}', '<HomeTiles town={null}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
+  it('is the picture card, Top-10 viral moments, what people are talking about, the Reels and Maps tiles, and a link to the whole country', () => {
+    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeViral />', '<HomeTalking topics={talkingTopics(live)}', '<HomeTiles town={null}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
     // The whole country's decisions have no other link this reader sees, so they keep one under the tiles.
     expect(short).toContain('<Link to={NATIONAL_HREF}')
   })

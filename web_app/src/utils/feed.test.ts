@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicSummary } from '../api/topics'
 import type { FollowItem } from '../lib/follows'
-import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, homeState, mergeFeed, nationalInstead, shownView, talkingAbout, townParts, type FeedSource } from './feed'
+import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, homeState, mergeFeed, nationalInstead, showsBlock, shownView, talkingAbout, TOWNS_HREF, townParts, type FeedSource } from './feed'
 
 const follow = (target_type: FollowItem['target_type'], target_id: string, label: string | null = null): FollowItem => ({
   target_type,
@@ -60,8 +60,10 @@ describe('the home feed filter', () => {
     expect(href('scope=national&topic=public-safety', { view: 'decided' })).toBe('/?scope=national')
     expect(href('town=t_1', { topic: 'public-safety' })).toBe('/?town=t_1&topic=public-safety')
     expect(href('town=t_1&topic=public-safety', { town: 't_2' })).toBe('/?town=t_2')
-    expect(href('town=t_1', { town: null })).toBe('/')
-    expect(href('', { view: 'foryou' })).toBe('/')
+    // Never the plain address, which can open on My block (#6054).
+    expect(href('town=t_1', { town: null })).toBe(TOWNS_HREF)
+    expect(href('', { view: 'foryou' })).toBe(TOWNS_HREF)
+    expect(href('scope=towns', { topic: 'housing' })).toBe('/?scope=towns&topic=housing')
     // An old National address with no "scope" stays National.
     expect(href('feed=latest', { topic: 'public-safety' })).toBe('/?scope=national&topic=public-safety')
   })
@@ -192,5 +194,28 @@ describe('the state Home’s quotes are held to (#5633)', () => {
     expect(at('scope=national')).toBeNull()
     expect(at('scope=national&state=GA')).toBeNull()
     expect(at('', null)).toBeNull()
+  })
+})
+
+describe('the list Home opens on (#6054)', () => {
+  const at = (q: string, o: Partial<Parameters<typeof showsBlock>[1]> = {}) =>
+    showsBlock(new URLSearchParams(q), { signedIn: true, townPicked: false, area: { isError: false, data: { following: true } }, ...o })
+  it('is My block for a signed-in reader with a neighborhood saved, and while it is read', () => {
+    expect(at('')).toBe(true)
+    expect(at('', { area: { isError: false } })).toBe(true)
+  })
+  it('is their towns signed out, with none saved, when it can’t be read, or when they just picked a town', () => {
+    expect(at('', { signedIn: false })).toBe(false)
+    expect(at('', { area: { isError: false, data: { following: false } } })).toBe(false)
+    expect(at('', { area: { isError: true } })).toBe(false)
+    expect(at('', { townPicked: true })).toBe(false)
+  })
+  it('is what the address asks for, when it asks', () => {
+    for (const q of [TOWNS_HREF.slice(2), 'scope=national', 'state=GA', 'topic=housing', 'feed=split', 'town=t_1']) expect(at(q), q).toBe(false)
+    expect(at('scope=block', { signedIn: false })).toBe(true)
+  })
+  it('reads the towns’ own address as the reader’s towns', () => {
+    const mine: FeedSource[] = [{ kind: 'place', jurisdictionId: 'testville_1', name: 'Testville, AL', followed: false }]
+    expect(feedTab(feedScope(new URLSearchParams(TOWNS_HREF.slice(2)), mine))).toBe('mine')
   })
 })
