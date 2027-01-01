@@ -146,6 +146,7 @@ export function DecisionPanel({
   testId,
   lead,
   open = false,
+  footer,
 }: {
   heading: string
   total: number
@@ -155,6 +156,8 @@ export function DecisionPanel({
   lead: string
   /** Show the newest cards outright, whatever the total: the list the screen is for (#6071). */
   open?: boolean
+  /** The list's last row ("Show more"): a phone's fold (useScreenFit) never splits a list, so the two wait together. */
+  footer?: ReactNode
 }) {
   const display = pickDisplay({ items: total })
   if (display.kind === 'empty' || items.length === 0) return null
@@ -163,6 +166,7 @@ export function DecisionPanel({
       {items.map((x) => (
         <TopicDecisionCard key={x.decision_id} d={x} />
       ))}
+      {footer && <li>{footer}</li>}
     </ul>
   )
   return (

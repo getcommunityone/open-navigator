@@ -1050,13 +1050,17 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
                 testId="decisions-on-topic"
                 lead={`${fmt(d.on_topic_total)} ${d.on_topic_total === 1 ? 'decision' : 'decisions'} ${where}.`}
                 open
+                footer={
+                  onTopic.length < d.on_topic_total && (
+                  <>
+                    <button type="button" onClick={() => moreDecisions.fetchNextPage()} {...busyProps(moreDecisions.isFetching, 'folio-btn')}>
+                      Show more decisions
+                    </button>
+                    {moreDecisions.isError && !moreDecisions.isFetching && <p className="topic-story-item-meta" role="alert">More decisions could not be loaded right now.</p>}
+                  </>
+                  )
+                }
               />
-              {onTopic.length < d.on_topic_total && (
-                <button type="button" onClick={() => moreDecisions.fetchNextPage()} {...busyProps(moreDecisions.isFetching, 'folio-btn')}>
-                  Show more decisions
-                </button>
-              )}
-              {moreDecisions.isError && !moreDecisions.isFetching && <p className="topic-story-item-meta" role="alert">More decisions could not be loaded right now.</p>}
               <DecisionPanel
                 heading={`Mentioned in passing · ${fmt(d.in_passing_total)}`}
                 total={d.in_passing_total}
@@ -1064,10 +1068,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
                 testId="decisions-in-passing"
                 lead={`${fmt(d.in_passing_total)} ${d.in_passing_total === 1 ? 'decision only mentions' : 'decisions only mention'} it in passing ${where}.`}
               />
-              <p className="topic-story-item-meta">
-                How we count these <HowCalculated caption={{ basis: DECISIONS_BASIS }} />
-              </p>
-              <NeutralLineNote className="topic-story-item-meta" />
+              <div>
+                <p className="topic-story-item-meta">
+                  How we count these <HowCalculated caption={{ basis: DECISIONS_BASIS }} />
+                </p>
+                <NeutralLineNote className="topic-story-item-meta" />
+              </div>
             </>
           ) : null,
         }
