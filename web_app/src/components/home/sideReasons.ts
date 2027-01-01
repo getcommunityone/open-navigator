@@ -27,8 +27,16 @@ export const REASON_MIN_SPEAKERS = 2
 /** One person behind a card (#3595). */
 export interface PersonLine {
   key: string
-  /** "First L.", "A resident" when no name was heard, or "The applicant". */
+  role: 'resident' | 'applicant' | 'official'
+  /** "First L.", "A resident", the stated company name for an applicant, or "The applicant". */
   name: string
+  /** /person/<id> for uniquely roster-confirmed sitting officials (#6027). */
+  personHref: string | null
+  /** Stated business (including local business), company, or organization (#6027), non-officials only. */
+  organization: string | null
+  organizationRole: string | null
+  /** /organizations/<master_org_id> when deterministically matched in mdm_organization (#6027). */
+  organizationHref: string | null
   place: string | null
   quote: string | null
   href: string | null
@@ -102,14 +110,31 @@ export function reasonHref(r: Pick<ReadReason, 'video_id' | 'start_seconds'>): s
   return `/meetings/video/${encodeURIComponent(r.video_id)}${t}`
 }
 
-function personName(p: Pick<ReasonPerson, 'display' | 'role'>): string {
-  if (p.role === 'applicant') return 'The applicant'
+function personName(p: Pick<ReasonPerson, 'display' | 'role' | 'representing_organization'>): string {
+  if (p.role === 'applicant') return p.representing_organization?.trim() || 'The applicant'
   if (p.role === 'official') return p.display?.trim() || 'An official'
   return p.display?.trim() || 'A resident'
 }
 
 function personLine(p: ReasonPerson, i: number): PersonLine {
-  return { key: `${p.video_id ?? 'v'}-${i}`, name: personName(p), place: p.place ?? null, quote: p.quote ?? null, href: reasonHref(p) }
+  const role: PersonLine['role'] = p.role === 'applicant' ? 'applicant' : p.role === 'official' ? 'official' : 'resident'
+  const org = role === 'official' ? null : p.representing_organization?.trim() || null
+  const orgRole = org ? p.representative_role?.trim() || null : null
+  const orgHref = org && p.master_org_id?.trim() ? `/organizations/${encodeURIComponent(p.master_org_id.trim())}` : null
+  const personHref =
+    role === 'official' && p.person_id?.trim() ? `/person/${encodeURIComponent(p.person_id.trim())}` : null
+  return {
+    key: `${p.video_id ?? 'v'}-${i}`,
+    role,
+    name: personName(p),
+    personHref,
+    organization: org,
+    organizationRole: orgRole,
+    organizationHref: orgHref,
+    place: p.place ?? null,
+    quote: p.quote ?? null,
+    href: reasonHref(p),
+  }
 }
 
 /** "Pat R. · Tuscaloosa · and 4 others" from the card's first person and its count; "8 people" with no people served. */

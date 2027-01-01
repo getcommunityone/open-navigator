@@ -150,3 +150,11 @@ models:
         description: "When the tag was made; the newest tag per side is kept."
       - name: loaded_at
         description: "When the row was landed."
+      - name: representing_organization
+        description: "Stated business (including local business), company, or organization the speaker explicitly owns or represents (#6027); null otherwise."
+      - name: representative_role
+        description: "Short stated role for representing_organization (owner, attorney, representative, etc.)."
+      - name: org_evidence_quote
+        description: "Verbatim quote from the speaker's turns proving representing_organization."
+      - name: org_evidence_turn_id
+        description: "Turn id (T1, T2 ...) containing org_evidence_quote."

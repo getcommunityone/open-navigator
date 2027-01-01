@@ -187,3 +187,23 @@ schema:
     logicalType: string
     physicalType: text
     description: 'Step 3 of a frame (#3595): the speaker''s judgment in one short plain sentence, in their direction. Side-level; null on the same terms as cause.'
+  - id: representing_organization
+    name: representing_organization
+    logicalType: string
+    physicalType: text
+    description: Stated business (including local business), company, or organization the speaker explicitly owns or speaks on behalf of (#6027); null unless org_evidence_quote_served is set.
+  - id: representative_role
+    name: representative_role
+    logicalType: string
+    physicalType: text
+    description: Short stated role for representing_organization (owner, attorney, representative, etc.).
+  - id: org_evidence_quote_served
+    name: org_evidence_quote_served
+    logicalType: string
+    physicalType: text
+    description: org_evidence_quote when word for word in the served turn text with no [name] redaction; else null.
+  - id: master_org_id
+    name: master_org_id
+    logicalType: string
+    physicalType: text
+    description: Deterministic mdm_organization match (unique same-state match, else unique national match); null if unmatched or ambiguous.

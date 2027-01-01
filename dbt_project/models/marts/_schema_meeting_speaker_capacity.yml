@@ -6,10 +6,11 @@ models:
       The capacity a speaker states in a meeting (#3390): resident, neighbor, business owner, nonprofit, advocacy group,
       applicant, developer, parent, veteran or other. One row per (video_id, speaker_label, speaker_capacity), from the
       transcript of the meeting's latest passed Pass 2 read, and only where the evidence turn is one meeting_reading_turn
-      serves. speaker_org_name is the organization the speaker represents (business owner, nonprofit, advocacy group
-      only). A named group that matches exactly one IRS-registered nonprofit in mdm_organization (normalized exact name)
-      is served as nonprofit with its master_org_id; otherwise it stays advocacy_group. No text, no trait of a private
-      person.
+      serves. speaker_org_name is the organization the speaker represents (business owner, nonprofit, advocacy group,
+      applicant or developer only). A named group that matches exactly one IRS-registered nonprofit in mdm_organization
+      (normalized exact name) is served as nonprofit with its master_org_id; otherwise it stays its stated capacity and
+      matches mdm_organization deterministically (unique same-state match, else unique national match), keeping the
+      stated local business name even when unmatched. No text, no trait of a private person.
     config:
       materialized: table
       on_schema_change: fail
@@ -63,10 +64,10 @@ models:
           - accepted_values:
               values: ['resident', 'neighbor', 'business_owner', 'nonprofit', 'advocacy_group', 'applicant', 'developer', 'parent', 'veteran', 'other']
       - name: speaker_org_name
-        description: "The organization the speaker represents, as heard; only for business_owner, nonprofit and advocacy_group, else null."
+        description: "The organization the speaker represents, as heard; for business_owner, nonprofit, advocacy_group, applicant and developer, else null."
         data_type: text
       - name: master_org_id
-        description: "mdm_organization row when the group name matches exactly one IRS-registered nonprofit; else null."
+        description: "Deterministic mdm_organization match (unique IRS nonprofit, else unique same-state match, else unique national match); else null."
         data_type: text
         tests:
           - relationships:

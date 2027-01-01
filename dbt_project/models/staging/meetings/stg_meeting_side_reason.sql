@@ -40,7 +40,11 @@ select
     l.tagged_at::timestamptz                                      as tagged_at,
     l.loaded_at::timestamptz                                      as loaded_at,
     nullif(trim(l.tag ->> 'cause'), '')::text                     as cause,
-    nullif(trim(l.tag ->> 'moral_evaluation'), '')::text          as moral_evaluation
+    nullif(trim(l.tag ->> 'moral_evaluation'), '')::text          as moral_evaluation,
+    nullif(trim(l.tag ->> 'representing_organization'), '')::text as representing_organization,
+    nullif(trim(l.tag ->> 'representative_role'), '')::text       as representative_role,
+    nullif(trim(l.tag ->> 'org_evidence_quote'), '')::text        as org_evidence_quote,
+    nullif(trim(l.tag ->> 'org_evidence_turn_id'), '')::text      as org_evidence_turn_id
 from latest as l
 cross join lateral jsonb_array_elements(coalesce(l.tag -> 'reasons', '[]'::jsonb)) with ordinality as r(value, n)
 where l.n = 1

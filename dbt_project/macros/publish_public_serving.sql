@@ -528,11 +528,12 @@
         'select meeting_reading_side_id, video_id, prompt_version, proposition_slug, topic_id, side, quote_served, '
         'reason_words_served, quote_name_filter, turn_id, '
         'start_seconds, speaker_label, speaker_group, speaker_display, speaker_roster_confirmed, jurisdiction_id, '
-        'state_code, state, video_url, loaded_at from gold.meeting_reading_side',
+        'state_code, state, video_url, loaded_at, person_id from gold.meeting_reading_side',
     'meeting_reading_side_reason':
         'select meeting_reading_side_id, reason_rank, video_id, proposition_slug, side, reason_kind, reason_id, '
         'family_slug, other_text, off_topic_slug, evidence_quote_served, evidence_turn_id, evidence_start_seconds, '
-        'speaker_check, state_code, list_version, classifier_version, model, tagged_at, cause, moral_evaluation '
+        'speaker_check, state_code, list_version, classifier_version, model, tagged_at, cause, moral_evaluation, '
+        'representing_organization, representative_role, org_evidence_quote_served, master_org_id '
         'from gold.meeting_reading_side_reason',
     'trending_term':
         'select trending_term_id, scope_code, state_code, term_key, term, year_a, year_b, meetings_a, meetings_b, '

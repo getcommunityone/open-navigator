@@ -10,8 +10,9 @@
         speaker's turns and student turns have no row.
       * speaker_capacity is only the allowed list (accepted_values test), so no sensitive trait (health, religion, race,
         immigration status ...) can be served. `parent` keeps nothing about the child or the school.
-      * speaker_org_name is kept only for business_owner, nonprofit and advocacy_group: an organization a speaker
-        represents is public. For every other capacity it is null. No text, no name of a private person is here.
+      * speaker_org_name is kept for business_owner, nonprofit, advocacy_group, applicant and developer: an organization
+        a speaker represents is public. For every other capacity it is null. Bracketed redactions are excluded. No text,
+        no name of a private person is here.
 
     Nonprofit match: the library says advocacy_group for a named group. Here it becomes `nonprofit` when the group's name,
     normalized with normalize_org_name (lower case, no punctuation, no "the" or Inc/LLC ...), equals the normalized name of
@@ -47,9 +48,33 @@ served as (
 
 named as (
     select s.*,
-           case when s.speaker_capacity in ('business_owner', 'nonprofit', 'advocacy_group')
+           case when s.speaker_capacity in ('business_owner', 'nonprofit', 'advocacy_group', 'applicant', 'developer')
+                 and s.speaker_org_name not like '%[%'
+                 and s.speaker_org_name not like '%]%'
                 then s.speaker_org_name end as org_name_kept
     from served as s
+),
+
+named_norm as (
+    select named.*, {{ normalize_org_name('named.org_name_kept') }} as org_norm
+    from named
+),
+
+distinct_orgs as (
+    select distinct org_norm
+    from named_norm
+    where org_norm is not null
+),
+
+mdm_scoped as (
+    select
+        o.master_org_id,
+        o.org_name_norm,
+        o.state_code,
+        o.org_type,
+        o.ein
+    from {{ ref('mdm_organization') }} as o
+    join distinct_orgs as d on d.org_norm = o.org_name_norm
 ),
 
 irs_nonprofit as (
@@ -57,29 +82,43 @@ irs_nonprofit as (
         o.org_name_norm,
         min(o.master_org_id) as master_org_id,
         count(*)             as n
-    from {{ ref('mdm_organization') }} as o
-    where o.org_type = 'nonprofit' and o.ein is not null and o.org_name_norm is not null
+    from mdm_scoped as o
+    where o.org_type = 'nonprofit' and o.ein is not null
     group by o.org_name_norm
+),
+
+org_by_state as (
+    select
+        o.org_name_norm,
+        o.state_code,
+        min(o.master_org_id) as master_org_id,
+        count(*)             as n
+    from mdm_scoped as o
+    where o.state_code is not null
+    group by o.org_name_norm, o.state_code
 ),
 
 matched as (
     select
         x.*,
-        case when n.n = 1 then n.master_org_id end as matched_org_id,
+        coalesce(
+            case when n.n = 1 then n.master_org_id end,
+            case when obs.n = 1 then obs.master_org_id end
+        ) as matched_org_id,
         case when x.speaker_capacity = 'advocacy_group' and n.n = 1 then 'nonprofit'
              else x.speaker_capacity end           as final_capacity
-    from (
-        select named.*, {{ normalize_org_name('named.org_name_kept') }} as org_norm from named
-    ) as x
+    from named_norm as x
     left join irs_nonprofit as n on n.org_name_norm = x.org_norm
+    left join org_by_state as obs on obs.org_name_norm = x.org_norm and obs.state_code = x.state_code
 ),
 
 one as (
-    -- one row per speaker and (final) capacity: a matched group first, then the earliest named
+    -- one row per speaker and (final) capacity: a matched group first, then a named group, then the earliest named
     select distinct on (m.video_id, m.speaker_label, m.final_capacity) m.*
     from matched as m
     order by m.video_id, m.speaker_label, m.final_capacity,
-             (m.matched_org_id is null), m.start_seconds nulls last, m.evidence_turn_id, m.org_key
+             (m.matched_org_id is null), (m.org_name_kept is null),
+             m.start_seconds nulls last, m.evidence_turn_id, m.org_key
 )
 
 select

@@ -40,7 +40,7 @@ voted_topic_meetings as (
 side as (
     select
         s.meeting_reading_side_id, s.video_id, s.speaker_label, s.speaker_display, s.speaker_group, s.video_url,
-        s.proposition_slug, s.side, s.state_code, pl.jurisdiction_name,
+        s.proposition_slug, s.side, s.state_code, s.person_id, pl.jurisdiction_name,
         case
             when pl.jurisdiction_type = 'county' then pl.geoid
             when pl.jurisdiction_type in ('city', 'town', 'municipality') then x.county_fips
@@ -59,6 +59,34 @@ side as (
     where s.speaker_group in ('public', 'official') and s.side in ('for', 'against')
 ),
 
+speaker_org as (
+    select distinct on (c.video_id, c.speaker_label)
+        c.video_id,
+        c.speaker_label,
+        c.speaker_org_name,
+        case c.speaker_capacity
+            when 'business_owner' then 'owner'
+            when 'developer' then 'developer'
+            when 'applicant' then 'applicant'
+            else 'representative'
+        end as representative_role,
+        c.master_org_id
+    from {{ ref('meeting_speaker_capacity') }} as c
+    where c.speaker_org_name is not null
+      and c.speaker_capacity in ('business_owner', 'applicant', 'developer', 'nonprofit', 'advocacy_group')
+    order by
+        c.video_id,
+        c.speaker_label,
+        (c.master_org_id is null),
+        case c.speaker_capacity
+            when 'business_owner' then 1
+            when 'applicant' then 2
+            when 'developer' then 3
+            when 'nonprofit' then 4
+            else 5
+        end
+),
+
 tagged as (
     select
         s.meeting_reading_side_id, s.video_id, s.speaker_label, s.speaker_display, s.video_url,
@@ -70,9 +98,14 @@ tagged as (
             when r.speaker_check = 'applicant_or_agent' then 'applicant'
             else 'resident'
         end as voice,
-        s.decision_context
+        s.decision_context,
+        case when s.speaker_group = 'official' then s.person_id end as person_id,
+        case when s.speaker_group <> 'official' then coalesce(r.representing_organization, cap.speaker_org_name) end as representing_organization,
+        case when s.speaker_group <> 'official' then coalesce(r.representative_role, cap.representative_role) end as representative_role,
+        case when s.speaker_group <> 'official' then coalesce(r.master_org_id, cap.master_org_id) end as master_org_id
     from side as s
     join {{ ref('meeting_reading_side_reason') }} as r on r.meeting_reading_side_id = s.meeting_reading_side_id
+    left join speaker_org as cap on cap.video_id = s.video_id and cap.speaker_label = s.speaker_label
     where r.reason_kind <> 'off_topic'
       and (
           (s.speaker_group = 'public' and r.speaker_check <> 'official_or_staff')
@@ -105,7 +138,11 @@ select
     k.reason_rank, k.reason_kind, k.reason_id, k.evidence_quote_served, k.evidence_start_seconds, k.list_version,
     k.cause, k.moral_evaluation, k.voice, k.reason_key,
     'national'::text as place_level, 'US'::text as place_key, null::text as place_state,
-    k.decision_context::text as decision_context
+    k.decision_context::text as decision_context,
+    k.person_id::text as person_id,
+    k.representing_organization::text as representing_organization,
+    k.representative_role::text as representative_role,
+    k.master_org_id::text as master_org_id
 from keyed as k
 union all
 select
@@ -114,7 +151,11 @@ select
     k.reason_rank, k.reason_kind, k.reason_id, k.evidence_quote_served, k.evidence_start_seconds, k.list_version,
     k.cause, k.moral_evaluation, k.voice, k.reason_key,
     'state', k.state_code, k.state_code,
-    k.decision_context::text
+    k.decision_context::text,
+    k.person_id::text,
+    k.representing_organization::text,
+    k.representative_role::text,
+    k.master_org_id::text
 from keyed as k where k.state_code is not null
 union all
 select
@@ -123,5 +164,9 @@ select
     k.reason_rank, k.reason_kind, k.reason_id, k.evidence_quote_served, k.evidence_start_seconds, k.list_version,
     k.cause, k.moral_evaluation, k.voice, k.reason_key,
     'county', k.county_key, k.state_code,
-    k.decision_context::text
+    k.decision_context::text,
+    k.person_id::text,
+    k.representing_organization::text,
+    k.representative_role::text,
+    k.master_org_id::text
 from keyed as k where k.county_key is not null

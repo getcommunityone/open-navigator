@@ -245,6 +245,93 @@ describe('For / Against cards', () => {
     expect(html).not.toContain('data-judgment')
   })
 
+  it('links roster-confirmed officials and speaking businesses including local businesses (#6027)', () => {
+    const v = cards([
+      r('for', 'fights-crime', 3, {
+        voice: 'official',
+        moral_evaluation: 'Cameras help police respond.',
+        people: [
+          {
+            display: 'Mayor Smith',
+            role: 'official',
+            place: 'Tuscaloosa',
+            quote: 'They help us solve cases.',
+            video_id: 'v1',
+            start_seconds: 10,
+            person_id: 'off-smith',
+          },
+          {
+            display: 'Council Member Lee',
+            role: 'official',
+            place: 'Tuscaloosa',
+            quote: 'Worth reviewing annually.',
+            video_id: 'v2',
+            start_seconds: 20,
+            person_id: null,
+          },
+        ],
+      }),
+      r('for', 'site-suits-it', 1, {
+        voice: 'applicant',
+        moral_evaluation: 'System covers key intersections.',
+        people: [
+          {
+            display: null,
+            role: 'applicant',
+            place: 'Tuscaloosa',
+            quote: 'We deploy these statewide.',
+            video_id: 'v3',
+            start_seconds: 30,
+            representing_organization: 'Flock Safety',
+            representative_role: 'representative',
+            master_org_id: 'org-flock',
+          },
+        ],
+      }),
+      r('against', 'cost', 2, {
+        voice: 'resident',
+        moral_evaluation: 'Hurts downtown shops.',
+        people: [
+          {
+            display: 'Jane D.',
+            role: 'resident',
+            place: 'Tuscaloosa',
+            quote: 'I own Joe’s Hardware.',
+            video_id: 'v4',
+            start_seconds: 40,
+            representing_organization: "Joe's Hardware",
+            representative_role: 'owner',
+            master_org_id: null,
+          },
+          {
+            display: 'Bob M.',
+            role: 'resident',
+            place: 'Tuscaloosa',
+            quote: 'I represent Downtown Merchants.',
+            video_id: 'v5',
+            start_seconds: 50,
+            representing_organization: 'Downtown Merchants',
+            representative_role: 'representative',
+            master_org_id: 'org-dm',
+          },
+        ],
+      }),
+    ])
+    const html = renderToStaticMarkup(<SideReasons view={v} />)
+    expect(html).toContain('href="/person/off-smith"')
+    expect(html).toContain('Council Member Lee')
+    expect(html).not.toContain('href="/person/null"')
+    expect(html).toContain('href="/organizations/org-flock"')
+    expect(html).toContain('Flock Safety')
+    expect(html).not.toContain('The applicant')
+    expect(html).toContain("Joe&#x27;s Hardware")
+    expect(html).toContain(' (owner)')
+    expect(html).toContain('href="/organizations/org-dm"')
+    expect(html).toContain('Downtown Merchants')
+    const visible = html.replace(/<[^>]+>/g, ' ')
+    expect(visible).not.toMatch(/\bframes?\b/i)
+  })
+
   it('renders red Against and green For headings, the problem and the question above, and the people behind the arrow', () => {
     const v = cards([card(), r('for', 'fights-crime', 2, { moral_evaluation: 'Catching people who commit crimes keeps us safe.', people: [] , quote: null })], {
       problem: 'Police want to solve more crimes, and license plate cameras record every car that passes.',

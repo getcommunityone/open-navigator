@@ -192,6 +192,11 @@ schema:
     logicalType: timestamp
     physicalType: timestamptz
     description: When the report reached bronze (freshness).
+  - id: person_id
+    name: person_id
+    logicalType: string
+    physicalType: text
+    description: Unique roster-confirmed sitting official id (person_government.person_id); null unless uniquely matched and role = official (#6027).
   relationships:
   - type: foreignKey
     from:
