@@ -84,6 +84,8 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "meeting_body_type",
     "meeting_official_document",  # the agenda and minutes each meeting page shows (#5714)
     "int_recording_last_caption",  # the decision clips follow the same lists: a clip that has to leave leaves the same night
+    "int_decision_recording_line",  # the timed words of each recording with decisions, and where they say each item starts:
+    "int_decision_spoken_start",  # a clip whose captions arrived today joins Reels tonight (#5989)
     "decision_clip",
     "decision_clip_topic",
     "int_topic_busiest_minute",  # incremental: reads recordings not yet read, newest first

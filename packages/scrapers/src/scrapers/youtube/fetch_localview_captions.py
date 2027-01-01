@@ -27,6 +27,7 @@ After a run, split the newly timed meetings (new videos only, so no existing com
 
     python -m scrapers.youtube.fetch_localview_captions --coverage
     python -m scrapers.youtube.fetch_localview_captions --list-only --topic-first
+    python -m scrapers.youtube.fetch_localview_captions --decision-recordings
     python -m scrapers.youtube.fetch_localview_captions --state DE --limit 200 --topic-first --write-fetched ids.txt
 """
 
@@ -54,10 +55,15 @@ CANDIDATES_SQL = """
         WHERE d.document_source = 'localview'
           AND trim(d.video_id) ~ '^[A-Za-z0-9_-]{11}$'
           AND (%(state)s = '' OR d.state_code = %(state)s)
+          AND (NOT %(decision_recordings)s OR d.video_id IN (
+              SELECT m.video_id FROM public.event_meeting m
+              JOIN staging.stg_decision_media_anchor a ON a.analysis_id = m.event_meeting_id
+              WHERE a.window_start_seconds IS NOT NULL
+          ))
         ORDER BY trim(d.video_id), d.event_date DESC NULLS LAST
     )
     SELECT lv.video_id, lv.state_code, lv.event_date,
-           EXISTS (SELECT 1 FROM public.topic_transcript_link l WHERE trim(l.video_id) = lv.video_id) AS on_topic
+           EXISTS (SELECT 1 FROM public.topic_transcript_link l WHERE l.video_id = lv.video_id) AS on_topic
     FROM lv
     LEFT JOIN bronze.bronze_event_youtube_transcript t ON trim(t.video_id) = lv.video_id
     LEFT JOIN bronze.bronze_transcript_fetch_attempts a ON a.video_id = lv.video_id
@@ -91,7 +97,7 @@ COVERAGE_SQL = """
         count(*) AS meetings,
         count(*) FILTER (WHERE EXISTS (
             SELECT 1 FROM bronze.bronze_event_youtube_transcript t
-            WHERE trim(t.video_id) = lv.video_id
+            WHERE t.video_id = lv.video_id
               AND (t.segments IS NOT NULL OR coalesce(t.caption_text_timed, '') <> '')
         )) AS timed,
         count(*) FILTER (WHERE EXISTS (
@@ -125,10 +131,16 @@ def order_candidates(rows: Sequence[Candidate], *, topic_first: bool) -> list[Ca
     return sorted(rows, key=lambda c: priority_key(c, topic_first=topic_first))
 
 
-def load_candidates(conn: Any, *, state: str = "", retry_days: int = 30) -> list[Candidate]:
+def load_candidates(
+    conn: Any, *, state: str = "", retry_days: int = 30, decision_recordings: bool = False
+) -> list[Candidate]:
+    """``decision_recordings``: only recordings an AI reading found decisions in, whose Reels clips wait for times (#5989)."""
     cur = conn.cursor()
     try:
-        cur.execute(CANDIDATES_SQL, {"state": (state or "").upper(), "retry_days": retry_days})
+        cur.execute(
+            CANDIDATES_SQL,
+            {"state": (state or "").upper(), "retry_days": retry_days, "decision_recordings": decision_recordings},
+        )
         return [Candidate(r[0], r[1], r[2], bool(r[3])) for r in cur.fetchall()]
     finally:
         cur.close()
@@ -262,6 +274,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--state", default="", help="only this state's LocalView meetings (2-letter code)")
     p.add_argument("--limit", type=int, default=0, help="most videos to try this run (0 = all)")
     p.add_argument("--topic-first", action="store_true", help="tracked-topic meetings before all others")
+    p.add_argument(
+        "--decision-recordings",
+        action="store_true",
+        help="only recordings with decisions: their Reels clips are held out until the words have times (#5989)",
+    )
     p.add_argument("--delay", type=float, default=6.0, help="seconds between videos (plus up to half again)")
     p.add_argument("--backoff", type=float, default=300.0, help="seconds to wait after a block before the one retry")
     p.add_argument("--retry-days", type=int, default=30, help="skip videos found captionless this recently")
@@ -286,7 +303,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.info("LocalView coverage{}: {}", f" ({args.state.upper()})" if args.state else "", before)
         if args.coverage:
             return 0
-        todo = order_candidates(load_candidates(conn, state=args.state, retry_days=args.retry_days), topic_first=args.topic_first)
+        todo = order_candidates(
+            load_candidates(
+                conn, state=args.state, retry_days=args.retry_days, decision_recordings=args.decision_recordings
+            ),
+            topic_first=args.topic_first,
+        )
         logger.info("{:,} LocalView meetings still need timed captions ({:,} on a tracked topic)", len(todo), sum(c.on_topic for c in todo))
         if args.list_only:
             return 0

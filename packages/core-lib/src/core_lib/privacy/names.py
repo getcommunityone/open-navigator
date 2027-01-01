@@ -578,6 +578,17 @@ _HOME_WORDS = re.compile(
     r"accessory|short[-\s]term\s+rentals?|airbnb|family|families|variances?)\b",
     re.I,
 )
+# #5989: a business's everyday name after "doing business as" is no person's, even when it starts like one ("doing business
+# as Miss Tea House"). It runs to its last shop word, before any comma, stop or "the agent": a person named after it is
+# still shortened, and so is a name with no shop word ("doing business as Jane Doe").
+_TRADE_NAME = re.compile(
+    r"\b(?:doing\s+business\s+as|trading\s+as|d\s*/\s*b\s*/\s*a|d\.b\.a\.|dba)\s+"
+    r"((?:(?!the\s+agent\b)[^\s,.;:!?]+\s+){0,11}"
+    r"(?:house|kitchen|bar|grill|cafe|bakery|deli|diner|restaurant|lounge|pub|tavern|pizza|pizzeria|sushi|tacos?|bbq|"
+    r"barbecue|coffee|tea|market|mart|store|shop|salon|spa|liquors?|package|club|hotel|inn|brewery|bistro|steakhouse|"
+    r"buffet|express|foods?|wings))\b",
+    re.I,
+)
 _SENTENCE_END = re.compile(r"[!?;\n]|\.(?=\s+[A-Z])")
 
 
@@ -977,6 +988,8 @@ class NameRedactor:
 
     def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:
         edits = self._address_edits(plain)
+        # A trade name is read as "llc," of the same length: never a name itself, nor the start of the next one (#5989).
+        plain = _TRADE_NAME.sub(lambda m: m.group(0)[: m.start(1) - m.start()] + "llc,".ljust(len(m.group(1)))[: len(m.group(1))], plain)
         toks = _Toks(_Tok(m.group(0), m.start(), m.end()) for m in _WORD_RE.finditer(plain))
         toks.school, toks.homes = school, frozenset(e[0] for e in edits)
         cased = _is_cased(plain, toks)
