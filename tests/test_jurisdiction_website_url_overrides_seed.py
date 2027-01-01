@@ -43,3 +43,12 @@ def test_appling_county_lists_its_real_county_domain() -> None:
         if r["jurisdiction_id"].strip() == "appling_13001"
     }
     assert "applingcountyga.org" in hosts
+
+
+def test_a_town_gets_its_own_site_not_a_same_name_town_s() -> None:
+    """The Dec 25 list put Wood County's Seneca on Crawford County's, and the Town of Almond on the village inside it."""
+    sites = {r["jurisdiction_id"].strip(): urlparse(r["website_url"].strip()).hostname for r in _rows()}
+    assert sites["seneca_5514172575"] == "townofsenecawoodcowi.gov"
+    assert "seneca_5502372500" not in sites
+    assert sites["almond_3600301451"] == "www.townofalmondny.gov"
+    assert "almond_3601440" not in sites
