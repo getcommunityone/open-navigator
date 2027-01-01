@@ -227,6 +227,7 @@ NON_SERVING = frozenset(
         "topic_meeting_reading",
         "topic_place_reason",
         "topic_place_reason_person",
+        "leader_question_argument",
         "topic_question_contest",
         "topic_question_reason",
         "grant",
