@@ -112,8 +112,8 @@ import pytest
 from agile import migrate
 from agile.db import require_database
 
-ADMIN_DSN = os.getenv("AGILE_TEST_ADMIN_DSN", "postgresql://postgres:<your-local-password>@localhost:5433/postgres")
-TEST_DSN = os.getenv("AGILE_TEST_DSN", "postgresql://postgres:<your-local-password>@localhost:5433/agile_navigator_test")
+ADMIN_DSN = os.getenv("AGILE_TEST_ADMIN_DSN", "postgresql://postgres:<your local password>@localhost:5433/postgres")
+TEST_DSN = os.getenv("AGILE_TEST_DSN", "postgresql://postgres:<your local password>@localhost:5433/agile_navigator_test")
 
 
 @pytest.fixture(scope="session")
@@ -813,7 +813,7 @@ Add `-e packages/agile` to both `pip install --no-deps -e packages/core ...` lin
 
 ```bash
 # agile_navigator, the private operations database (#2908). Never the warehouse.
-AGILE_DATABASE_URL=postgresql://postgres:<your-local-password>@localhost:5433/agile_navigator
+AGILE_DATABASE_URL=postgresql://postgres:<your local password>@localhost:5433/agile_navigator
 AGILE_LAKEBASE_DATABASE_URL=
 ```
 
@@ -1147,8 +1147,8 @@ git commit -m "feat(agile): guarded publish command for agile_navigator"
 - [ ] **Step 1: Create the local database and load the names**
 
 ```bash
-export AGILE_DATABASE_URL=postgresql://postgres:<your-local-password>@localhost:5433/agile_navigator
-.venv/bin/python -m agile.migrate --admin-dsn postgresql://postgres:<your-local-password>@localhost:5433/postgres
+export AGILE_DATABASE_URL=postgresql://postgres:<your local password>@localhost:5433/agile_navigator
+.venv/bin/python -m agile.migrate --admin-dsn postgresql://postgres:<your local password>@localhost:5433/postgres
 .venv/bin/python -m agile.credentials sync --env-file .env
 ```
 

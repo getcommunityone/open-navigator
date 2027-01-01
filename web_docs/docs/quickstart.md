@@ -152,7 +152,7 @@ already-running local Postgres warehouse on port `5433`, and the API reads it fo
 both the civic-data warehouse and the auth/user tables:
 
 ```bash
-NEON_DATABASE_URL_DEV=postgresql://postgres:<your-local-password>@localhost:5433/open_navigator
+NEON_DATABASE_URL_DEV=postgresql://postgres:<your local password>@localhost:5433/open_navigator
 ```
 
 Use the password you set for your own Postgres. CommunityOne team members find theirs in the private agile-navigator
