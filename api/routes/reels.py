@@ -71,6 +71,7 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
 # Read through the row's JSON they are null, not an error, where the table was built before.
 _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     to_jsonb(c) ->> 'player' AS player, to_jsonb(c) ->> 'media_url' AS media_url,
+    to_jsonb(c) ->> 'media_offset_seconds' AS media_offset_seconds,
     c.window_start_seconds,
     c.clip_end_seconds, to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
     to_jsonb(c) ->> 'discussion_end_seconds' AS discussion_end_seconds,
@@ -234,6 +235,7 @@ topics_agg AS (
 )
 SELECT c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     cj.j ->> 'player' AS player, cj.j ->> 'media_url' AS media_url,
+    cj.j ->> 'media_offset_seconds' AS media_offset_seconds,
     c.window_start_seconds,
     c.clip_end_seconds, cj.j ->> 'clip_start_seconds' AS clip_start_seconds,
     cj.j ->> 'discussion_end_seconds' AS discussion_end_seconds,
@@ -319,6 +321,9 @@ class ReelClip(WithDecisionSentence):
     player: ReelPlayer = "youtube"
     #: Direct http(s) video URL for ``file`` or ``vimeo`` clips; null for ``youtube`` clips.
     media_url: str | None = None
+    #: Seconds to add to this clip's times to get the same moment in ``media_url``: a copy of a YouTube recording can start
+    #: at another second (#6010). Null for every other clip.
+    media_offset_seconds: float | None = None
     #: For a recording on a city's own meeting portal: its meeting page's id, ``GET /api/meetings/platform/{id}`` (#5988).
     platform_meeting_id: str | None = None
     #: Where the page starts playing: ``reel.clip_start_seconds``, or the window's start when that is missing.
@@ -424,6 +429,7 @@ def _clip(r) -> ReelClip:
         video_id=r["video_id"],
         player=player,
         media_url=r.get("media_url") if player in ("file", "vimeo") else None,
+        media_offset_seconds=(float(r.get("media_offset_seconds") or 0) or None) if player == "file" else None,
         platform_meeting_id=platform_meeting_id(r["video_id"]),
         start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),

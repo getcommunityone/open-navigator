@@ -169,10 +169,26 @@ all_clips as (
     select * from viral
 )
 
-select a.*
+-- A video that can't be played on other sites (#6010) plays from archive.org's copy of the same recording, at the same
+-- seconds; its page and captions are still the YouTube recording's. Without a copy the clip is left out.
+select
+    a.reel_id, a.kind, a.event_decision_id, a.event_meeting_id, a.jurisdiction_id, a.video_id,
+    case when b.video_id is null then a.player else 'file' end::text  as player,
+    case when b.video_id is null then a.media_url else coalesce(b.media_url, t.media_url) end::text as media_url,
+    a.window_start_seconds, a.clip_start_seconds, a.clip_end_seconds, a.discussion_end_seconds,
+    a.headline, a.outcome, a.vote_yes, a.vote_no, a.topic_mentions, a.matched_phrases,
+    a.viral_category, a.viral_view_count, a.viral_source_url, a.viral_checked_date,
+    a.jurisdiction_name, a.state_code, a.state, a.body_name, a.meeting_date, a.meeting_clip_number,
+    case when b.media_url is null and t.video_id is not null then t.offset_seconds else 0 end::numeric(12, 3) as media_offset_seconds
 from all_clips as a
--- Leave out YouTube videos confirmed removed or private without deleting any recording or transcript (#5785).
-where not (
-    a.player = 'youtube'
-    and exists (select 1 from {{ ref('stg_youtube__video_gone') }} as g where g.video_id = a.video_id)
-)
+left join {{ ref('stg_youtube__embed_blocked') }} as b on a.player = 'youtube' and b.video_id = a.video_id
+-- A copy that starts at another second, matched by hand for these seconds only.
+left join {{ ref('youtube_archive_copy_seed') }} as t
+    on t.video_id = b.video_id and a.clip_start_seconds >= t.valid_from_seconds and a.clip_end_seconds <= t.valid_to_seconds
+where (b.video_id is null or coalesce(b.media_url, t.media_url) is not null)
+  -- Leave out YouTube videos confirmed removed or private without deleting any recording or transcript (#5785).
+  and not (
+      a.player = 'youtube'
+      and b.video_id is null
+      and exists (select 1 from {{ ref('stg_youtube__video_gone') }} as g where g.video_id = a.video_id)
+  )

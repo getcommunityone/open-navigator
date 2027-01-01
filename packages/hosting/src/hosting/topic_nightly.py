@@ -92,6 +92,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "stg_jev__reel_minute",  # a view int_reel_topic_clip reads (#5743): without it here the clips would stop
     "int_reel_topic_clip",
     "stg_youtube__video_gone",  # a view reel reads: the clips of removed videos leave (#5785)
+    "stg_youtube__embed_blocked",  # and videos YouTube won't play here go to archive.org's copy, or leave (#6010)
     "reel",
     "reel_topic",
     "reel_area",

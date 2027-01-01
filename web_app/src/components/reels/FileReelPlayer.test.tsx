@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import FileReelPlayer from './FileReelPlayer'
 import {
+  archiveClipUrl,
   clipWindow,
   fileClipMediaUrl,
   hasReachedClipEnd,
@@ -33,6 +34,15 @@ describe('FileReelPlayer helpers (#5702)', () => {
     expect(fileClipMediaUrl('javascript:void(0)', 10, 40)).toBeNull()
   })
 
+  it('asks archive.org for only the clip, and no other host (#6010)', () => {
+    expect(archiveClipUrl(SAMPLE_MP4, 125.7, 185.2)).toBe(`${SAMPLE_MP4}?start=125&end=186`)
+    expect(archiveClipUrl(`${SAMPLE_MP4}#t=9`, 1, 61)).toBe(`${SAMPLE_MP4}?start=1&end=61`)
+    expect(archiveClipUrl('https://cpmedia.example.net/meeting.mp4', 1, 61)).toBeNull()
+    expect(archiveClipUrl('https://archive.org.example.net/download/a/b.mp4', 1, 61)).toBeNull()
+    expect(archiveClipUrl('https://archive.org/download/a/b.mov', 1, 61)).toBeNull()
+    expect(archiveClipUrl(SAMPLE_MP4, 50, 50)).toBeNull()
+  })
+
   it('detects when playback reaches the clip end second', () => {
     expect(hasReachedClipEnd(179.9, 180, true)).toBe(false)
     expect(hasReachedClipEnd(180, 180, true)).toBe(true)
@@ -47,7 +57,7 @@ describe('FileReelPlayer rendering (#5702)', () => {
       <FileReelPlayer src={SAMPLE_MP4} start={120} end={180} title="Video clip: Housing" />,
     )
     expect(html).toContain('<video')
-    expect(html).toContain(`src="${SAMPLE_MP4}#t=120,180"`)
+    expect(html).toContain(`src="${SAMPLE_MP4}?start=120&amp;end=180"`)
     expect(html).toContain('controls=""')
     expect(html).toContain('playsinline=""')
     expect(html).toContain('preload="metadata"')

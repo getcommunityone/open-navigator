@@ -84,7 +84,7 @@ models:
         data_tests:
           - not_null
       - name: player
-        description: "How Reels plays the clip: 'youtube' (YouTube embed), 'file' (HTML5 video for Open Publica MP4s), or 'vimeo' (Vimeo embed)."
+        description: "How Reels plays the clip: 'youtube' (YouTube embed), 'file' (HTML5 video: Open Publica and city portal files, and archive.org's copy of a YouTube video that can't be embedded, #6010), or 'vimeo' (Vimeo embed)."
         data_type: text
         constraints:
           - type: not_null
@@ -96,6 +96,13 @@ models:
       - name: media_url
         description: "Direct http(s) video URL for 'file' or 'vimeo' clips; null for 'youtube' clips."
         data_type: text
+      - name: media_offset_seconds
+        description: "Seconds to add to this row's times to get the same moment in media_url. 0 unless the copy starts at another second than the recording (youtube_archive_copy_seed, #6010)."
+        data_type: numeric(12, 3)
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
       - name: window_start_seconds
         description: "Where the discussion window starts, in seconds."
         data_type: numeric(12, 3)

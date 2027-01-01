@@ -190,6 +190,26 @@ python -m ingestion.meetings.reel_export render <video_id> --music bed.mp3    # 
   `python -m scrapers.youtube.check_reel_thumbnails` keeps each video's newest answer in `bronze.bronze_youtube_video_check`,
   and `reel.sql` leaves out the gone ones (`stg_youtube__video_gone`) without deleting any recording or transcript. It asks for
   one picture a second and stops at a 403 or 429, and the next run goes on from there. A video that comes back returns.
+- **Videos YouTube won't play on other sites** ([#6010](https://github.com/getcommunityone/open-navigator/issues/6010)). Some
+  governments turn off YouTube's embedding, and YouTube then shows "Video unavailable" in our player. Their stills look fine, so
+  the check above doesn't see them. `python -m scrapers.youtube.check_reel_embeds` asks YouTube's Data API (50 videos a request;
+  an answer is asked for again after 7 days) and keeps the answer in `bronze.bronze_youtube_embed_check`. On 2027-01-01 it asked
+  about 7,663 videos: 171 can't be embedded and 5 are gone.
+  - **archive.org's copy plays instead**, in our own player, when archive.org names the same YouTube video id and its file is as
+    long as YouTube's video, within 2 seconds. 60 videos have one. The clip keeps its `video_id`, so its page, captions and map
+    buttons stay. We link to the copy and never store it.
+  - **A copy of another length is not used by itself.** When a city trims its YouTube video after the copy was made, the same
+    second shows another moment: Worcester, MA's copy of 5 May 2026 is 273 seconds behind. Such a copy is matched by hand, by
+    the words said, in `youtube_archive_copy_seed`, for the checked seconds only. `reel.media_offset_seconds` carries the
+    difference; the player adds it, and the captions don't.
+  - **Only the clip is loaded.** For any archive.org MP4, Open Publica's too, the player asks archive.org for the clip's own
+    seconds (`?start=…&end=…`). A whole meeting's file opens with an index of up to 17 MB, which a slow archive.org server takes
+    most of a minute to send; the cut's is under 0.2 MB. The whole recording opens only when the reader skips outside the clip,
+    presses Keep watching, or the cut doesn't load.
+  - **Without a copy the clip leaves Reels.** No recording or transcript is deleted, and a video that can be embedded again goes
+    back to YouTube's player.
+  - **A video blocked since the last check** makes YouTube's player report error 100, 101 or 150. The card then says "YouTube
+    won't play this video here." with a link to it on YouTube, and Prev and Next work as always.
 
 The video is the government's public recording, shown as the record shows it.
 

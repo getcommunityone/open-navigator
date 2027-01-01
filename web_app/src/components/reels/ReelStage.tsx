@@ -110,6 +110,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
   const ended = playing && (isFile ? fileState === 'ended' : player.ended)
   // A file player that is gone says nothing: the next one starts as running, not as the last one ended.
   if (!playing && fileState !== 'running') setFileState('running')
+  const refused = playing && !isFile && !isVimeo && player.refused
   const again = () => {
     setWentOn(false)
     if (isFile) filePlayerRef.current?.replay()
@@ -219,6 +220,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
                     src={reel.mediaUrl!}
                     start={reel.start}
                     end={reel.end}
+                    offset={reel.mediaOffset}
                     title={`Video clip: ${summary}`}
                     onStateChange={setFileState}
                   />
@@ -232,6 +234,11 @@ export default function ReelStage({ reel, playing, following, position = null, c
                     allowFullScreen
                     data-testid="reel-vimeo-player"
                   />
+                ) : refused ? (
+                  <div role="alert" className="flex h-full w-full flex-col items-center justify-center gap-3 px-4 text-center text-[15px] text-stone-200" data-testid="reel-refused">
+                    <p>YouTube won’t play this video here.</p>
+                    <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(reel.videoId)}&t=${Math.floor(reel.start)}s`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-full bg-[#0f766e] px-5 font-semibold text-white no-underline hover:bg-[#115e59]">Watch on YouTube</a>
+                  </div>
                 ) : (
                   <iframe
                     key={player.take}
@@ -246,7 +253,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
                 )}
                 {ended && onUpNext && !isVimeo && <ClipEnd key={reel.id} next={upNext?.reel ?? null} inMeeting={upNext?.inMeeting ?? false} hold={holdNext || details || drag !== null} onNext={onUpNext} onKeep={keepWatching} onAgain={again} />}
               </div>
-              {!isVimeo && (
+              {!isVimeo && !refused && (
                 <ClipCaptions
                   key={reel.id}
                   reel={wentOn ? { ...reel, start: 0, end: Infinity } : reel}
@@ -269,9 +276,9 @@ export default function ReelStage({ reel, playing, following, position = null, c
             </div>
           )}
           {/* Under the video, never on it: 15 seconds back and on, and the way back to what was on before. */}
-          {((playing && !isVimeo) || (backTo && onBack)) && (
+          {((playing && !isVimeo && !refused) || (backTo && onBack)) && (
             <div className="relative flex shrink-0 items-center gap-2 px-4" data-testid="reel-under">
-              {playing && !isVimeo && (
+              {playing && !isVimeo && !refused && (
                 <button type="button" onClick={() => skip(-15)} aria-label="Back 15 seconds" className={skipBy}>
                   <RotateCcw size={16} aria-hidden="true" />15s
                 </button>
@@ -284,7 +291,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
                   </button>
                 )}
               </div>
-              {playing && !isVimeo && (
+              {playing && !isVimeo && !refused && (
                 <button type="button" onClick={() => skip(15)} aria-label="Forward 15 seconds" className={skipBy}>
                   15s<RotateCw size={16} aria-hidden="true" />
                 </button>
@@ -328,12 +335,12 @@ export default function ReelStage({ reel, playing, following, position = null, c
                 })}
               </div>
             )}
-            <div className={`grid ${playing ? 'grid-cols-4' : 'grid-cols-3'} gap-2 px-4 pb-4 pt-2 [@media(max-height:720px)]:pb-2 md:grid-cols-3`}>
+            <div className={`grid ${playing && !refused ? 'grid-cols-4' : 'grid-cols-3'} gap-2 px-4 pb-4 pt-2 [@media(max-height:720px)]:pb-2 md:grid-cols-3`}>
               <button type="button" onClick={() => onAction('previous')} disabled={!canPrevious} aria-label="Prev: the clip before" className={`${step} ${quiet}`}>
                 <ArrowLeft size={18} aria-hidden="true" />Prev
               </button>
               {/* At rest the picture's own Play button is the only one (#5787). */}
-              {playing && !isVimeo && (
+              {playing && !isVimeo && !refused && (
                 <button type="button" onClick={togglePlay} className={`${step} ${quiet} md:hidden`} data-testid="reel-play-pause">
                   {running ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
                   {running ? 'Pause' : 'Play'}

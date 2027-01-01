@@ -58,7 +58,7 @@ describe('Open Publica file clips in Reels (#5702)', () => {
     )
     expect(html).toContain('<video')
     expect(html).not.toContain('<iframe')
-    expect(html).toContain(`src="${SAMPLE_MP4}#t=120,180"`)
+    expect(html).toContain(`src="${SAMPLE_MP4}?start=120&amp;end=180"`)
     expect(html).toContain('href="/meetings/openpublica/op123"')
     expect(html).not.toContain('i.ytimg.com')
   })
@@ -101,5 +101,16 @@ describe('Open Publica file clips in Reels (#5702)', () => {
     // A file from anywhere else has no still we know of: none is asked for.
     const media_url = 'https://video.example.org/sample.mp4'
     for (const html of drawn({ ...reel, mediaUrl: media_url }, { ...fileClip, media_url })) expect(html).not.toContain('<img')
+  })
+})
+
+describe('a YouTube recording played from archive.org (#6010)', () => {
+  it('plays the copy at its own second and keeps the recording’s page', () => {
+    const reel = reelFromClip({ ...fileClip, video_id: 'abcdefghijk', media_offset_seconds: 272.5, start_seconds: 1181, end_seconds: 1296 })!
+    const html = wrap(<ReelStage reel={reel} playing following={false} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />)
+    expect(html).toContain(`src="${SAMPLE_MP4}?start=1453&amp;end=1569"`)
+    expect(html).not.toContain('<iframe')
+    expect([reel.start, reel.end]).toEqual([1181, 1296])
+    expect(reel.meetingUrl).toContain('abcdefghijk')
   })
 })

@@ -111,7 +111,7 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
         "items": [
             {
                 "event_decision_id": "d1", "event_meeting_id": 7, "video_id": "abcdefghijk", "player": "youtube",
-                "media_url": None, "platform_meeting_id": None, "start_seconds": 12.5, "end_seconds": 72.5, "discussion_end_seconds": None,
+                "media_url": None, "media_offset_seconds": None, "platform_meeting_id": None, "start_seconds": 12.5, "end_seconds": 72.5, "discussion_end_seconds": None,
                 "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville",
                 "state_code": "AL", "state": "Alabama", "body_name": "City Council", "meeting_date": "2026-12-01",
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,

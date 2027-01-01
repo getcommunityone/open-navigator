@@ -2681,6 +2681,18 @@ sources:
           - name: http_status
           - name: reason
           - name: checked_at
+      - name: bronze_youtube_embed_check
+        description: >
+          Whether YouTube lets each Reels clip's video play on other sites, from its Data API (#6010), one row per
+          video_id (PK) with the newest answer, and archive.org's copy of a blocked one. Landed by
+          ``scrapers.youtube.check_reel_embeds``. No recording or transcript is deleted.
+        columns:
+          - name: video_id
+          - name: embeddable
+          - name: reason
+          - name: duration_seconds
+          - name: archive_url
+          - name: checked_at
       - name: bronze_reel_minute_jev
         description: >
           Jev (TypeSafe) screen of 2-to-4-mention Reels topic minutes (#5743), one row per
