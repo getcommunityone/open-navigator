@@ -20,6 +20,7 @@ The owner asked for this many times, and each redesign of the footer undid it
 
 - **On a phone** (under 768 px) the footer has Corrections, Privacy Policy, Terms of Service and the nonprofit line. The section
   links, the social icons and every other link are gone. The bar at the bottom of the screen already has the four tabs.
+- **While a page is loading**, a phone shows no footer. Before, scrolling down on a slow page left only a blank box and the footer.
 - **On a computer** the footer is as described below.
 - **It stays this way.** `web_app/CLAUDE.md` has the rule, and `SiteFooter.test.tsx` fails if anything else shows on a phone.
 

@@ -80,3 +80,9 @@ it('shows a phone only the legal links, Corrections and the nonprofit line (owne
   expect(controls).toEqual(['Corrections', 'Privacy Policy', 'Terms of Service', 'EIN 42-2467803'])
   expect(phone).not.toMatch(/<(svg|img)\b/)
 })
+
+it('waits for the page on a phone, so a slow one never shows only a blank box and the footer (#6028)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('./loading/loading.css', import.meta.url), 'utf8')
+  expect(css).toMatch(/@media \(max-width: 767px\) \{\s*main:has\(\.ld-page\) ~ \[data-site-footer\] \{\s*display: none;/)
+})
