@@ -11,7 +11,8 @@ A plan is either a ``recap`` (the vote has happened, so card 3 shows it) or a ``
     python -m ingestion.meetings.reel_export render PLAN --music bed.mp3      # write the MP4
     python -m ingestion.meetings.reel_export render PLAN --no-music           # text cards are silent
 
-PLAN is a path or the video id of a plan in ``reel_plans/``. Recordings and exports go to
+PLAN is a path or the video id of a plan in ``reel_plans/``. A plan in ``reel_plans/sides/`` (``style: sides``, named by its file)
+makes the two-sided Reel instead: see ``ingestion.meetings.reel_sides``. Recordings and exports go to
 ``data/cache/meeting_reels/<video_id>/``, which git ignores.
 """
 
@@ -538,6 +539,26 @@ def fetch(plan: Plan) -> Path:
     return path
 
 
+def _two_sided(args: argparse.Namespace) -> int | None:
+    """Run a ``style: sides`` plan. None when the plan isn't one."""
+    from ingestion.meetings import reel_sides
+
+    path = reel_sides.find_plan(args.plan) or find_plan(args.plan)
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if raw.get("style") != "sides":
+        return None
+    if args.recording:
+        raise PlanError(
+            "A two-sided plan names the recording of each clip; leave out --recording"
+        )
+    made = reel_sides.run(
+        args.action, reel_sides.parse_plan(raw, path.stem), args.music, args.output
+    )
+    if made:
+        logger.info("Saved: {}", made)
+    return 0
+
+
 @exit_if_vpn_off
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -552,6 +573,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
+        for path in (args.music, args.recording):
+            if path and not path.is_file():
+                raise PlanError(f"No such file: {path}")
+        if args.action == "render" and not args.music and not args.no_music:
+            raise PlanError("Give --music FILE, or --no-music for silent text cards")
+        made = _two_sided(args)
+        if made is not None:
+            return made
         plan = load_plan(find_plan(args.plan))
         draw_cards(
             plan
@@ -562,11 +591,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "fetch":
             logger.info("Recording: {}", fetch(plan))
             return 0
-        if not args.music and not args.no_music:
-            raise PlanError("Give --music FILE, or --no-music for silent text cards")
-        for path in (args.music, args.recording):
-            if path and not path.is_file():
-                raise PlanError(f"No such file: {path}")
         output = args.output or OUTPUT / plan.video_id / f"{plan.video_id}-{plan.kind}.mp4"  # fmt: skip
         render(plan, args.recording or fetch(plan), args.music, output)
         logger.info("Reel: {}", output)

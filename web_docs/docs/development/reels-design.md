@@ -162,6 +162,50 @@ python -m ingestion.meetings.reel_export render <video_id> --music bed.mp3    # 
   have the rights to, or `--no-music`.
 - **Files** go to `data/cache/meeting_reels/<video_id>/`, which git ignores.
 
+## Two-sided reels for our own channel
+
+Issue [#6044](https://github.com/getcommunityone/open-navigator/issues/6044). The owner approved this format on 1 January 2027
+and asked for our top 50 reels to use it, showing the people and organizations for and against. It is the same tool: a plan that
+says `style: sides`, in `reel_plans/sides/<name>.yaml`, runs `ingestion.meetings.reel_sides`.
+
+```bash
+python -m ingestion.meetings.reel_export check  tuscaloosa-short-term-rentals
+python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --music guitar.mp3
+```
+
+- **What it shows, in order:** a question over the first clip; one or more clips, each marked for, against or the vote, with
+  captions and the real meeting sound; a For/Against slide for the place; a For/Against slide for the country; then the closing
+  question, communityone.com and the neutral line. It is 60 seconds at most.
+- **Both sides or neither.** A slide with only one side is refused. When we haven't read both sides of a question, it isn't made
+  into one of these.
+- **Every quote has its proof.** The plan gives the recording and the second for each quote. `check` looks the words up in our
+  saved transcript and refuses a quote that isn't there within a minute of its second. When we hold no transcript it says so,
+  and a person checks it. Only "um" and "uh" are ignored.
+- **Naming people and organizations.** An organization is named only when the recording shows the speaker speaking for it
+  ("on behalf of", a job there, its board). A mention isn't enough, and neither is the name our transcript reader guessed: it
+  listed people's names and companies that were only being discussed. A resident is "Resident" or a role such as "Neighbor". A
+  homeowners association isn't named in a case about one house, because its name can point to people's homes.
+- **Numbers** on the country slide come from `GET /api/topics/{topic_id}/question-readings`, the same source as the topic page.
+  The plan's `sources` say which question and on what day.
+- **Only the seconds used are fetched,** one request at a time, as `open-navigator`. archive.org cuts its own files. YouTube goes
+  through the VPN guard and the shared lock. A 401, a 403, a 429 or a bot check stops it.
+- **Every check in the section before this one still applies,** and so do the clear margins for the app's buttons. **The person
+  writing the plan must still watch and listen to every clip,** including for name tags and addresses, which the tool can't see.
+
+### Music, and YouTube's AI question
+
+The guitar (`music-guitar.mp3`) was made by the owner with Google Gemini. Google's
+[terms](https://policies.google.com/terms) say it "won't claim ownership" of original content its services generate. We found
+nothing in its [prohibited use policy](https://policies.google.com/terms/generative-ai/use-policy) against this use, but it says
+not to pass generated content off as made only by a person. Read on 1 January 2027; Google changes that policy on 5 January 2027.
+
+YouTube's [disclosure page](https://support.google.com/youtube/answer/14328491) lists "AI generated music" among the things to
+disclose, and doesn't say whether quiet background music counts. So when a reel with this music is uploaded, set **AI use** to
+**Yes**, and put this in the description: "The meeting video and sound are real. The guitar music was made with Google Gemini."
+YouTube may then show an AI label on the player. Uploading waits for the owner's yes.
+
+The fonts in `reel_fonts/` are Playfair Display and Source Sans 3, both under the SIL Open Font License (`reel_fonts/OFL.txt`).
+
 ## What is left out
 
 - **School meetings.** A school board, a school district, a body or meeting type that says school, and any recording

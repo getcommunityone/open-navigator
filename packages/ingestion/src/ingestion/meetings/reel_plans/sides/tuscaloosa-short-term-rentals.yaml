@@ -1,0 +1,130 @@
+# Tuscaloosa Zoning Board of Adjustment, September 28, 2026 (the date is said at 42s): one rental, a neighbor on each side.
+# The HOA's name and both speakers' addresses are left out on purpose: they would point to people's homes.
+# start and end are seconds into the recording; left and top: 0 to 1, where in the picture the crop sits; zoom: 1 is the full height.
+style: sides
+topic: Short-term rentals
+place: Tuscaloosa, AL
+date: 2026-09-28
+hook:
+- A short-term rental
+- next door?
+- Two neighbors, two sides
+clips:
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
+  start: 4306.8
+  end: 4310.9
+  side: against
+  label: Against this rental
+  who: Homeowners association member
+  left: 0.33
+  captions:
+  - start: 4306.85
+    end: 4310.9
+    words: I'm here to oppose short-term rentals.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
+  start: 4312.95
+  end: 4323.55
+  side: against
+  label: Against this rental
+  who: Homeowners association member
+  left: 0.33
+  captions:
+  - start: 4313.0
+    end: 4317.4
+    words: Basically, our neighborhood is one of
+  - start: 4317.4
+    end: 4320.85
+    words: mostly seniors and families.
+  - start: 4321.15
+    end: 4323.55
+    words: It's a quiet neighborhood.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
+  start: 4650.55
+  end: 4658.95
+  side: for
+  label: For this rental
+  who: Neighbor
+  left: 0.31
+  captions:
+  - start: 4650.6
+    end: 4653.25
+    words: A complaint does not go to a voicemail in Nashville.
+  - start: 4653.55
+    end: 4656.05
+    words: It goes to someone who can walk over in two minutes.
+  - start: 4656.5
+    end: 4658.85
+    words: I'm making that commitment on record tonight.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
+  start: 4687.25
+  end: 4692.05
+  side: for
+  label: For this rental
+  who: Neighbor
+  left: 0.31
+  captions:
+  - start: 4687.3
+    end: 4689.7
+    words: As one of the residents affected by this decision,
+  - start: 4689.75
+    end: 4692.0
+    words: I'm asking the board to approve this application.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
+  start: 5354.65
+  end: 5358.3
+  side: vote
+  label: The vote
+  who: Zoning board
+  left: 0.81
+  captions:
+  - start: 5354.75
+    end: 5356.65
+    words: Yes. Yes. Yes.
+  - start: 5356.65
+    end: 5358.25
+    words: Petition pass.
+local:
+  title: In Tuscaloosa, AL
+  note: One zoning hearing · Sept 28, 2026
+  foot: The zoning board approved the rental.
+  for:
+    label: For this rental
+    reason: A neighbor is on call
+    quote: …goes to someone who can walk over in two minutes
+    who: Neighbor
+    source: 2Y7oV2BovVs
+    second: 4650
+  against:
+    label: Against this rental
+    reason: Could change the area
+    quote: I fear that this might begin to change the nature of our community, our neighborhood
+    who: Homeowners association member
+    source: 2Y7oV2BovVs
+    second: 4336
+national:
+  title: Across the country
+  note: 430 meetings read · 43 states and DC
+  foot: People who spoke at meetings we’ve read, not a poll.
+  for:
+    label: For limits
+    count: 245 people spoke
+    reason: Parties and noise
+    quote: …an ongoing problem in our neighborhood from a nuisance standpoint
+    who: Ohio City Incorporated, Cleveland, OH
+    source: n_DYMluIyTk
+    second: 1156
+  against:
+    label: Against limits
+    count: 162 people spoke
+    reason: Won’t fix housing
+    quote: …it misdiagnoses the problem and will not deliver housing relief
+    who: Greater Albuquerque Association of Realtors
+    source: 0BN-LrTuXCM
+    second: 10482
+closing:
+  question: What's your town saying about short-term rentals?
+sources:
+- https://archive.org/details/openpublica-tuscaloosa-alabama-2Y7oV2BovVs
+- https://www.youtube.com/watch?v=n_DYMluIyTk
+- https://www.youtube.com/watch?v=0BN-LrTuXCM
+- /api/topics/100003/question-readings on 2027-01-01 (short-term-rentals.q-restrict, 430 meetings read)

@@ -41,7 +41,7 @@ dependencies = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-"ingestion.meetings" = ["reel_plans/*.yaml"]
+"ingestion.meetings" = ["reel_plans/*.yaml", "reel_plans/sides/*.yaml", "reel_fonts/*"]
 
 [tool.uv.sources]
 core-lib = { workspace = true }

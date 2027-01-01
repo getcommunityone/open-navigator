@@ -1,0 +1,783 @@
+"""The two-sided Reel: people and organizations for and against, one town's slide, the country's slide (#6044).
+
+A question over the first clip, one or more labelled clips with the real meeting sound, a For/Against slide for the place, a
+For/Against slide for the country, then a closing slide. ``reel_export`` runs it for any plan that says ``style: sides``:
+
+    python -m ingestion.meetings.reel_export check  tuscaloosa-short-term-rentals
+    python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --music guitar.mp3
+
+Plans are in ``reel_plans/sides/``. A person writes each one and watches the whole clip. Nothing here writes copy. Every quote
+on a slide carries the recording and the second it was said, and ``check`` looks it up in our saved transcript when we have it.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import sys
+import tempfile
+import urllib.request
+from dataclasses import dataclass
+from datetime import date
+from functools import cache
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from PIL import Image, ImageDraw, ImageFont
+from scrapers.youtube.continuous import youtube_lock
+from scrapers.youtube.download_meeting_audio import is_block_error
+from scrapers.youtube.vpn_guard import note_youtube_refusal, require_vpn
+
+from ingestion.meetings import reel_export as base
+from ingestion.meetings.reel_export import (
+    FPS,
+    HEIGHT,
+    LEFT,
+    LOADED,
+    NEUTRAL_LINE,
+    REPO,
+    SAFE_BOTTOM,
+    SAFE_RIGHT,
+    WIDTH,
+    Caption,
+    PlanError,
+)
+
+PLANS = base.PLANS / "sides"
+FONT_FILES = Path(__file__).resolve().parent / "reel_fonts"
+TRANSCRIPTS = REPO / "data" / "cache" / "gemini_audio"
+USER_AGENT = "open-navigator"
+MAX_SECONDS, HOOK_SECONDS = 60.0, 3.4
+SLIDE_SECONDS, CLOSING_SECONDS = 6.5, 4.0
+VIDEO_TOP, VIDEO_HEIGHT, CAPTION_TOP = 280, 1350, 1210
+# The guitar comes in under the last words, plays through the slides and fades out with the last one
+MUSIC_LEAD, MUSIC_LUFS = 1.4, -19
+TEAL, DARK, MINT, PALE = "#0f766e", "#04181a", "#5eead4", "#d6f5f0"
+SIDES = {"for": ("#166534", "#dcfce7"), "against": ("#991b1b", "#fee2e2"), "vote": ("#115e59", "#ccfbf1")}  # fmt: skip
+# Someone at a meeting who isn't an official is shown by a role, never by name
+_FILE = re.compile(r"^https://[^?#\s]+\.(mp4|m4v|mov|webm)$", re.IGNORECASE)
+_ARCHIVE = re.compile(r"^https://archive\.org/download/[^?]+\.mp4$")
+_FILLER = re.compile(r"\b(um+|uh+)\b,?")
+
+
+@dataclass(frozen=True)
+class Clip:
+    source: str
+    start: float
+    end: float
+    side: str
+    label: str
+    who: str
+    captions: tuple[Caption, ...]
+    left: float = 0.5
+    top: float = 0.0
+    zoom: float = 1.0
+
+    @property
+    def seconds(self) -> float:
+        return round(self.end - self.start, 3)
+
+
+@dataclass(frozen=True)
+class Said:
+    """One side of a slide: why, in a few of our words, then what someone said and where."""
+
+    label: str
+    reason: str
+    quote: str
+    who: str
+    source: str
+    second: float
+    count: str = ""
+
+
+@dataclass(frozen=True)
+class Slide:
+    title: str
+    note: str
+    for_: Said
+    against: Said
+    foot: str
+
+
+@dataclass(frozen=True)
+class SidesPlan:
+    slug: str
+    topic: str
+    place: str
+    date: date
+    hook: tuple[str, ...]
+    clips: tuple[Clip, ...]
+    local: Slide
+    national: Slide
+    question: str
+    sources: tuple[str, ...]
+
+    @property
+    def clip_seconds(self) -> float:
+        return round(sum(c.seconds for c in self.clips), 3)
+
+    @property
+    def seconds(self) -> float:
+        return round(self.clip_seconds + 2 * SLIDE_SECONDS + CLOSING_SECONDS, 3)
+
+    @property
+    def quotes(self) -> tuple[Said, ...]:
+        return tuple(
+            s for p in (self.local, self.national) for s in (p.for_, p.against)
+        )
+
+
+def find_plan(name: str) -> Path | None:
+    path = PLANS / f"{name}.yaml"
+    return path if path.is_file() else None
+
+
+def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
+    def slide(part: dict[str, Any]) -> Slide:
+        for side in ("for", "against"):
+            if not part.get(side):
+                raise PlanError(
+                    f"The slide {part.get('title')!r} shows only one side; it needs {side!r} too"
+                )
+        return Slide(
+            part["title"],
+            part["note"],
+            Said(**part["for"]),
+            Said(**part["against"]),
+            part["foot"],
+        )
+
+    try:
+        plan = SidesPlan(
+            slug=slug,
+            topic=raw["topic"],
+            place=raw["place"],
+            date=raw["date"],
+            hook=tuple(raw["hook"]),
+            clips=tuple(
+                Clip(
+                    **{
+                        **c,
+                        "captions": tuple(
+                            Caption(speaker=c["who"], **w) for w in c["captions"]
+                        ),
+                    }
+                )
+                for c in raw["clips"]
+            ),
+            local=slide(raw["local"]),
+            national=slide(raw["national"]),
+            question=raw["closing"]["question"],
+            sources=tuple(raw["sources"]),
+        )
+    except (KeyError, TypeError) as error:
+        raise PlanError(f"The plan is missing or misspells a field: {error}") from error
+    check_plan(plan)
+    return plan
+
+
+def check_plan(plan: SidesPlan) -> None:
+    if not isinstance(plan.date, date):
+        raise PlanError("date must be the meeting's date, such as 2026-09-28")
+    if not plan.clips:
+        raise PlanError("A Reel needs at least one clip")
+    if plan.seconds > MAX_SECONDS:
+        raise PlanError(f"The Reel is {plan.seconds:g}s; the most is {MAX_SECONDS:g}s")
+    if not plan.sources:
+        raise PlanError("List the public records the copy was checked against")
+    for clip in plan.clips:
+        if clip.side not in SIDES:
+            raise PlanError(
+                f"A clip's side is one of {', '.join(SIDES)}, not {clip.side!r}"
+            )
+        if not 0 <= clip.start < clip.end:
+            raise PlanError(
+                f"A clip ends before it starts: {clip.start:g} to {clip.end:g}"
+            )
+        _check_source(clip.source)
+        previous = clip.start
+        for caption in clip.captions:
+            if caption.start < previous or not caption.start < caption.end <= clip.end:
+                raise PlanError(
+                    f"Caption out of order or outside its clip: {caption.words!r}"
+                )
+            previous = caption.end
+    for said in plan.quotes:
+        if not said.quote or not said.who or not said.source or said.second is None:
+            raise PlanError(
+                f"A quote needs its words, who said it, the recording and the second: {said.reason!r}"
+            )
+        _check_source(said.source)
+    plain = base._plain
+    parts = [plan.local, plan.national]
+    ours = [
+        *plan.hook,
+        plan.question,
+        plan.topic,
+        *(t for p in parts for t in (p.title, p.note, p.foot)),
+    ]
+    ours += [t for s in plan.quotes for t in (s.label, s.reason, s.count)] + [
+        c.label for c in plan.clips
+    ]
+    # an organization's name is a name, not our wording, so it is held to the privacy rules only
+    names = [plan.place, *(c.who for c in plan.clips), *(s.who for s in plan.quotes)]
+    for text in map(plain, ours):
+        # a line of the hook that quotes the speaker is shown as a quote
+        found = (
+            None
+            if re.fullmatch(r"[\u201c\"].*[\u201d\"]", text)
+            else LOADED.search(text)
+        )
+        if found:
+            raise PlanError(f"Loaded or assumed wording {found[0]!r} in {text!r}")
+    if base._reels_rule("decision_clip_school_name_pattern").search(
+        plain(f"{plan.place} {' '.join(names)}")
+    ):
+        raise PlanError("School meetings are left out: a student may be on video")
+    # an address can run over two captions, so each clip's words are read together as well
+    said_aloud = [" ".join(w.words for w in c.captions) for c in plan.clips]
+    for text in map(
+        plain, [*ours, *names, *said_aloud, *(s.quote for s in plan.quotes)]
+    ):
+        for rule, what in base.SPOKEN_RULES.items():
+            if base._reels_rule(rule).search(text):
+                raise PlanError(
+                    f"The plan has {what}. The recording can't be redacted, so leave this out"
+                )
+
+
+def _check_source(source: str) -> None:
+    if not (base._VIDEO_ID.match(source) or _FILE.match(source)):
+        raise PlanError(
+            f"A source is a YouTube video id or a public https video file, not {source!r}"
+        )
+
+
+# --- quotes ----------------------------------------------------------------------------------------------------------
+
+
+def _words(text: str) -> str:
+    text = _FILLER.sub(" ", text.replace("\u2019", "'").lower())
+    return " ".join(re.findall(r"[a-z0-9']+", text))
+
+
+def quote_found(said: Said, transcripts: Path = TRANSCRIPTS) -> bool | None:
+    """Whether the quote is in our transcript within a minute of its second. None when we hold no transcript of it."""
+    files = sorted(
+        p for p in (transcripts / said.source).glob("transcribe-*.txt") if "snapped" not in p.name
+    ) if base._VIDEO_ID.match(said.source) else []  # fmt: skip
+    if not files:
+        return None
+    near = []
+    for line in files[-1].read_text(encoding="utf-8").splitlines():
+        cells = line.split(" | ", 4)
+        if (
+            len(cells) == 5
+            and cells[0].isdigit()
+            and abs(int(cells[0]) - said.second) <= 60
+        ):
+            near.append(cells[4])
+    return _words(said.quote.strip("\u2026. ")) in _words(" ".join(near))
+
+
+def describe(plan: SidesPlan, transcripts: Path = TRANSCRIPTS) -> str:
+    rows = [
+        f"{plan.place}, {plan.topic}, {plan.date}: {plan.seconds:.1f}s",
+        f"Hook: {' / '.join(plan.hook)}",
+    ]
+    for clip in plan.clips:
+        rows.append(
+            f"Clip ({clip.seconds:g}s) {clip.label}, {clip.who}: {clip.source} {clip.start:g} to {clip.end:g}"
+        )
+        rows += [f"    {c.start:.1f}-{c.end:.1f} {c.words}" for c in clip.captions]
+    answer = {
+        True: "in our transcript",
+        False: "NOT in our transcript",
+        None: "no transcript here: check by hand",
+    }
+    for part in (plan.local, plan.national):
+        rows.append(f"Slide: {part.title} ({part.note})")
+        rows += [
+            f"    {s.label} {s.count}: {s.quote!r}, {s.who} [{s.source} at {s.second:g}, {answer[quote_found(s, transcripts)]}]"
+            for s in (part.for_, part.against)
+        ]
+        rows.append(f"    {part.foot}")
+    rows.append(f"Closing: {plan.question}")
+    return "\n".join([*rows, *(f"Source: {s}" for s in plan.sources)])
+
+
+def refuse_missing_quotes(plan: SidesPlan, transcripts: Path = TRANSCRIPTS) -> None:
+    for said in plan.quotes:
+        if quote_found(said, transcripts) is False:
+            raise PlanError(
+                f"These words aren't in our transcript of {said.source} near {said.second:g}s: {said.quote!r}"
+            )
+
+
+# --- drawing ---------------------------------------------------------------------------------------------------------
+
+
+@cache
+def _font(size: int, weight: int, serif: bool = False) -> ImageFont.FreeTypeFont:
+    name = "PlayfairDisplay.ttf" if serif else "SourceSans3.ttf"
+    font = ImageFont.truetype(str(FONT_FILES / name), size)
+    font.set_variation_by_axes([weight])
+    return font
+
+
+@cache
+def _background() -> Image.Image:
+    top, bottom = (17, 94, 89), (4, 24, 26)
+    strip = Image.new("RGBA", (1, HEIGHT))
+    for y in range(HEIGHT):
+        strip.putpixel(
+            (0, y),
+            (
+                *(
+                    int(a + (b - a) * y / HEIGHT)
+                    for a, b in zip(top, bottom, strict=True)
+                ),
+                255,
+            ),
+        )
+    return strip.resize((WIDTH, HEIGHT))
+
+
+class Sheet:
+    """A frame that refuses text under the app's own buttons: nothing in the bottom fifth or the right 15%."""
+
+    def __init__(self, solid: bool = False) -> None:
+        self.image = (
+            _background().copy()
+            if solid
+            else Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        )
+        self.draw = ImageDraw.Draw(self.image)
+
+    def line(
+        self,
+        x: float,
+        y: float,
+        text: str,
+        font: ImageFont.FreeTypeFont,
+        fill: str,
+        anchor: str = "la",
+        **more: Any,
+    ) -> None:
+        box = self.draw.textbbox(
+            (x, y),
+            text,
+            font=font,
+            anchor=anchor,
+            stroke_width=more.get("stroke_width", 0),
+        )
+        if box[2] > SAFE_RIGHT + 1 or box[3] > SAFE_BOTTOM:
+            raise PlanError(f"{text!r} runs under the app's buttons; shorten the copy")
+        self.draw.text((x, y), text, font=font, fill=fill, anchor=anchor, **more)
+
+    def text(
+        self, y: int, text: str, font: ImageFont.FreeTypeFont, fill: str, step: int,
+        left: int = LEFT, right: int = SAFE_RIGHT, centred: bool = False, most: int = 9, **more: Any,
+    ) -> int:  # fmt: skip
+        rows = base.wrap(text, font, right - left)
+        if len(rows) > most:
+            raise PlanError(f"Too long for its place, shorten it: {text!r}")
+        for row in rows:
+            x = (left + right) / 2 if centred else left
+            self.line(x, y, row, font, fill, "ma" if centred else "la", **more)
+            y += step
+        return y
+
+    def pill(self, x: int, y: int, text: str, size: int, ink: str, tint: str) -> int:
+        font = _font(size, 800)
+        height, pad = round(size * 1.55), round(size * 0.6)
+        end = x + font.getlength(text) + 2 * pad
+        self.draw.rounded_rectangle((x, y, end, y + height), height // 2, fill=tint)
+        self.line(x + pad, y + height / 2, text, font, ink, "lm")
+        return round(end)
+
+    def ring(self, x: float, y: float, r: int) -> None:
+        self.draw.ellipse(
+            (x - r, y - r, x + r, y + r),
+            fill="white",
+            outline="#0d9488",
+            width=max(3, r // 8),
+        )
+        self.draw.text(
+            (x, y), "C1", font=_font(round(r * 0.95), 800), fill=TEAL, anchor="mm"
+        )
+
+    def brand(self, y: int) -> None:
+        self.ring(LEFT + 34, y, 34)
+        self.line(
+            LEFT + 88, y, "CommunityOne Navigator", _font(46, 700, True), "white", "lm"
+        )
+
+
+def _day(day: date) -> str:
+    return f"{day:%b} {day.day}, {day.year}".replace("Sep ", "Sept ")
+
+
+def draw_frame(plan: SidesPlan, clip: Clip) -> Image.Image:
+    """What stays up over a clip: our name, the topic, the place and date, the side, and who is speaking."""
+    sheet = Sheet()
+    sheet.image.paste(_background().crop((0, 0, WIDTH, VIDEO_TOP)), (0, 0))
+    below = VIDEO_TOP + VIDEO_HEIGHT
+    sheet.image.paste(_background().crop((0, below, WIDTH, HEIGHT)), (0, below))
+    shade = Image.new("RGBA", (WIDTH, VIDEO_HEIGHT), (0, 0, 0, 0))
+    ink = ImageDraw.Draw(shade)
+    for y in range(480, VIDEO_HEIGHT):
+        ink.line((0, y, WIDTH, y), fill=(4, 24, 26, int(240 * min(1, (y - 480) / 440))))
+    sheet.image.alpha_composite(shade, (0, VIDEO_TOP))
+    sheet.brand(140)
+    end = sheet.pill(LEFT, 200, plan.topic.upper(), 34, DARK, MINT)
+    place = f"{plan.place}  \u00b7  {_day(plan.date)}"
+    size = 34
+    while _font(size, 600).getlength(place) > SAFE_RIGHT - end - 22 and size > 24:
+        size -= 1
+    sheet.line(end + 22, 226, place, _font(size, 600), "white", "lm")
+    sheet.pill(LEFT, VIDEO_TOP + 30, clip.label, 44, *SIDES[clip.side])
+    sheet.line(
+        LEFT, 1478, f"{clip.who}  \u00b7  Real meeting audio", _font(34, 600), "#a7f3e6"
+    )
+    return sheet.image
+
+
+def draw_hook(plan: SidesPlan) -> Image.Image:
+    sheet = Sheet()
+    y = CAPTION_TOP - 20 - 104 * len(plan.hook)
+    for i, line in enumerate(plan.hook):
+        size = 86
+        while (
+            _font(size, 900).getlength(line.upper()) > SAFE_RIGHT - LEFT - 44
+            and size > 40
+        ):
+            size -= 2
+        font = _font(size, 900)
+        sheet.draw.rectangle(
+            (LEFT, y, LEFT + font.getlength(line.upper()) + 44, y + 102), fill=DARK
+        )
+        last = i == len(plan.hook) - 1 and i > 0
+        sheet.line(
+            LEFT + 22, y + 51, line.upper(), font, MINT if last else "white", "lm"
+        )
+        y += 104
+    return sheet.image
+
+
+def draw_caption(caption: Caption) -> Image.Image:
+    sheet = Sheet()
+    font = _font(62, 800)
+    sheet.text(
+        CAPTION_TOP,
+        caption.words,
+        font,
+        "white",
+        78,
+        most=3,
+        stroke_width=5,
+        stroke_fill=DARK,
+    )
+    return sheet.image
+
+
+def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
+    sheet = Sheet(solid=True)
+    sheet.brand(190)
+    sheet.line(LEFT, 262, plan.topic.upper(), _font(38, 800), MINT)
+    sheet.line(LEFT, 310, part.title, _font(80, 800, True), "white")
+    sheet.line(LEFT, 428, part.note, _font(38, 600), PALE)
+    for top, side, said in ((510, "for", part.for_), (940, "against", part.against)):
+        sheet.draw.rounded_rectangle(
+            (LEFT, top, SAFE_RIGHT, top + 410), 28, fill="white"
+        )
+        inner, right = LEFT + 36, SAFE_RIGHT - 36
+        sheet.pill(inner, top + 30, said.label, 40, *SIDES[side])
+        if said.count:
+            sheet.line(right, top + 61, said.count, _font(36, 600), "#57534e", "rm")
+        y = sheet.text(
+            top + 108, said.reason, _font(44, 800), "#1c1917", 52, inner, right, most=1
+        )
+        y = sheet.text(
+            y + 6,
+            f"\u201c{said.quote}\u201d",
+            _font(38, 500),
+            "#44403c",
+            47,
+            inner,
+            right,
+            most=3,
+        )
+        sheet.text(top + 410 - 84 + (22 if _font(32, 700).getlength(said.who) <= right - inner else 0), said.who,
+                   _font(32, 700), TEAL, 36, inner, right, most=2)  # fmt: skip
+    sheet.text(1376, part.foot, _font(36, 600), PALE, 46, centred=True, most=3)
+    return sheet.image
+
+
+def draw_closing(plan: SidesPlan) -> Image.Image:
+    sheet = Sheet(solid=True)
+    left, right, middle = WIDTH - SAFE_RIGHT, SAFE_RIGHT, WIDTH / 2
+    sheet.ring(middle, 330, 88)
+    sheet.line(
+        middle, 446, "CommunityOne Navigator", _font(60, 700, True), "white", "ma"
+    )
+    y = sheet.text(
+        590,
+        plan.question,
+        _font(78, 800, True),
+        "white",
+        96,
+        left,
+        right,
+        centred=True,
+        most=4,
+    )
+    y = sheet.text(
+        y + 26,
+        "Watch and search public meetings near you, free.",
+        _font(44, 500),
+        PALE,
+        56,
+        left,
+        right,
+        centred=True,
+    )
+    sheet.draw.rounded_rectangle(
+        (middle - 310, y + 28, middle + 310, y + 134), 53, fill="white"
+    )
+    sheet.line(middle, y + 81, "communityone.com", _font(56, 800), "#115e59", "mm")
+    small = _font(30, 500)
+    rows = len(base.wrap(NEUTRAL_LINE, small, right - left))
+    top = SAFE_BOTTOM - rows * 38 - 8
+    if y + 150 > top:
+        raise PlanError(
+            "The closing slide runs into the neutral line; shorten the question"
+        )
+    sheet.text(top, NEUTRAL_LINE, small, "#c3dcd9", 38, left, right, centred=True)
+    return sheet.image
+
+
+def draw_all(plan: SidesPlan) -> dict[str, Image.Image]:
+    """Every still the Reel uses. Copy that doesn't fit is refused here, before anything is downloaded."""
+    stills = {"hook": draw_hook(plan), "local": draw_slide(plan, plan.local), "national": draw_slide(plan, plan.national), "closing": draw_closing(plan)}  # fmt: skip
+    for i, clip in enumerate(plan.clips):
+        stills[f"frame{i}"] = draw_frame(plan, clip)
+        for k, caption in enumerate(clip.captions):
+            stills[f"caption{i}-{k}"] = draw_caption(caption)
+    return stills
+
+
+# --- video -----------------------------------------------------------------------------------------------------------
+
+
+def _save(url: str, out: Path) -> None:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=60) as answer, out.open("wb") as f:
+        shutil.copyfileobj(answer, f)
+
+
+def fetch_clip(clip: Clip, folder: Path) -> Path:
+    """Only the clip's seconds, once. Any refusal (a 401, a 403, a 429, a bot check) stops here and isn't retried."""
+    name = re.sub(
+        r"\W+", "-", urlsplit(clip.source).path.rsplit("/", 1)[-1] or clip.source
+    ).strip("-")
+    out = folder / f"{name}-{clip.start:g}-{clip.end:g}.mp4"
+    if out.exists() and out.stat().st_size:
+        return out
+    folder.mkdir(parents=True, exist_ok=True)
+    part = out.with_suffix(".part.mp4")
+    if _ARCHIVE.match(clip.source):
+        # archive.org cuts an MP4 itself: opening a whole meeting part-way is slow and often dropped
+        _save(f"{clip.source}?start={clip.start:g}&end={clip.end:g}", part)
+    elif _FILE.match(clip.source):
+        base._run(["ffmpeg", "-v", "error", "-y", "-user_agent", USER_AGENT, "-ss", f"{clip.start:g}", "-t", f"{clip.seconds:g}",
+                   "-i", clip.source, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", str(part)])  # fmt: skip
+    else:
+        with youtube_lock(wait_seconds=base.LOCK_WAIT_SECONDS):
+            require_vpn()
+            try:
+                base._run(
+                    [
+                        sys.executable, "-m", "yt_dlp", "--no-progress", "--retries", "0", "--extractor-retries", "0",
+                        "--fragment-retries", "0", "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]",
+                        "--merge-output-format", "mp4", "--download-sections", f"*{clip.start:.2f}-{clip.end:.2f}",
+                        "--force-keyframes-at-cuts", "-o", str(part), f"https://www.youtube.com/watch?v={clip.source}",
+                    ]
+                )  # fmt: skip
+            except RuntimeError as error:
+                if not is_block_error(str(error)):
+                    raise
+                note_youtube_refusal(str(error))
+                raise RuntimeError(
+                    f"YouTube refused the download, so stop and don't retry now.\n{error}"
+                ) from error
+    part.replace(out)
+    return out
+
+
+_ENCODE = [
+    "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high", "-r", str(FPS), "-video_track_timescale", "15360",
+    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
+]  # fmt: skip
+
+
+def _clip_part(
+    clip: Clip, recording: Path, stills: dict[str, Path], i: int, out: Path, preset: str
+) -> None:
+    length = clip.seconds
+    command = ["ffmpeg", "-v", "error", "-y", "-t", f"{length:g}", "-i", str(recording)]
+    command += ["-loop", "1", "-framerate", str(FPS), "-i", str(stills[f"frame{i}"])]
+    chain = (
+        f"color=c=0x04181a:s={WIDTH}x{HEIGHT}:r={FPS}:d={length}[back];"
+        f"[0:v]crop='min(iw,ih/{clip.zoom:g}*4/5)':'ih/{clip.zoom:g}':'(iw-ow)*{clip.left:g}':'(ih-oh)*{clip.top:g}',scale={WIDTH}:{VIDEO_HEIGHT}:flags=lanczos,setsar=1,fps={FPS},"
+        f"tpad=stop_mode=clone:stop_duration=1[video];[back][video]overlay=0:{VIDEO_TOP}[a];[a][1:v]overlay=0:0[c0]"
+    )
+    for k, caption in enumerate(clip.captions):
+        command += ["-i", str(stills[f"caption{i}-{k}"])]
+        chain += f";[c{k}][{k + 2}:v]overlay=enable='between(t,{caption.start - clip.start:.3f},{caption.end - clip.start - 0.02:.3f})'[c{k + 1}]"
+    last = f"c{len(clip.captions)}"
+    if i == 0:
+        command += [
+            "-loop",
+            "1",
+            "-framerate",
+            str(FPS),
+            "-t",
+            str(HOOK_SECONDS),
+            "-i",
+            str(stills["hook"]),
+        ]
+        chain += f";[{len(clip.captions) + 2}:v]format=rgba,fade=t=out:st={HOOK_SECONDS - 0.4:g}:d=0.4:alpha=1[hook];[{last}][hook]overlay=eof_action=pass[h]"
+        last = "h"
+    chain += (
+        f";[{last}]trim=0:{length},setpts=PTS-STARTPTS,format=yuv420p[v];[0:a]{base._normalized(recording, 0, length)},aresample=48000,"
+        f"aformat=channel_layouts=stereo,afade=t=in:d=0.06,afade=t=out:st={max(0, length - 0.12):g}:d=0.12,apad=whole_dur={length}[s]"
+    )
+    base._run(
+        [
+            *command,
+            "-filter_complex",
+            chain,
+            "-map",
+            "[v]",
+            "-map",
+            "[s]",
+            "-t",
+            f"{length:g}",
+            "-preset",
+            preset,
+            *_ENCODE,
+            str(out),
+        ]
+    )
+
+
+def render(
+    plan: SidesPlan,
+    recordings: list[Path],
+    music: Path | None,
+    output: Path,
+    preset: str = "veryfast",
+) -> Path:
+    """``recordings`` holds one file for each clip, already cut to the clip's seconds."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folder, stills = Path(tmp), {}
+        for name, image in draw_all(plan).items():
+            stills[name] = folder / f"{name}.png"
+            image.save(stills[name])
+        parts = []
+        for i, (clip, recording) in enumerate(zip(plan.clips, recordings, strict=True)):
+            parts.append(folder / f"part{i}.mp4")
+            _clip_part(clip, recording, stills, i, parts[-1], preset)
+        for name, seconds in (
+            ("local", SLIDE_SECONDS),
+            ("national", SLIDE_SECONDS),
+            ("closing", CLOSING_SECONDS),
+        ):
+            parts.append(folder / f"{name}.mp4")
+            base._run(
+                ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS), "-i", str(stills[name]), "-f", "lavfi",
+                 "-i", "anullsrc=r=48000:cl=stereo", "-vf", "fade=t=in:d=0.35,format=yuv420p,setsar=1", "-t", f"{seconds:g}",
+                 "-preset", preset, *_ENCODE, str(parts[-1])]
+            )  # fmt: skip
+        listing = folder / "parts.txt"
+        listing.write_text("\n".join(f"file '{p}'" for p in parts), encoding="utf-8")
+        command = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(listing),
+        ]
+        if music:
+            begin = max(0.0, plan.clip_seconds - MUSIC_LEAD)
+            length = plan.seconds - begin
+            gain = MUSIC_LUFS - float(base._loudness(music, 0, length)["input_i"])
+            bed = (
+                f"[1:a]atrim=0:{length:g},volume={gain:.2f}dB,aresample=48000,aformat=channel_layouts=stereo,"
+                f"afade=t=in:d=1.6,afade=t=out:st={length - 2:g}:d=2,adelay={round(begin * 1000)}:all=1[bed];"
+                "[0:a][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.84:level=0[s]"
+            )
+            command += [
+                "-stream_loop",
+                "-1",
+                "-i",
+                str(music),
+                "-filter_complex",
+                bed,
+                "-map",
+                "0:v",
+                "-map",
+                "[s]",
+            ]
+        output.parent.mkdir(parents=True, exist_ok=True)
+        base._run(
+            [
+                *command,
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "160k",
+                "-t",
+                f"{plan.seconds:g}",
+                "-movflags",
+                "+faststart",
+                str(output),
+            ]
+        )
+    return output
+
+
+def run(
+    action: str, plan: SidesPlan, music: Path | None, output: Path | None
+) -> Path | None:
+    draw_all(plan)
+    refuse_missing_quotes(plan)
+    if action == "check":
+        print(describe(plan))
+        return None
+    folder = base.OUTPUT / plan.slug
+    recordings = [fetch_clip(clip, folder) for clip in plan.clips]
+    if action == "fetch":
+        return folder
+    return render(plan, recordings, music, output or folder / f"{plan.slug}.mp4")
+
+
+__all__ = [
+    "SidesPlan",
+    "check_plan",
+    "describe",
+    "find_plan",
+    "parse_plan",
+    "render",
+    "run",
+]
