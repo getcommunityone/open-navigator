@@ -138,13 +138,17 @@ def check_url(url: str, fetch: Fetch = http_probe) -> None:
 
 
 def ffmpeg_command(
-    url: str, out: Path, offset_seconds: int = DEFAULT_OFFSET_SECONDS
+    url: str,
+    out: Path,
+    offset_seconds: int = DEFAULT_OFFSET_SECONDS,
+    *,
+    width: int = FRAME_WIDTH,
 ) -> list[str]:
     """One frame, seeked to before the input opens so only the bytes around the offset are read."""
     return [
         "ffmpeg", "-nostdin", "-loglevel", "error", "-user_agent", USER_AGENT,
         "-ss", str(offset_seconds), "-i", url,
-        "-frames:v", "1", "-vf", f"scale={FRAME_WIDTH}:-2", "-q:v", "4", "-y", str(out),
+        "-frames:v", "1", "-vf", f"scale={width}:-2", "-q:v", "4", "-y", str(out),
     ]  # fmt: skip
 
 

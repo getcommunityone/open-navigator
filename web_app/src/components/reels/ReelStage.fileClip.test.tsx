@@ -89,7 +89,7 @@ describe('Open Publica file clips in Reels (#5702)', () => {
   it('shows the Internet Archive’s own still for a clip it hosts, never one from YouTube, in the card, a list, the strip and a swipe (#5834)', () => {
     const reel = reelFromClip(fileClip)!
     const drawn = (r: typeof reel, clip: typeof fileClip) => [
-      wrap(<ReelStill videoId={r.videoId} player="file" mediaUrl={r.mediaUrl} />),
+      wrap(<ReelStill id={r.id} videoId={r.videoId} player="file" mediaUrl={r.mediaUrl} />),
       wrap(<ul><MomentRow clip={clip} currentId="x" onPlay={() => {}} still /></ul>),
       wrap(<ReelsStripView reels={[r]} total={1} />),
       wrap(<ReelPeek drag={{ axis: 'y', dx: 0, dy: -40, leaving: null }} nextMeeting={r} />),
@@ -98,9 +98,12 @@ describe('Open Publica file clips in Reels (#5702)', () => {
       expect(html).toContain('src="https://archive.org/services/img/test-town-2026-01-02"')
       expect(html).not.toContain('i.ytimg.com')
     }
-    // A file from anywhere else has no still we know of: none is asked for.
+    // A file on a city's own portal has the frame we took from the clip (#6055).
     const media_url = 'https://video.example.org/sample.mp4'
-    for (const html of drawn({ ...reel, mediaUrl: media_url }, { ...fileClip, media_url })) expect(html).not.toContain('<img')
+    for (const html of drawn({ ...reel, mediaUrl: media_url }, { ...fileClip, media_url })) {
+      expect(html).toContain(`src="/api/reels/stills/${encodeURIComponent(reel.id)}.jpg"`)
+      expect(html).not.toMatch(/i\.ytimg\.com|archive\.org/)
+    }
   })
 })
 

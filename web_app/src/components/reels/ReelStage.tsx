@@ -171,7 +171,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
           aria-label={`Clip: ${summary}`}
           data-testid="reel"
         >
-          {!playing && <ReelStill videoId={reel.videoId} player={reel.player} mediaUrl={reel.mediaUrl} />}
+          {!playing && <ReelStill id={reel.id} videoId={reel.videoId} player={reel.player} mediaUrl={reel.mediaUrl} />}
           <SwipeStamp drag={drag} sameMeeting={{ next: after?.meetingId != null && after.meetingId === reel.meetingId, previous: before?.meetingId != null && before.meetingId === reel.meetingId }} />
           <div className="relative flex min-h-[44px] shrink-0 items-start justify-between gap-2 px-4 pt-2" data-testid="reel-row">
             {topic && reel.theme ? (

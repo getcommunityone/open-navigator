@@ -501,6 +501,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     conn = db.connect(args.database_url)
     try:
         turns, reasons = load_from_db(conn, limit=args.limit)
+        # The matching takes over an hour. An open transaction would hold topic_question for all of it, and a rebuild of that
+        # table, with every read behind it, would wait (#6064).
+        conn.commit()
         logger.info("Loaded {:,} official turns and {:,} active reasons", len(turns), len(reasons))
         matches = match_turns_to_reasons(
             turns,

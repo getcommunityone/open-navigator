@@ -565,6 +565,11 @@ outputPorts:
   contractId: open-navigator-public-reel_area
   type: table
   description: One row per clip, level (block, block_group, tract, zip) and area its decision names.
+- name: reel_still
+  version: 1.0.0
+  contractId: open-navigator-public-reel_still
+  type: table
+  description: The still frame of each Reels clip that is a video file on a city's own meeting portal (#6055).
 - name: census_tract_zip
   version: 1.0.0
   contractId: open-navigator-public-census_tract_zip
