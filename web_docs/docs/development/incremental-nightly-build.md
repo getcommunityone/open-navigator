@@ -221,6 +221,8 @@ highlighted quote) are incremental too.
   re-scan; that rebuild is the owner's to start. Two tests watch it: `assert_keyword_scan_covers_every_transcript` fails
   when a transcript has no log row after the build, and `assert_keyword_topic_covers_every_source_year` fails when a
   source (`document_source`) has 20 or more public placed transcripts in a year and none of them has a topic row.
+  In a batched run only scanned transcripts count toward the 20 (#6004): on 2027-01-01 the topic nightly stopped on 21
+  archive.org transcripts from 2012, of which 18 were still waiting for their batch.
 - **`keyword_topic_sync()`** then removes links a full rebuild wouldn't produce: the transcript left search or is a
   non-public recording, the topic's fingerprint is old, or the transcript was re-fetched. It also refreshes the place.
 - **`topic_transcript_link`** cuts quotes only for links new to it, or re-scanned by the latest topic-matching run
