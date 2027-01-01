@@ -52,6 +52,10 @@ models:
               arguments:
                 to: ref('decision_clip')
                 field: event_decision_id
+        constraints:
+          - type: foreign_key
+            to: ref('decision_clip')
+            to_columns: [event_decision_id]
       - name: event_meeting_id
         description: "Foreign key to event_meeting.event_meeting_id; null when the recording has no meeting page."
         data_type: integer

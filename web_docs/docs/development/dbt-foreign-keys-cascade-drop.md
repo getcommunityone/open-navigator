@@ -81,6 +81,58 @@ where contype = 'f'
 order by 1, 2;
 ```
 
+## Two ways to declare a key (#6022)
+
+The owner saw in the ER diagrams that many tables had no links. Measured on 2027-01-01, 79 of the 337 `gold` tables dbt
+builds had no live foreign key. Often the column's description said "FK to ...", or a `relationships` test checked it,
+but nothing declared the key.
+
+**A normal key** is part of the table dbt builds. Use it when the model already reads the parent:
+
+```yaml
+constraints:
+  - type: foreign_key
+    to: ref('jurisdictions')
+    to_columns: [jurisdiction_id]
+```
+
+Postgres then checks each row as it is written, so one row with no parent fails the build, and a table with millions of
+rows takes minutes longer. The `ref` also makes the parent an upstream model, which changes what `+model` selects.
+
+**A deferred key** has none of those effects. dbt ignores it, and `ensure_declared_foreign_keys` adds it after the run,
+or skips it and logs the count when a row has no parent:
+
+```yaml
+config:
+  meta:
+    deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
+```
+
+Use it for a large table (`grant`, `nearby_place`, the `mdm_bridge_*` tables), when the model doesn't read the parent
+(`event`, the `policy_question` family), or when the column's test is only a warning. The `mdm_bridge_*` models add their
+own keys `NOT VALID` in a `post_hook`; those vanished when the parent was rebuilt, and the deferred key puts them back.
+
+The ER diagrams (`erd`) and the data contracts (`models.odcs`) read both forms. A test
+(`tests/test_marts_declare_their_foreign_keys_6022.py`) fails when a mart has a `relationships` test to another mart
+table and neither form of key nor a reason in its `NO_KEY` list.
+
+### Real links that can't be a key
+
+| Column | Points at | Why there is no key |
+|---|---|---|
+| `event_decision_id` on 16 tables (`reel`, `public_comment`, `event_decision_place`, ...) | `event_decision` | The parent is partitioned by `extracted_at`. Postgres needs a unique key on `event_decision_id` alone, and a partitioned table can't have one. The `relationships` tests check it. `reel` is keyed to `decision_clip` instead. |
+| `event_place_id`, `place_id` and `event_person_id` | `event_place`, `event_person` | Partitioned the same way. |
+| `jurisdictions.governing_jurisdiction_id`, `meeting_source_map.meeting_key`, `tag.parent_tag_id` | the same table | A key from a table to itself breaks dbt's table swap. |
+| `place_meeting_mention.place_id`, `browse_*.entity_id` | a different table for each row's kind | One key can name only one table. |
+| `c1_event_id` on the `event_*` tables | `civic_event` | A loader table outside dbt; `relationships` tests at `warn` check it. |
+| `policy_question.topic_code`, `news_story.topic_slug`, `canonical_argument.frame_id`, `topic_money_and_talk.canonical_theme` | a seed | Left to their tests. Most of these seeds have no primary key. |
+| `meeting_headline.video_id` and other `video_id` columns | the recordings view | A view has no keys. |
+| `facility_care_link.ccn`, `pending_mdm_person.candidate_person_uid`, `job_claim.person_id` | `hospital`, `mdm_person`, `person_government` | The column is empty today, so the match can't be checked. |
+| `jurisdiction_minutes_publish_lag.jurisdiction_id` | `jurisdictions` | Left off on purpose: see its `schema.yml`. |
+
+Other tables with no key are lists, totals or reference tables whose columns name no other table, for example
+`civicsearch_topic`, `cpi_annual`, `state_sales_tax_rate` and `coverage_daily`.
+
 ## Audit query
 
 After a `dbt run`, this should return no rows for keys declared in dbt. Compare it with the models that declare a

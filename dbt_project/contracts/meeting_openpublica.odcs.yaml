@@ -214,6 +214,9 @@ schema:
     logicalType: integer
     physicalType: bigint
     description: Our event_meeting_id for the same recording (our meeting page); null when we don't have it.
+    relationships:
+    - type: foreignKey
+      to: event_meeting.odcs.yaml#/schema/event_meeting/properties/event_meeting_id
   - id: ingested_at
     name: ingested_at
     logicalType: timestamp

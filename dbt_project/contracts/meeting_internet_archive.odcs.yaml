@@ -47,6 +47,9 @@ schema:
     physicalType: text
     description: Matched jurisdiction identifier.
     required: true
+    relationships:
+    - type: foreignKey
+      to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
     quality:
     - type: library
       metric: nullValues

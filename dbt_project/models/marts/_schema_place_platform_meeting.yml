@@ -138,6 +138,10 @@ models:
       - name: openpublica_meeting_id
         description: "The Open Publica meeting (meeting_openpublica.meeting_id) judged the same meeting; null when none. The API drops this row when it lists Open Publica meetings."
         data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('meeting_openpublica')
+            to_columns: [meeting_id]
       - name: agenda_items
         description: "Up to three items of the agenda in its own words, picked by rules (#5814): never procedure, a resident's name or a home address. Null when the agenda has not been read or nothing passed."
         data_type: text[]

@@ -83,9 +83,6 @@ schema:
     relationships:
     - type: foreignKey
       to: event_meeting.odcs.yaml#/schema/event_meeting/properties/event_meeting_id
-      customProperties:
-      - property: dbtTestSeverity
-        value: warn
   - id: role
     name: role
     logicalType: string

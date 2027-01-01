@@ -20,6 +20,9 @@ models:
         constraints:
           - type: not_null
           - type: primary_key
+          - type: foreign_key
+            to: ref('event_meeting')
+            to_columns: [event_meeting_id]
         data_tests:
           - unique
           - not_null

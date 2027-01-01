@@ -51,6 +51,9 @@ models:
       - name: jurisdiction_id
         description: "Canonical jurisdiction id of the place that held the meeting (see jurisdictions.jurisdiction_id). For LocalView rows a hand-reviewed YouTube attribution override (int_youtube__attribution_override) wins over LocalView's resolved place; an override with no place leaves this null."
         data_type: text
+        config:
+          meta:
+            deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
       - name: channel_id
         description: "YouTube channel id that published the meeting video, when known."
         data_type: text

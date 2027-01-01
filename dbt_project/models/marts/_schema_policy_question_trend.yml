@@ -30,6 +30,9 @@ models:
           - relationships:
               to: ref('policy_question')
               field: question_id
+        config:
+          meta:
+            deferred_foreign_key: {to: policy_question, to_column: question_id}
       - name: quarter_start
         description: "First day of the calendar quarter the activity fell in."
         data_type: date

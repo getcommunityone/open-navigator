@@ -325,6 +325,10 @@ def _property(
     for c in constraints:
         if c.get("type") == "foreign_key" and c.get("to") and c.get("to_columns"):
             soft[(_ref(c["to"]), c["to_columns"][0])] = False
+    # A key ensure_declared_foreign_keys adds after the build (#6022).
+    later = ((column.get("config") or {}).get("meta") or {}).get("deferred_foreign_key")
+    if later:
+        soft[(later["to"], later["to_column"])] = False
     for test_name, args in tests:
         if test_name == "relationships" and args.get("to") and args.get("field"):
             target = (_ref(args["to"]), args["field"])

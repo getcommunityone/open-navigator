@@ -80,6 +80,9 @@ models:
         data_type: text
         constraints:
           - type: not_null
+          - type: foreign_key
+            to: ref('openpublica_jurisdiction_crosswalk')
+            to_columns: [government_id]
         tests:
           - not_null
           - relationships:
@@ -171,6 +174,10 @@ models:
       - name: our_event_meeting_id
         description: "Our event_meeting_id for the same recording (our meeting page); null when we don't have it."
         data_type: bigint
+        constraints:
+          - type: foreign_key
+            to: ref('event_meeting')
+            to_columns: [event_meeting_id]
       - name: ingested_at
         description: "When the loader last upserted the meeting."
         data_type: timestamptz

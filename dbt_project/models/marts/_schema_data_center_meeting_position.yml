@@ -125,6 +125,10 @@ models:
           - relationships:
               to: ref('meeting_openpublica')
               field: meeting_id
+        constraints:
+          - type: foreign_key
+            to: ref('meeting_openpublica')
+            to_columns: [meeting_id]
 
   - name: data_center_public_comment
     description: >

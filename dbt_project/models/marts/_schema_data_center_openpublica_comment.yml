@@ -42,6 +42,10 @@ models:
       - name: jurisdiction_id
         description: "Our jurisdiction for the meeting (meeting_openpublica), when crosswalked."
         data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: jurisdiction_name
         description: "Name of the meeting's government, from meeting_openpublica: our jurisdiction's name, or Open Publica's place name when it is not crosswalked to one of ours."
         data_type: text

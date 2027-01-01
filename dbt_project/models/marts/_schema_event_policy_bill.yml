@@ -44,6 +44,10 @@ models:
               field: jurisdiction_id
               config:
                 where: "jurisdiction_id is not null"
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: jurisdiction_name
         description: "Resolved jurisdiction name, from event_youtube_with_jurisdiction by video_id. Null when the video is not in that view."
       - name: state_code

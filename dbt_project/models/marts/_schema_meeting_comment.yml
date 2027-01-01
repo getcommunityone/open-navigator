@@ -191,7 +191,11 @@ models:
       - name: meeting_speaker_id
         data_type: text
         description: "The speaker (one per meeting x person; meeting_speaker_position)."
-        constraints: [{type: not_null}]
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('meeting_speaker_position')
+            to_columns: [meeting_speaker_id]
       - name: speaker_key
         data_type: text
         description: >

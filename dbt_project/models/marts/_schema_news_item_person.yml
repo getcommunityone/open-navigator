@@ -13,9 +13,17 @@ models:
       - name: news_item_id
         description: "FK to news_item."
         tests: [not_null]
+        constraints:
+          - type: foreign_key
+            to: ref('news_item')
+            to_columns: [news_item_id]
       - name: person_id
         description: "FK to person_government."
         tests: [not_null]
+        constraints:
+          - type: foreign_key
+            to: ref('person_government')
+            to_columns: [person_id]
       - name: master_person_id
         description: "Canonical master person id when present."
       - name: full_name
@@ -24,6 +32,10 @@ models:
         description: "Official title/role from person_government."
       - name: jurisdiction_id
         description: "Official's jurisdiction_id."
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: state_code
         description: "Two-letter state code."
       - name: match_basis

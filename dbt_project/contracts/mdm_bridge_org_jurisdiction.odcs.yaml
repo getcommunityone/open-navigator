@@ -51,9 +51,6 @@ schema:
     relationships:
     - type: foreignKey
       to: mdm_organization.odcs.yaml#/schema/mdm_organization/properties/master_org_id
-      customProperties:
-      - property: dbtTestSeverity
-        value: warn
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string

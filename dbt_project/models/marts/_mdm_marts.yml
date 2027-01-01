@@ -233,11 +233,17 @@ models:
         description: "Person occurrence (FK to mdm_person, added NOT VALID by the post-hook)."
         constraints:
           - type: not_null
+        config:
+          meta:
+            deferred_foreign_key: {to: mdm_person, to_column: person_uid}
       - name: jurisdiction_id
         data_type: text
         description: "Jurisdiction the person is linked to (FK to jurisdictions, added NOT VALID by the post-hook). For a state it is the 2-letter state code."
         constraints:
           - type: not_null
+        config:
+          meta:
+            deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
       - name: jurisdiction_level
         data_type: text
         description: "'city' | 'county' | 'state'."
@@ -483,6 +489,9 @@ models:
               config:
                 where: "master_org_id is not null"
                 severity: warn
+        config:
+          meta:
+            deferred_foreign_key: {to: mdm_organization, to_column: master_org_id}
               # WARN: ~344,514 rows (~83k distinct orgs) reference a master_org_id
               # absent from the current mdm_organization — a build-order skew (the
               # bridge was built against a prior mdm_organization). Referential
@@ -501,6 +510,9 @@ models:
               field: jurisdiction_id
               config:
                 where: "jurisdiction_id is not null"
+        config:
+          meta:
+            deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
       - name: jurisdiction_level
         data_type: text
         description: "Tier of the link: 'city' | 'county' | 'state'."
