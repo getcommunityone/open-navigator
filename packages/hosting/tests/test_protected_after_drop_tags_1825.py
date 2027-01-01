@@ -43,6 +43,10 @@ RELEASED_COUNTS = {"topic_meeting_year", "recorded_meeting_year"}
 # videos dropped between 2026-12-01 and 2026-12-16). Its inputs are bronze tables and scraped channel maps, and
 # hosting.topic_nightly counts intermediate tables before and after, failing if any loses more than 10% of its rows.
 RELEASED_YOUTUBE_JUR = {"int_event_youtube__jurisdiction_resolved"}
+# #5986 (owner, 2026-12-31): event_place_geocoded is materialized as an indexed table so spatial lookups avoid scanning
+# partitioned event_place (~1.24s -> ~63ms locally). llm.mentions.referenced.nightly rebuilds it before event_place_home
+# so new bronze.place_geocode_cache entries land nightly.
+RELEASED_GEOCODED_PLACES = {"event_place_geocoded"}
 NIGHTLY_END_MODELS = {
     "meeting_browse",
     "event_decision",
@@ -89,6 +93,7 @@ def test_every_model_on_the_plan_is_tagged_and_nothing_else():
         - RELEASED_TOPIC
         - RELEASED_COUNTS
         - RELEASED_YOUTUBE_JUR
+        - RELEASED_GEOCODED_PLACES
     )
 
 
@@ -137,3 +142,10 @@ def test_released_youtube_jurisdiction_is_built_by_the_topic_nightly():
 
     assert RELEASED_YOUTUBE_JUR <= set(NIGHTLY_MODELS)
     assert not (RELEASED_YOUTUBE_JUR & tagged_models())
+
+
+def test_released_geocoded_places_are_built_by_the_places_nightly():
+    from llm.mentions.referenced import nightly
+
+    assert RELEASED_GEOCODED_PLACES <= set(nightly.HOME_MODELS)
+    assert not (RELEASED_GEOCODED_PLACES & tagged_models())

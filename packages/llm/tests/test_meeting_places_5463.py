@@ -177,8 +177,8 @@ def test_the_night_reads_only_new_meetings_and_builds_by_name():
 
     assert "d.created_at >= %s" in nightly.NEW_SQL and "NOT EXISTS" in nightly.NEW_SQL
     assert nightly.MAX_USD == 1.0
-    assert nightly.build_command()[-7:] == [
-        "--select", "meeting_place_tract", "meeting_entity_mention",
+    assert nightly.build_command()[-8:] == [
+        "--select", "meeting_place_tract", "meeting_entity_mention", "event_place_geocoded",
         "stg_places__home_address", "int_census__home_area", "event_place_home", "event_decision_home",
     ]  # fmt: skip
     assert "hosting.dbt_guard" in nightly.build_command()
