@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 from core_lib.privacy import is_school_board, shorten_full_name
 from core_lib.privacy import served as shared
 from core_lib.privacy.names import ADDRESS_MASK
-from core_lib.privacy.served import build_official_index, hide_same_addresses, read_officials
+from core_lib.privacy.served import build_official_index, hide_same_addresses
 
 __all__ = [
     "DECISION_CARD_FIELDS",

@@ -17809,6 +17809,12 @@ export interface components {
             /** Block Group */
             block_group?: string | null;
             /**
+             * Counts All Levels
+             * @description When false and level is set, only count the requested level.
+             * @default true
+             */
+            counts_all_levels: boolean;
+            /**
              * Kinds
              * @default [
              *       "camera",
@@ -35889,7 +35895,10 @@ export interface operations {
     };
     get_neighborhood_api_me_neighborhood_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional comma-separated kinds to load (e.g. 'decision') or 'none' for area+governing only. */
+                kinds?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -35903,6 +35912,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Neighborhood"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
