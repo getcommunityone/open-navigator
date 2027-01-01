@@ -5,7 +5,7 @@ title: "feat(officials): read council lists every night and keep their dated his
 author: jcbowyer
 reviewed_at: 2027-01-01
 reviewer: github-actions
-head_sha: a3ab52abdfd746f0432b69c6f4f97b2fb2501e3d
+head_sha: ef4f7425146204096b01eb4efe54e1ca48a292db
 verdict: approve
 ---
 
@@ -20,6 +20,7 @@ Automated review (#648) for PR #6074 on `feat/6065-council-history-nightly`. Heu
 
 - `dbt_project/contracts/council_member_term.odcs.yaml`
 - `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
+- `dbt_project/macros/ensure_official_page_tables.sql`
 - `dbt_project/macros/publish_public_serving.sql`
 - `dbt_project/models/marts/_schema_council_member_term.yml`
 - `dbt_project/models/marts/council_member_term.sql`
@@ -38,14 +39,16 @@ Automated review (#648) for PR #6074 on `feat/6065-council-history-nightly`. Heu
 - `packages/scrapers/src/scrapers/officials/history.py`
 - `packages/scrapers/src/scrapers/officials/read_pages.py`
 - `packages/scrapers/src/scrapers/officials/roster.py`
+- `packages/scrapers/tests/test_council_crawl_3052.py`
 - `packages/scrapers/tests/test_council_history_6065.py`
+- `pull_requests/pr-6074-review.md`
 - `web_docs/docs/development/job-alerts.md`
 - `web_docs/docs/development/official-directory-pages.md`
 - `web_docs/docs/development/start-all.md`
 
 ## CI Status
 
-See the PR checks on `a3ab52abdfd7`.
+See the PR checks on `ef4f74251462`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
