@@ -14,15 +14,30 @@ from types import SimpleNamespace
 import yaml
 
 # (subject area, name prefixes): the first area whose prefix starts a model's name holds it; the rest go to "Other"
+# "Governments" holds the jurisdictions table and what hangs off it: states, counties, cities, towns, school and special
+# districts. "Places on the map" holds spots: venues, parks, addresses, Census areas (#6025).
 SUBJECT_AREAS: list[tuple[str, tuple[str, ...]]] = [
-    ("Jurisdictions", ("jurisdiction", "dim_jurisdictions", "organizations_gov", "state_sales_tax", "cpi_")),
-    ("Events and meetings", ("event", "meeting_", "decision_")),
-    ("Bills and policy", ("bill", "rpt_bill", "policy_", "question_", "canonical_argument", "instance_argument")),
-    ("People and organizations (MDM)", ("mdm_", "pending_mdm", "person_", "legislator", "contact_")),
-    ("Elections", ("dim_candidate", "dim_election", "fct_")),
-    ("Nonprofits and grants", ("grant", "nonprofit_", "organization_nonprofit")),
-    ("Topics and tags", ("tag", "civicsearch_topic", "topic_", "item_")),
-    ("Browse and reports", ("browse_", "opportunity_atlas")),
+    ("Governments", ("jurisdiction", "dim_jurisdictions", "organizations_gov", "governing_body", "body_", "special_district",
+                     "council_district", "legislative_district", "place_nickname", "place_loc_name", "city_", "dq_")),
+    ("Data centers", ("data_center",)),
+    ("Meetings", ("meeting_", "event_meeting", "event_document", "events_", "event_youtube", "segmented_", "recorded_",
+                  "recent_", "platform_meeting", "place_platform", "place_transcribed", "upcoming_", "openpublica_",
+                  "localview", "viral_", "conference")),
+    ("Decisions and what was said", ("event", "decision_", "public_comment", "resident_", "proposition_", "reel",
+                                     "item_", "question_", "canonical_argument", "instance_argument", "policy_")),
+    ("Topics and tags", ("tag", "civicsearch_topic", "topic_", "cause_", "area_concern", "trending_", "survey_")),
+    ("Bills and elections", ("bill", "rpt_bill", "legislati", "local_legislation", "ballot", "dim_candidate",
+                             "dim_election", "fct_")),
+    ("People and organizations", ("mdm_", "pending_mdm", "serving_mdm", "person_", "legislator", "contact_",
+                                  "organization_", "company_", "business", "short_term_rental", "str_")),
+    ("Grants and public money", ("grant", "nonprofit_", "foundation", "funder", "cdbg", "federal_", "cpi_",
+                                 "state_sales_tax", "local_revenue", "local_government")),
+    ("News and newsletters", ("news_", "weekly_", "place_local_news", "student_")),
+    ("Health, help and safety", ("hospital", "care_", "facility_", "patient_", "opioid", "homeless", "continuum",
+                                 "how_to", "job_", "alpr", "public_safety", "fatal", "public_school", "county_health")),
+    ("Places on the map", ("place_", "nearby_", "outdoor_", "public_venue", "venue", "entertainment", "ticketmaster",
+                           "census_", "zip_", "cbsa", "opportunity_atlas")),
+    ("Browse and reports", ("browse_", "coverage_", "llm_", "conversion_")),
 ]
 SUMMARY_WORDS = ("count", "summary", "aggregate", "trend", "lag", "annual", "rate", "revenue")
 _REF = re.compile(r"""ref\(\s*['"]([^'"]+)['"]\s*\)""")
