@@ -374,3 +374,9 @@ def test_the_home_line_is_tried_once_and_only_after_a_page_read(capsys):
     with pytest.raises(SystemExit):
         c.main(["--home-line"])
     assert "need --read-page" in capsys.readouterr().err
+
+
+def test_a_mistyped_address_is_a_failed_check_not_the_end_of_the_run():
+    rows = _run([c.Candidate("a", "http://http://www.a.org", "x"), c.Candidate("b", "https://b.org", "x")],
+                lambda request: httpx.Response(200))
+    assert {r.jurisdiction_id: r.status_code for r in rows} == {"a": None, "b": 200}

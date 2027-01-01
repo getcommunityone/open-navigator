@@ -103,7 +103,7 @@ def read_copies(cands, client: httpx.Client, save, today: date, pause: float = S
     for n, cand in enumerate(cands, 1):
         try:
             resp = client.get(ASK.format(today=f"{today:%Y%m%d}", url=cand.url))
-        except httpx.HTTPError as exc:  # archive.org's trouble, not the site's: nothing is saved, so a later run asks again
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:  # archive.org's trouble, not the site's: nothing is saved, so a later run asks again
             seen[type(exc).__name__] += 1
         else:
             if resp.status_code in BLOCK_STATUSES and not COPY.search(str(resp.url)):

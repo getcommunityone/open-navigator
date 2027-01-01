@@ -296,7 +296,7 @@ class UrlChecker:
             elif resp.status_code == 200:
                 rp = RobotFileParser()
                 rp.parse(resp.text.splitlines())
-        except httpx.HTTPError:
+        except (httpx.HTTPError, httpx.InvalidURL):
             rp = None  # unreachable robots.txt: the page check will record the failure
         self._robots[key] = rp
         return rp
@@ -346,7 +346,7 @@ class UrlChecker:
                 )
             except httpx.TimeoutException:
                 return result(error="timeout")
-            except httpx.HTTPError as exc:
+            except (httpx.HTTPError, httpx.InvalidURL) as exc:  # one mistyped address must not end the run
                 failed = result(error=f"{type(exc).__name__}: {exc}"[:300])
         # Some governments answer only at "www." (houstontx.gov had no address of its own on 2026-12-30).
         if NO_ADDRESS.search(failed.error or "") and not host.startswith("www."):
@@ -695,6 +695,9 @@ async def amain(args: argparse.Namespace) -> None:
         len(cands),
         len({host_of(c.url) for c in cands}),
     )
+    if args.titles:  # the rows are added as each batch is saved, so a run that stops early keeps them
+        with args.titles.open("w", newline="") as f:
+            csv.writer(f).writerow(["jurisdiction_id", "url", "status_code", "final_url", "error", "title", "names_its_place"])
     async with httpx.AsyncClient(
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
@@ -702,12 +705,23 @@ async def amain(args: argparse.Namespace) -> None:
         limits=httpx.Limits(max_connections=32),
         transport=transport,
     ) as client:
+        def save_titles(rows: list[CheckResult]) -> None:
+            if not args.titles:
+                return
+            with args.titles.open("a", newline="") as f:
+                csv.writer(f).writerows(
+                    [r.jurisdiction_id, r.url, r.status_code, r.final_url, r.error,
+                     checker.titles.get((r.jurisdiction_id, r.url), ""), r.source == PAGE_NAMED]
+                    for r in rows
+                )
+
         def save(rows: list[CheckResult]) -> None:
             if args.home_line:
                 rows = [r if r.status_code and r.status_code < 400 else replace(r, source=HOME_LINE) for r in rows]
             write_batch(engine, rows)
+            save_titles(rows)
 
-        on_batch = None if args.dry_run else save
+        on_batch = save_titles if args.dry_run else save
         checker = UrlChecker(client, read_page=args.read_page)
         if not args.read_page:
             try:
@@ -715,13 +729,6 @@ async def amain(args: argparse.Namespace) -> None:
             except ProgrammingError:  # a dry run before the first check: no history table yet
                 checker.reread = set()
         results = await run_checks(cands, client, on_batch, checker=checker, hosts=args.hosts)
-    if args.titles:
-        with args.titles.open("w", newline="") as f:
-            out = csv.writer(f)
-            out.writerow(["jurisdiction_id", "url", "status_code", "final_url", "error", "title", "names_its_place"])
-            for r in results:
-                title = checker.titles.get((r.jurisdiction_id, r.url), "")
-                out.writerow([r.jurisdiction_id, r.url, r.status_code, r.final_url, r.error, title, r.source == PAGE_NAMED])
     logger.success(
         "Checked {:,} URLs{}: {}",
         len(results),
