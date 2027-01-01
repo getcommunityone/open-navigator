@@ -1080,6 +1080,11 @@ outputPorts:
   contractId: open-navigator-public-topic_place_reason_person
   type: table
   description: 'The people behind each For / Against card (#3595): one row per (topic_place_reason_id, video_id, speaker_label), only listed reasons.'
+- name: leader_question_argument
+  version: 1.0.0
+  contractId: open-navigator-public-leader_question_argument
+  type: table
+  description: Sitting officials' spoken turns mapped at $0 API cost onto Boydstun-framed topic_question_reason definitions via local sentence embeddings (#5940).
 - name: meeting_video_kind
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_kind
