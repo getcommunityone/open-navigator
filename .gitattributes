@@ -48,14 +48,17 @@ apps/rag-chat-app/client/public/favicon-48x48.png -filter -diff -merge
 apps/rag-chat-app/client/public/favicon-192x192.png -filter -diff -merge
 apps/rag-chat-app/client/public/favicon-512x512.png -filter -diff -merge
 apps/rag-chat-app/client/public/favicon.svg -filter
+web_app/public/communityone_logo.jpg -filter -diff -merge
 web_app/public/communityone_logo.svg -filter
 web_app/public/communityone_logo_64.png -filter -diff -merge
 web_app/public/favicon.ico -filter -diff -merge
 web_docs/static/img/communityone_logo.svg -filter
+web_docs/static/img/communityone_logo.jpg -filter -diff -merge
 web_docs/static/img/communityone_logo_64.png -filter -diff -merge
 web_docs/static/img/favicon.ico -filter -diff -merge
 web_app/public/bugs/bug_connecticut_blank.png -filter -diff -merge
 web_app/public/bugs/bug_map_year_play.png -filter -diff -merge
+web_app/policy-dashboards/public/communityone_logo.jpg -filter -diff -merge
 web_app/policy-dashboards/public/communityone_logo.svg -filter
 
 # Story pictures (#4347): small text SVGs (about 9 KB each), kept as normal blobs so the site deploy, which clones without

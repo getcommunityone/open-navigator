@@ -51,7 +51,7 @@ def test_the_images_named_in_257_are_not_sent_through_lfs():
         "apps/rag-chat-app/client/public/favicon.svg",
         "web_app/public/favicon.ico",
         "web_app/public/bugs/bug_map_year_play.png",
-        "web_app/public/communityone_logo_64.png",
+        "web_app/policy-dashboards/public/communityone_logo.jpg",
     ]
     out = _git("check-attr", "filter", "--", *named).decode()
     assert "filter: lfs" not in out, out

@@ -50,8 +50,8 @@ Files: `favicon.ico` (16, 32, 48, 64), `communityone_logo.svg`, `communityone_lo
 phones `communityone_logo_192.png` and `communityone_icon_512.png`.
 
 `communityone_logo_512.png` is the picture shown when someone shares a link to the site, and the logo search engines read. It
-is the same picture as `communityone_icon_512.png`; change both together. The old logo, a bridge over water, was removed on
-January 1, 2027 (#6031): don't bring it back.
+is the same picture as `communityone_icon_512.png`; change both together. Until January 1, 2027 it
+showed the old logo, a bridge over water (#6031): don't bring that back.
 
 - [favicon.ico](https://raw.githubusercontent.com/getcommunityone/open-navigator/main/web_app/public/favicon.ico)
 - [communityone_logo.svg](https://raw.githubusercontent.com/getcommunityone/open-navigator/main/web_app/public/communityone_logo.svg)
