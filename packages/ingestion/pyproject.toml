@@ -32,10 +32,16 @@ dependencies = [
     "requests>=2.31",  # legacy HTTP in ingestion; new code uses core_lib.http
     # ingestion.argkp pulls the IBM-Debater ArgKP key-point dataset from HF
     "datasets>=2.18",
+    # ingestion.meetings.reel_export draws the text cards and reads the plans
+    "pillow>=11",
+    "pyyaml>=6",
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"ingestion.meetings" = ["reel_plans/*.yaml"]
 
 [tool.uv.sources]
 core-lib = { workspace = true }
