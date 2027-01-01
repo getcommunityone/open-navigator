@@ -10,7 +10,7 @@ import { fetchDecisionTopics, fetchMeetings, type DecisionTopic, type MeetingLis
 import { fetchTopicMeetings } from '../../api/topics'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import {
-  BLOCK_HREF, isBlock, feedHref, feedScopeLabel, feedTab, feedTopic, feedView, feedWhat, mergeFeed, NATIONAL_HREF, placeSources, shownView, SPLIT_VOTES, topicSources, TOWN_PARAM, townParts,
+  BLOCK_HREF, isBlock, feedHref, feedScopeLabel, feedTab, feedTopic, feedView, feedWhat, mergeFeed, NATIONAL_HREF, placeSources, shownView, SPLIT_VOTES, topicSources, TOWN_PARAM, TOWNS_HREF, townParts,
   type FeedPlace, type FeedScope, type FeedSource, type FeedView, type PlaceSource, type Talking, type TopicSource,
 } from '../../utils/feed'
 import { lensRuleLine } from '../../utils/lensRule'
@@ -84,7 +84,7 @@ function OwnTabs({ block, town }: { block: boolean; town: string }) {
   return (
     <nav aria-label="Whose decisions" data-testid="feed-own-tabs" className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#f0efea] p-1">
       <Link to={BLOCK_HREF} className={tab(block)} aria-current={block ? 'true' : undefined} onClick={press('block')}>My block</Link>
-      <Link to="/" className={tab(!block)} aria-current={!block ? 'true' : undefined} onClick={press('mine')}>{town.charAt(0).toUpperCase() + town.slice(1)}</Link>
+      <Link to={TOWNS_HREF} className={tab(!block)} aria-current={!block ? 'true' : undefined} onClick={press('mine')}>{town.charAt(0).toUpperCase() + town.slice(1)}</Link>
     </nav>
   )
 }
@@ -93,7 +93,7 @@ function OwnTabs({ block, town }: { block: boolean; town: string }) {
 function BackToMine({ town }: { town: string }) {
   return (
     <p className="m-0 mb-2">
-      <Link to="/" data-testid="feed-back" className="inline-flex min-h-[44px] items-center text-[15px] font-bold text-teal-800 underline underline-offset-4" onClick={() => pressed('feed.tab', { 'feed.tab': 'mine' })}>
+      <Link to={TOWNS_HREF} data-testid="feed-back" className="inline-flex min-h-[44px] items-center text-[15px] font-bold text-teal-800 underline underline-offset-4" onClick={() => pressed('feed.tab', { 'feed.tab': 'mine' })}>
         <span aria-hidden="true">←&nbsp;</span>Back to {town}
       </Link>
     </p>

@@ -58,6 +58,19 @@ regional or national ([#5633](https://github.com/getcommunityone/open-navigator/
 In `web_app/src/utils/feed.ts`, `homeState` gives the state for the quotes and `talkingAbout` the place for the count of
 speakers. On National, and with no town, both give the whole country.
 
+## My block opens first: 1 January 2027 (#6054)
+
+The owner: "this should be default tab when logged in but it is really slow". For a signed-in reader with a town and a saved
+neighborhood, Home's plain address (`/`) opens on **My block**. Their towns' list is one press away, on its own address,
+`/?scope=towns`, and its filters stay there.
+
+- With no neighborhood saved, or when it can't be read, Home opens on the towns' list, with My block beside it.
+- Picking a town in the header while Home is open shows that town's list.
+- A place, National, a topic or a filter in the address still wins.
+- "What is around your block" is drawn as soon as the saved area is known. The decisions come in under it. Before, both waited
+  for the list of officials whose names may be shown in full, which the API builds again after each start and data change. That
+  list now takes 2.0 seconds of processor time, not 7.4, for the same 69,557 names and 11,760 places.
+
 ## My block: 31 December 2026 (#5624)
 
 A reader with a town has a **My block** tab beside it (`/?scope=block`,

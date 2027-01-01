@@ -26,9 +26,13 @@ export function useMyNeighborhood(userId: number | null | undefined, kinds?: 'de
   })
 }
 
-/** Home reads its own copy, the area's decisions only. Forget it, so Home never shows the old area while the new one loads. */
-export const forgetDecisions = (qc: QueryClient, userId: number | null | undefined) =>
-  qc.removeQueries({ queryKey: neighborhoodKey(userId, 'decision') })
+/**
+ * Home reads two copies of its own: the area alone, and the area's decisions. Forget both, so Home never shows the old area
+ * while the new one loads.
+ */
+export const forgetDecisions = (qc: QueryClient, userId: number | null | undefined) => {
+  for (const kinds of ['none', 'decision'] as const) qc.removeQueries({ queryKey: neighborhoodKey(userId, kinds) })
+}
 
 /** Follow the area. `follow` is counted only once the server has saved it, with the kind and never the area. */
 export function useFollowNeighborhood(userId: number | null | undefined) {

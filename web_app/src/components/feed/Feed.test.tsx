@@ -166,7 +166,7 @@ describe('the reader’s own towns (#5532, #5566)', () => {
     const { html } = draw('scope=national', { lists: [[NATIONAL_KEY, [post]]] })
     expect(html).toContain('Recent decisions · Everywhere</h2>')
     expect(nav(html, 'feed-tabs')).toBe('')
-    expect(html).toMatch(/<a [^>]*data-testid="feed-back"[^>]*href="\/"[^>]*>.*?Back to Testville<\/a>/)
+    expect(html).toMatch(/<a [^>]*data-testid="feed-back"[^>]*href="\/\?scope=towns"[^>]*>.*?Back to Testville<\/a>/)
     expect(html).not.toContain('data-testid="feed-everywhere"')
     // On another place's decisions too, with no National offered beside them.
     const place = draw('state=AL&city=Exampleton', { lists: [[['all', { stateCode: 'AL', city: 'Exampleton' }, 'recent', { decided: true }], [post]]] }).html

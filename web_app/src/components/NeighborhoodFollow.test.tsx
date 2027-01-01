@@ -72,10 +72,10 @@ describe('following a neighborhood', () => {
 
   it('forgets the old area on Home when the reader switches or stops (#5947)', () => {
     const qc = new QueryClient()
-    for (const kinds of [undefined, 'decision'] as const) qc.setQueryData(neighborhoodKey(7, kinds), { following: true })
+    for (const kinds of [undefined, 'none', 'decision'] as const) qc.setQueryData(neighborhoodKey(7, kinds), { following: true })
     qc.setQueryData(neighborhoodKey(8, 'decision'), { following: true })
     forgetDecisions(qc, 7)
-    expect(qc.getQueryData(neighborhoodKey(7, 'decision'))).toBeUndefined()
+    for (const kinds of ['none', 'decision'] as const) expect(qc.getQueryData(neighborhoodKey(7, kinds))).toBeUndefined()
     expect(qc.getQueryData(neighborhoodKey(7))).toBeDefined()
     expect(qc.getQueryData(neighborhoodKey(8, 'decision'))).toBeDefined()
     const src = readFileSync(new URL('../lib/myNeighborhood.ts', import.meta.url), 'utf8')
