@@ -74,11 +74,11 @@ BODY_WORD = re.compile(
     r"\b(?:boards?|selectboards?|councils?|commissions?|commissioners?|committees?|subcommittees?|authority|"
     r"task ?force|assembly|aldermen|trustees|supervisors|selectmen|canvassers|legislature|legislators|court|"
     r"panel|caucus|corporation|agency|(?:work|working|advisory) ?(?:group|body)|workgroup|district|"
-    r"organization|(?:hearing|zoning) (?:examiner|master|officer))\b",
+    r"organization)\b",
     re.IGNORECASE,
 )
 NOT_A_BODY = re.compile(
-    r"(?:do not use|don.?t use|\bold$|\bcancell?ed$|\bonly$|^test\b|\btraining$|testing &|none selected|"
+    r"(?:municipal court|do not use|don.?t use|\bold$|\bcancell?ed$|\bonly$|^test\b|\btraining$|testing &|none selected|"
     r"\bcommittee \d+$|- \d+$|^boards or|\bday$|\b20\d\d\b|\bsessions?\b|\bworkshops?\b|\bhearings\b|"
     r"\bretreat\b|\bgathering\b|\bconsultation\b|public comment|\bspecial (?:called )?meeting|\b(?:emergency|"
     r"informal|organizational) meeting|\bhoa\b|^term end|\b(?:office|dept|department|division|director|"

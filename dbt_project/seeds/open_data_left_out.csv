@@ -1,10 +1,65 @@
-left_out_id,jurisdiction_id,what,address,reason,reviewed_on
-highland_2613338100:website,highland_2613338100,website,https://highlandparkmi.gov,"The City of Highland Park, not Highland Township",2026-12-31
-salisbury_4267584:website,salisbury_4267584,website,https://salisburylehighpa.gov,"Salisbury Township in Lehigh County, not the borough",2026-12-31
-new_haven_2657380:website,new_haven_2657380,website,https://newhavenshiami.gov,"New Haven Township in Shiawassee County, not the village",2026-12-31
-bellows_falls_5004225:website,bellows_falls_5004225,website,https://www.rockinghamvt.org,"The Town of Rockingham, not the village in it",2026-12-31
-golden_valley_38033:website,golden_valley_38033,website,http://www.beachnd.com,"The City of Beach, not the county",2026-12-31
-coplin_plantation_2304500:website,coplin_plantation_2304500,website,https://coplinplantation.maine.gov,"The plantation, not its school district",2026-12-31
-herriman_4934970:bodies,herriman_4934970,bodies,,The calendar filed under Herriman is Salt Lake County's,2026-12-31
-douglas_5621125:website,douglas_5621125,website,http://cityofdouglaswy.com/,Taken over by a gambling site,2026-12-31
-berkeley_2904906:website,berkeley_2904906,website,http://www.cityofberkeley.us/,Leads to a payment page,2026-12-31
+left_out_id,jurisdiction_id,what,address,governing_body_id,reason,reviewed_on
+highland_2613338100:website,highland_2613338100,website,https://highlandparkmi.gov,,"The City of Highland Park, not Highland Township",2026-12-31
+salisbury_4267584:website,salisbury_4267584,website,https://salisburylehighpa.gov,,"Salisbury Township in Lehigh County, not the borough",2026-12-31
+new_haven_2657380:website,new_haven_2657380,website,https://newhavenshiami.gov,,"New Haven Township in Shiawassee County, not the village",2026-12-31
+bellows_falls_5004225:website,bellows_falls_5004225,website,https://www.rockinghamvt.org,,"The Town of Rockingham, not the village in it",2026-12-31
+golden_valley_38033:website,golden_valley_38033,website,http://www.beachnd.com,,"The City of Beach, not the county",2026-12-31
+coplin_plantation_2304500:website,coplin_plantation_2304500,website,https://coplinplantation.maine.gov,,"The plantation, not its school district",2026-12-31
+herriman_4934970:bodies,herriman_4934970,bodies,,,The calendar filed under Herriman is Salt Lake County's,2026-12-31
+douglas_5621125:website,douglas_5621125,website,http://cityofdouglaswy.com/,,Taken over by a gambling site,2026-12-31
+berkeley_2904906:website,berkeley_2904906,website,http://www.cityofberkeley.us/,,Leads to a payment page,2026-12-31
+eudora_0522180:website,eudora_0522180,website,https://www.cityofeudora.org/,,Opens with a casino article; the city may have lost the address,2026-12-31
+ashland_2002675:website,ashland_2002675,website,https://www.ashlandks.com/,,The chamber of commerce,2026-12-31
+portland_3863900:website,portland_3863900,website,https://www.mayvilleportland.com/,,The economic development corporation of two cities,2026-12-31
+jefferson_4536610:website,jefferson_4536610,website,http://www.townofjeffersonsc.com/,,A business directory somebody else put there,2026-12-31
+booker_4809448:website,booker_4809448,website,http://www.bookertexas.com,,A business's page about the town,2026-12-31
+wyoming_54109:website,wyoming_54109,website,https://wyomingcounty.com/,,The county's economic development authority,2026-12-31
+norlina_3747240:website,norlina_3747240,website,http://norlinanc.com/,,For sale; says it is for information only,2026-12-31
+laceyville_4240744:website,laceyville_4240744,website,http://www.laceyville.com,,A page about the borough that sends readers to another address for it,2026-12-31
+dallas_school_district_4207200:website,dallas_school_district_4207200,website,https://www.dsdhs.com,,A stub that sends readers to the real site,2026-12-31
+clay_city_1813276:website,clay_city_1813276,website,http://www.claycity.net,,A civic foundation's site,2026-12-31
+st_john_2062275:website,st_john_2062275,website,https://www.stjohnkansas.com/,,The city's old site; it says it moved,2026-12-31
+burlington_public_schools_2314834:website,burlington_public_schools_2314834,website,https://burlingtonme.com/,,"The town's site, not its school district's",2026-12-31
+de_smet_4616260:website,de_smet_4616260,website,https://desmetsd.com/,,The development corporation,2026-12-31
+calhoun_28013:website,calhoun_28013,website,http://calhouncoms.com/,,A land records search page that says it is not official,2026-12-31
+weippe_1686050:website,weippe_1686050,website,https://www.weippe.com/,,A visitor site; nothing on it shows the city runs it,2026-12-31
+deadwood_4615700:website,deadwood_4615700,website,http://www.deadwood.com/,,The chamber of commerce and visitor bureau,2026-12-31
+love_valley_3739420:website,love_valley_3739420,website,http://www.lovevalley.com/,,A visitor site; nothing on it shows the town runs it,2026-12-31
+33c658aca0bd0b309b091a49254df9fc:body,dallas_4819000,body,,33c658aca0bd0b309b091a49254df9fc,"A meeting or project, not a body",2026-12-31
+ca914b3c71930feef8f34280cdd2e6e9:body,dane_55025,body,,ca914b3c71930feef8f34280cdd2e6e9,"A meeting or project, not a body",2026-12-31
+ffefe9f1b5330d568363109553c6e564:body,madison_5548000,body,,ffefe9f1b5330d568363109553c6e564,"Looks like a company's or nonprofit's board, not the government's",2026-12-31
+143a8441933233b2517c6f6442431309:body,madison_5548000,body,,143a8441933233b2517c6f6442431309,"Looks like a company's or nonprofit's board, not the government's",2026-12-31
+abd7c27433d802508e3b1684689efedc:body,milwaukee_5553000,body,,abd7c27433d802508e3b1684689efedc,"Looks like a company's or nonprofit's board, not the government's",2026-12-31
+d01f82290c41ba01037580903fc7b6b8:body,milwaukee_5553000,body,,d01f82290c41ba01037580903fc7b6b8,"Looks like a company's or nonprofit's board, not the government's",2026-12-31
+8f0302d33fd350b659b490f68f6b54ea:body,milwaukee_55079,body,,8f0302d33fd350b659b490f68f6b54ea,"Looks like a company's or nonprofit's board, not the government's",2026-12-31
+1f4953f5819c27dcddd757346cdc35b0:body,kane_17089,body,,1f4953f5819c27dcddd757346cdc35b0,Belongs to another government,2026-12-31
+b8be22fce3a19c1deb04456975fd0f8b:body,kane_17089,body,,b8be22fce3a19c1deb04456975fd0f8b,Belongs to another government,2026-12-31
+7e426b6ac18d0b7aa844ff115a660f26:body,washoe_32031,body,,7e426b6ac18d0b7aa844ff115a660f26,Belongs to another government,2026-12-31
+fea9dd77f49daad3130eff5ccb4d4616:body,milwaukee_5553000,body,,fea9dd77f49daad3130eff5ccb4d4616,Belongs to another government,2026-12-31
+bf56e92764757bc2fcf2d42ef049f227:body,milwaukee_5553000,body,,bf56e92764757bc2fcf2d42ef049f227,Belongs to another government,2026-12-31
+f35df902604117853220618d997e4a28:body,madison_5548000,body,,f35df902604117853220618d997e4a28,The name is cut short or garbled,2026-12-31
+9f14eba0418738397251941162654baf:body,madison_5548000,body,,9f14eba0418738397251941162654baf,The name is cut short or garbled,2026-12-31
+a91ca85324333edbb2c2c264906fc48e:body,milwaukee_5553000,body,,a91ca85324333edbb2c2c264906fc48e,The name is cut short or garbled,2026-12-31
+302d1b113ffabdefff44d1f8b77a7c20:body,milwaukee_5553000,body,,302d1b113ffabdefff44d1f8b77a7c20,The name is cut short or garbled,2026-12-31
+c5c12e615dc459f7bff2cca4f5faed13:body,wauwatosa_5584675,body,,c5c12e615dc459f7bff2cca4f5faed13,The name is cut short or garbled,2026-12-31
+c88c9772caa0a06e2a08417717358716:body,naperville_1751622,body,,c88c9772caa0a06e2a08417717358716,The name is cut short or garbled,2026-12-31
+6371f27f9289a01afe095e6c147b45c9:body,dane_55025,body,,6371f27f9289a01afe095e6c147b45c9,The name is cut short or garbled,2026-12-31
+0c7211627bd3bc012503bebaf0c5acb3:body,dane_55025,body,,0c7211627bd3bc012503bebaf0c5acb3,The name is cut short or garbled,2026-12-31
+c86f211ad2dc5277feeffbe2e4b9d08d:body,dane_55025,body,,c86f211ad2dc5277feeffbe2e4b9d08d,The name is cut short or garbled,2026-12-31
+d6dc5282b16b11434335859c81b070a3:body,washoe_32031,body,,d6dc5282b16b11434335859c81b070a3,The name is cut short or garbled,2026-12-31
+210846beea990e920e9c8019610b4b8b:body,washoe_32031,body,,210846beea990e920e9c8019610b4b8b,The name is cut short or garbled,2026-12-31
+aad82f213ee2143e3202524dd931bda1:body,appleton_5502375,body,,aad82f213ee2143e3202524dd931bda1,The name is cut short or garbled,2026-12-31
+818a999fa4b50f77b4128ff1585515a3:body,waukesha_5584250,body,,818a999fa4b50f77b4128ff1585515a3,The name is cut short or garbled,2026-12-31
+8804c93ba79c953ca6fc111fd667c3f6:body,west_allis_5585300,body,,8804c93ba79c953ca6fc111fd667c3f6,The name is cut short or garbled,2026-12-31
+efe512f0ccc9d4d83d07042dab761e1d:body,tuscaloosa_0177256,body,,efe512f0ccc9d4d83d07042dab761e1d,Looks like another name for a body already listed,2026-12-31
+be8e375b442b7752ee834b07bdc82e23:body,tuscaloosa_0177256,body,,be8e375b442b7752ee834b07bdc82e23,Looks like another name for a body already listed,2026-12-31
+2957a6f450e42b550f4ac6b55f710ce9:body,tuscaloosa_0177256,body,,2957a6f450e42b550f4ac6b55f710ce9,Looks like another name for a body already listed,2026-12-31
+b8fcdb99f84940fbc70183def20201a7:body,toledo_3977000,body,,b8fcdb99f84940fbc70183def20201a7,Looks like another name for a body already listed,2026-12-31
+604f60f04a1ce7c952e12bb9663830fd:body,davidson_47037,body,,604f60f04a1ce7c952e12bb9663830fd,Looks like another name for a body already listed,2026-12-31
+c62d5f0f0af426642fb5b73d1cb9649f:body,liberty_4541380,body,,c62d5f0f0af426642fb5b73d1cb9649f,"The place is a city, so this is not the name of its council",2026-12-31
+0d697d77f4579987a2079daf54bee308:body,pickens_4556140,body,,0d697d77f4579987a2079daf54bee308,"The place is a city, so this is not the name of its council",2026-12-31
+84a7c417fc6377835dd1b5f909183f10:body,dekalb_13089,body,,84a7c417fc6377835dd1b5f909183f10,The name is cut short or garbled,2026-12-31
+3164586e29a49308a90f6d831fb3ca25:body,dekalb_13089,body,,3164586e29a49308a90f6d831fb3ca25,The name is cut short or garbled,2026-12-31
+0a075feb91111db4d650600f66e557b3:body,dekalb_13089,body,,0a075feb91111db4d650600f66e557b3,The name is cut short or garbled,2026-12-31
+498e53df5c4f8d653d3ea183160ef5cb:body,dekalb_13089,body,,498e53df5c4f8d653d3ea183160ef5cb,The name is cut short or garbled,2026-12-31
+29a82f49bc831fd1e48d265d373678e0:body,dekalb_13089,body,,29a82f49bc831fd1e48d265d373678e0,The name is cut short or garbled,2026-12-31

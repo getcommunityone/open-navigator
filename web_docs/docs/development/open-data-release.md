@@ -87,6 +87,9 @@ topic tables are too.
   `python -m ingestion.jurisdiction_urls.check --read-page`: it opens every site that isn't on a government domain and
   asks the page for proof that it is the right one ([details](../data-sources/jurisdiction-url-checks.md)). A page that
   doesn't name the place, or that we couldn't read (a bot check, no answer), leaves the place out.
+- **What a review finds wrong goes on a list.** The seed `open_data_left_out` names each website or body that no rule can
+  catch, with the reason. It only ever takes rows out. On 2026-12-31 a review of all 2,861 websites outside government
+  domains found 17 to leave out, and a review of 1,509 body names found 38.
 - **Term dates only when the source gives the day.** Writing January 1 for a bare year would be a made-up day.
 - **Two date columns for data centers.** One `effective_or_expiration_date` column couldn't say which date it held.
 - **`approved` and `denied` stages are for one project's application.** Every other data center stage is about the rules.

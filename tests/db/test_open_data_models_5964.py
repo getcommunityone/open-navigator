@@ -75,11 +75,13 @@ INSERT INTO stg_jurisdiction_url_check
     SELECT jurisdiction_id, website_url, '2026-12-19T00:00Z', true, jurisdiction_id <> 'bought_9900019', website_url,
            CASE WHEN jurisdiction_id = 'unnamed_9900026' THEN 'page_read' ELSE 'page_named' END
     FROM jurisdictions WHERE website_url IS NOT NULL AND jurisdiction_id NOT IN ('unread_9900020', 'neighbour_9900004');
-CREATE TEMP TABLE open_data_left_out (left_out_id text, jurisdiction_id text, what text, address text, reason text);
+CREATE TEMP TABLE open_data_left_out (left_out_id text, jurisdiction_id text, what text, address text, reason text,
+    governing_body_id text);
 INSERT INTO open_data_left_out VALUES
-    ('1', 'reviewed_9900025', 'website', 'http://www.reviewed.gov/', 'another place'),
-    ('2', 'moved_9900005', 'website', 'https://an-older-address.gov', 'no longer its address'),
-    ('3', 'agreed_9900013', 'bodies', null, 'another place');
+    ('1', 'reviewed_9900025', 'website', 'http://www.reviewed.gov/', 'another place', null),
+    ('2', 'moved_9900005', 'website', 'https://an-older-address.gov', 'no longer its address', null),
+    ('3', 'agreed_9900013', 'bodies', null, 'another place', null),
+    ('4', 'testville_9900001', 'body', null, 'a private board', 'b14');
 CREATE TEMP TABLE int_jurisdiction_websites (jurisdiction_id text, website_url text, website_source text,
     website_record_key text);
 INSERT INTO int_jurisdiction_websites VALUES
@@ -121,6 +123,10 @@ INSERT INTO governing_body VALUES
     ('b10', 'testville_9900001', 'County Council', 'board', 'board_commission', false, 'source'),
     ('b11', 'testville_9900001', 'Testville Marina Committee', 'committee', 'committee', false, 'source'),
     ('b12', 'testville_9900001', 'City-County Arts Board', 'board', 'board_commission', false, 'source'),
+    ('b14', 'testville_9900001', 'Symphony Board', 'board', 'board_commission', false, 'source'),
+    ('b15', 'testville_9900001', 'Municipal Court', 'board', 'board_commission', false, 'source'),
+    ('b16', 'testville_9900001', 'Hearing Examiner', 'board', 'board_commission', false, 'source'),
+    ('b17', 'parish_9900011', 'BC Energy Committee', 'committee', 'committee', false, 'source'),
     ('b13', 'agreed_9900013', 'City Council', 'council', 'governing', true, 'source');
 CREATE TEMP TABLE body_membership (body_membership_id text, governing_body_id text, person_id text, member_name text,
     role text, role_title text, district text, start_date date, end_date date, is_current boolean, source_url text);
@@ -250,9 +256,12 @@ def test_only_governments_with_a_working_link(built):
 def test_a_body_no_record_names_is_left_out(built):
     # b4 is known only from video titles, which can name a resident or be filed under the wrong town; b5 is on the
     # government's own meeting portal too; b6 is a meeting, b7 a staff office, b8 a retired entry, b9 a committee called the
-    # council, b10 a county's body, b11 is b5 again, and b13's place is on the reviewed list
+    # council, b10 a county's body, b11 is b5 again, b13's place and b14 are on the
+    # reviewed list, b15 is a court and b16 one person's office
     assert _rows(built, "SELECT governing_body_id FROM us_local_governing_bodies ORDER BY 1") == [
-        ("b1",), ("b12",), ("b2",), ("b5",)]
+        ("b1",), ("b12",), ("b17",), ("b2",), ("b5",)]
+    # the county's initials come off the front of a name
+    assert _rows(built, "SELECT body_name FROM us_local_governing_bodies WHERE governing_body_id = 'b17'") == [("Energy Committee",)]
 
 
 @pytest.mark.db

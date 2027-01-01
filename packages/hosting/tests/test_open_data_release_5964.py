@@ -190,7 +190,7 @@ def test_two_towns_of_one_state_cannot_share_a_website(release):
     assert any("two towns of one state" in e for e in tamper(release, PLACES, add_twin))
 
 
-@pytest.mark.parametrize("name", ["Select Board", "Selectboard", "Committee of the Whole", "Hearing Examiner", "Youth Council",
+@pytest.mark.parametrize("name", ["Select Board", "Selectboard", "Committee of the Whole", "Commissioners Court", "Youth Council",
                                   "Office for Equity and Inclusion Advisory Board", "Mass Transit Department Board"])
 def test_a_real_body_name_passes(name):
     assert BODY_WORD.search(name) and not NOT_A_BODY.search(name)
