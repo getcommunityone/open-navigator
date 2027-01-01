@@ -23,7 +23,7 @@ latest_source as (
 ),
 
 -- the last check of each address itself; one of another address (a neighbour's site, an old one) says nothing about it
-address_check as (
+address_check as materialized (
     select distinct on (jurisdiction_id, {{ bare_url('url') }})
         jurisdiction_id, {{ bare_url('url') }} as address, checked_at, is_working, final_url
     from {{ ref('stg_jurisdiction_url_check') }}
@@ -31,18 +31,20 @@ address_check as (
     order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
 ),
 
--- the last time we read the page itself. Somebody else can buy a lapsed address, and only the page shows it: an ordinary
--- check just asks whether the address answers, so it never clears a page that was taken over.
-page_check as (
+-- the last time we read the page itself. Somebody else can buy a lapsed address, and only the page shows it, so the page
+-- has to name the place and read like its government's (source page_named). An ordinary check just asks whether the address
+-- answers, so it never counts here; nor does a page we couldn't read, such as a bot check.
+page_check as materialized (
     select distinct on (jurisdiction_id, {{ bare_url('url') }})
-        jurisdiction_id, {{ bare_url('url') }} as address, is_working
+        jurisdiction_id, {{ bare_url('url') }} as address,
+        is_working and source = 'page_named' as is_working
     from {{ ref('stg_jurisdiction_url_check') }}
-    where is_checked and source = 'page_read'
+    where is_checked and source in ('page_read', 'page_named')
     order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
 ),
 
 -- each place with its county's name, as it would stand in an address
-place as (
+place as materialized (
     select
         j.jurisdiction_id, j.jurisdiction_type, j.state_code, j.display_name, j.website_url,
         {{ bare_url('j.website_url') }} as address,
@@ -53,7 +55,7 @@ place as (
 ),
 
 -- cities and towns of one state with one name
-namesake as (
+namesake as materialized (
     select a.jurisdiction_id, b.jurisdiction_id as other_id, a.jurisdiction_type = b.jurisdiction_type as same_type
     from place as a
     inner join place as b
@@ -64,7 +66,7 @@ namesake as (
 -- who gives each address. We may republish it when one of these does: the .gov registry, the Census Bureau, Wikidata
 -- (CC0), the federal schools directory, a state's own directory, or our own check. Wikipedia, the National Association of
 -- Counties, the state leagues and the U.S. Conference of Mayors give no license that lets us.
-address_source as (
+address_source as materialized (
     select
         jurisdiction_id,
         {{ bare_url('website_url') }} as address,
@@ -76,8 +78,15 @@ address_source as (
     group by 1, 2
 ),
 
+-- every address some source gives to a place's namesake
+namesake_address as materialized (
+    select distinct n.jurisdiction_id, other.address
+    from namesake as n
+    inner join address_source as other on other.jurisdiction_id = n.other_id
+),
+
 -- the government's own main site, as far as we can tell without reading it
-own_site as (
+own_site as materialized (
     select j.jurisdiction_id, j.jurisdiction_type, j.state_code, a.address, w.checked_at
     from place as j
     inner join address_check as w on w.jurisdiction_id = j.jurisdiction_id and w.address = j.address
@@ -103,11 +112,7 @@ own_site as (
           where n.jurisdiction_id = j.jurisdiction_id and n.same_type
             and coalesce(strpos(regexp_replace(split_part(w.address, '/', 1), '[^a-z]', '', 'g'), j.county_word), 0) = 0
       )
-      and not exists (
-          select 1 from namesake as n
-          inner join address_source as other on other.jurisdiction_id = n.other_id and other.address = w.address
-          where n.jurisdiction_id = j.jurisdiction_id
-      )
+      and not exists (select 1 from namesake_address as n where n.jurisdiction_id = j.jurisdiction_id and n.address = w.address)
       and not exists (
           select 1 from {{ ref('open_data_left_out') }} as x
           where x.jurisdiction_id = j.jurisdiction_id and x.what = 'website' and {{ bare_url('x.address') }} = w.address
@@ -128,7 +133,7 @@ own_site as (
 ),
 
 -- two cities or towns of one state can't both own an address, and we can't tell whose it is, so neither gets it
-contested_address as (
+contested_address as materialized (
     select state_code, address
     from own_site
     where jurisdiction_type in ('city', 'town')

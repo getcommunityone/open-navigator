@@ -85,7 +85,8 @@ topic tables are too.
   both have.
 - **A website somebody else took over is left out.** Before a release, run
   `python -m ingestion.jurisdiction_urls.check --read-page`: it opens every site that isn't on a government domain and
-  records a gambling, adult or parked page as a failed check ([details](../data-sources/jurisdiction-url-checks.md)).
+  asks the page for proof that it is the right one ([details](../data-sources/jurisdiction-url-checks.md)). A page that
+  doesn't name the place, or that we couldn't read (a bot check, no answer), leaves the place out.
 - **Term dates only when the source gives the day.** Writing January 1 for a bare year would be a made-up day.
 - **Two date columns for data centers.** One `effective_or_expiration_date` column couldn't say which date it held.
 - **`approved` and `denied` stages are for one project's application.** Every other data center stage is about the rules.

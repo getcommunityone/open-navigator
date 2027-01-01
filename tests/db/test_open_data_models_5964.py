@@ -45,6 +45,7 @@ INSERT INTO jurisdictions VALUES
     ('same_9900100023', '9900100023', 'Samename', 'town', 'ZZ', 'Testland', 'https://samename-firstzz.gov', true),
     ('same_9900200024', '9900200024', 'Samename', 'town', 'ZZ', 'Testland', 'https://samename.gov', true),
     ('reviewed_9900025', '9900025', 'Reviewed', 'city', 'ZZ', 'Testland', 'https://reviewed.gov', true),
+    ('unnamed_9900026', '9900026', 'Unnamed', 'city', 'ZZ', 'Testland', 'https://unnamed.org', true),
     ('first_99001', '99001', 'First County', 'county', 'ZZ', 'Testland', null, true),
     ('second_99002', '99002', 'Second County', 'county', 'ZZ', 'Testland', null, true);
 CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
@@ -64,14 +65,15 @@ INSERT INTO stg_jurisdiction_url_check VALUES
     ('sold_9900017', 'https://sold.org', '2026-12-20T00:00Z', true, true, 'https://www.visitsold.com');
 INSERT INTO stg_jurisdiction_url_check
     SELECT jurisdiction_id, website_url, '2026-12-20T00:00Z', true, true, website_url FROM jurisdictions
-    WHERE right(jurisdiction_id, 2)::int BETWEEN 9 AND 25 AND website_url IS NOT NULL
+    WHERE right(jurisdiction_id, 2)::int BETWEEN 9 AND 26 AND website_url IS NOT NULL
       AND jurisdiction_id NOT IN ('sold_9900017', 'elsewhere_9900022');
 INSERT INTO stg_jurisdiction_url_check VALUES
     ('elsewhere_9900022', 'https://elsewhere.gov', '2026-12-20T00:00Z', true, true, 'https://sharedpage.gov/');
--- every page was read and passed, except: Unread; and Bought, where an ordinary check has passed it again since
+-- every page was read and named its place, except: Unread; Unnamed, whose page didn't name it; and Bought, where an ordinary check has passed it again since
 ALTER TABLE stg_jurisdiction_url_check ADD COLUMN source text;
 INSERT INTO stg_jurisdiction_url_check
-    SELECT jurisdiction_id, website_url, '2026-12-19T00:00Z', true, jurisdiction_id <> 'bought_9900019', website_url, 'page_read'
+    SELECT jurisdiction_id, website_url, '2026-12-19T00:00Z', true, jurisdiction_id <> 'bought_9900019', website_url,
+           CASE WHEN jurisdiction_id = 'unnamed_9900026' THEN 'page_read' ELSE 'page_named' END
     FROM jurisdictions WHERE website_url IS NOT NULL AND jurisdiction_id NOT IN ('unread_9900020', 'neighbour_9900004');
 CREATE TEMP TABLE open_data_left_out (left_out_id text, jurisdiction_id text, what text, address text, reason text);
 INSERT INTO open_data_left_out VALUES

@@ -21,10 +21,18 @@ python -m ingestion.jurisdiction_urls.check --read-page --resume 30 --hosts 16 -
 
 **`--read-page` finds sites somebody else took over.** A lapsed town address can be bought, and one we linked to had become
 a gambling page (#5976). This opens the website each place shows when it worked last time and isn't on a `.gov`, `.mil` or
-state `.us` name, which can't be bought. It reads the page's title and description, never the rest. A gambling, adult,
+state `.us` name, which can't be bought. It looks for these in the title and description. A gambling, adult,
 pharmacy or for-sale page is recorded with `error = 'taken_over: <why>'`, so it counts as a failed check and the address is
-dropped at the next build. About 5,800 sites take an hour or less. `--titles` saves each title, so a person can look for
-pages that name another place.
+dropped at the next build. About 5,800 sites take an hour or less.
+
+**It also asks the page for proof of whose it is.** No list of bad words catches everything: one town's old address now
+sells fish dryers. When the page's title, description or visible text holds the place's name, as words, and a word for its
+government (mayor, city council, clerk, school district), the check is saved with `source = 'page_named'`. Any other page
+keeps `source = 'page_read'`. That isn't a failed check, because a bot check or a page drawn by a script can still be the
+right site, so our own site keeps the link. The open data takes only `page_named`. The page's text is read and not kept.
+An address that timed out or dropped the connection is tried again on the next run.
+
+`--titles` saves each title, with the answer in `names_its_place`, so a person can look for pages that name another place.
 
 Code: `packages/ingestion/src/ingestion/jurisdiction_urls/check.py`.
 
@@ -36,7 +44,7 @@ Read-only SELECTs on the warehouse, de-duplicated per (`jurisdiction_id`, URL):
 | --- | --- |
 | `jurisdictions` | `public.jurisdictions.website_url` |
 | `gsa`, `league`, `naco`, `nces_directory`, `uscm`, `wikidata`, `override` | `intermediate.int_jurisdiction_websites` (its `website_source`) |
-| `page_read` | `public.jurisdictions.website_url`, read by `--read-page` |
+| `page_read`, `page_named` | `public.jurisdictions.website_url`, read by `--read-page`; `page_named` when the page names the place |
 | `tml` | `bronze.bronze_tml_city.website_url` (#2520) |
 | `civicpatch` | `bronze.bronze_officials_civicpatch_organization.jurisdiction_website` (#2480) |
 

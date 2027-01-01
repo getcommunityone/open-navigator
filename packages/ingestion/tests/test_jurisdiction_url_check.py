@@ -262,3 +262,54 @@ def test_an_ordinary_check_reads_a_page_that_was_taken_over_before():
             return await c.run_checks([c.Candidate("j", "http://www.town.org/", "wikidata")], client, checker=checker)
 
     assert asyncio.run(go())[0].error == "taken_over: gambling"
+
+
+def _body(title, body):
+    return f"<html><head><title>{title}</title></head><body>{body}</body></html>"
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "page", "proof"),
+    [
+        # every page here is made up
+        ("Testville", "city", _body("Home", "<h1>City of Testville</h1><p>The Mayor and Council meet Monday.</p>"), True),
+        ("Testville", "city", _body("City of Testville", ""), True),
+        ("St. Example", "city", _body("Saint Example", "City Hall hours"), True),
+        ("Doña Example County", "county", _body("Dona Example", "Board of Supervisors"), True),
+        ("O'Example Unified School District", "school_district", _body("Home", "OExample students"), True),
+        # somebody else's page at a lapsed address, whatever it sells
+        ("Testville", "city", _body("Fish drying machines", "cityoftestville.org sells dryers"), False),
+        ("Testville", "city", _body("Testville Pharmacy", "Prescriptions in Testville"), False),
+        ("Testville", "city", _body("Testville Chamber of Commerce", "City Hall, Testville"), False),
+        # another place, and a name that is only part of a longer word
+        ("Testville", "city", _body("City of Otherville", "Mayor and Council"), False),
+        ("Test", "city", _body("City of Testville", "Mayor and Council"), False),
+        # words nobody sees on the page prove nothing
+        ("Testville", "city", _body("Home", "<script>var a='City of Testville mayor'</script>"), False),
+        # a bot check or an empty page: we didn't read it
+        ("Testville", "city", _body("One moment, please...", "City of Testville mayor"), False),
+        ("Testville", "city", _body("", ""), False),
+    ],
+)
+def test_a_page_has_to_prove_whose_it_is(name, kind, page, proof):
+    assert c.names_its_place(page, name, kind) is proof
+
+
+def test_a_page_read_says_whether_the_page_names_its_place():
+    """A page that doesn't is not a failed check: a bot check or a page drawn by a script can still be the right site."""
+    pages = {"a.org": _body("City of Testville", "Mayor"), "b.org": _body("One moment, please...", "")}
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if req.url.host not in ("www.a.org", "b.org"):
+            raise httpx.ConnectError("[Errno -2] Name or service not known")
+        return httpx.Response(200, html=pages[req.url.host.removeprefix("www.")])
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            cands = [c.Candidate(h, f"https://{h}", c.PAGE_READ, "Testville", "city") for h in pages]
+            return await c.run_checks(cands, client, throttle=_fast(), checker=c.UrlChecker(client, _fast(), read_page=True))
+
+    found = {r.jurisdiction_id: (r.source, r.error) for r in asyncio.run(go())}
+    assert found == {"a.org": ("page_named", None), "b.org": ("page_read", None)}

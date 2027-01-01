@@ -50,9 +50,13 @@ Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school dist
 
 ## Please read before you count anything
 
-- **This isn't a full list of governments.** A place is here only when we have a working website for it from a source we can
-  republish. A missing place tells you nothing about that place.
-- **A missing body isn't a "no".** Most places here have no body listed, because we haven't read a record that names one.
+- **This isn't a full list of governments.** A place is here only when we have a working website for it, from a source we can
+  republish, and, unless it is a government address such as `.gov`, its page names the place. A missing place tells you
+  nothing about that place.
+- **Some school districts share one website**, because one office runs several districts. Count districts by
+  `jurisdiction_id`, not by `website_url`.
+- **A missing body isn't a "no".** Most places here have no body listed, because we haven't read a record that names one. A place
+  can have a planning board listed and no council, because we found a record of only one of them.
 - **Don't rank places by row counts.** More bodies usually means we read more records there.
 - **Software matched websites to places, and people have checked only some of them.** A few may be wrong or out of date.
   `verified_date` is the day we last opened the site, not a promise that it still works.
@@ -67,7 +71,7 @@ Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school dist
 | Places and Census codes | U.S. Census Bureau (public domain) |
 | City, town and county websites | The .gov domain registry (CISA), the Census Bureau, Wikidata (CC0), states' own directories and our own checks |
 | School district websites | National Center for Education Statistics (public domain) |
-| Public bodies | Governments' own meeting calendars, agendas, minutes and video channels, and CivicPatch (CC0) |
+| Public bodies | Governments' own meeting calendars, agendas and minutes, and CivicPatch (CC0) |
 | OCD IDs | Open States (CC0), in the [Open Civic Data](https://github.com/opencivicdata/ocd-division-ids) format |
 
 To correct or remove an entry, open a discussion here or write to us through

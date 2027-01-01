@@ -17,6 +17,7 @@ import csv
 import html
 import re
 import time
+import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
@@ -39,6 +40,8 @@ MIN_HOST_INTERVAL_S = 2.0
 MAX_CONCURRENT_HOSTS = 8
 BLOCK_STATUSES = frozenset({403, 429})
 TABLE = "bronze.bronze_jurisdiction_url_check"
+# The source of a check that read the page: the second when the page also names its place and reads like a government's.
+PAGE_READ, PAGE_NAMED = "page_read", "page_named"
 
 DDL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
@@ -59,6 +62,9 @@ class Candidate:
     jurisdiction_id: str
     url: str
     source: str
+    # only for a page read: whose page it should be
+    name: str = ""
+    kind: str = ""
 
 
 @dataclass
@@ -141,16 +147,16 @@ TAKEN_OVER = {
     "gambling": re.compile(
         r"\b(?:togel|toto ?(?:slot|macau|4d)|slots? ?(?:online|gacor|demo|dana|qris)|slots?[ -]?\d{2,}|slots real money|"
         r"gacor|situs (?:judi|slot|togel|resmi|toto|bandar)|judi (?:online|bola|slot)|bandar (?:judi|togel|slot|resmi|bola)|"
-        r"maxwin|sbobet|(?:online|crypto|live) casino|casino (?:online|bonus|games|sites?)|sportsbook|"
+        r"maxwin|sbobet|showbet|bri ?303|sohbet|(?:online|crypto|live) casino|casino (?:online|bonus|games|sites?)|sportsbook|"
         r"betting (?:sites?|odds|tips|bonus)|(?:online|sports) betting (?:site|bonus|platform)|poker online|baccarat|"
         r"nh[aà] c[aá]i|c[aá] c[uư][oợ]c|카지노|토토)\b",
         re.IGNORECASE,
     ),
     "adult": re.compile(
-        r"\b(?:porn\w*|xxx (?:videos?|movies?|sex)|escorts? (?:service|agency|girls?)|sex (?:cams?|videos?|toys?)|onlyfans|hentai)\b",
+        r"\b(?:porn\w*|xxx (?:videos?|movies?|sex)|escorts? (?:service|agency|girls?)|sex (?:cams?|videos?|toys?)|onlyfans|hentai|phone sex|chat ?lines)\b",
         re.IGNORECASE,
     ),
-    "pharmacy or loans": re.compile(r"\b(?:viagra|cialis|payday loans?|online pharmacy)\b", re.IGNORECASE),
+    "pharmacy or loans": re.compile(r"\b(?:viagra|cialis|payday loans?|loans for bad credit|online pharmacy)\b", re.IGNORECASE),
     "domain for sale": re.compile(
         r"\bdomain(?: name)?\b.{0,80}?\bfor sale\b|\bdomain(?: name)? (?:is |has |may be )?(?:available|expired|parked|parking)\b|"
         r"\bbuy this domain\b|"
@@ -189,6 +195,57 @@ def taken_over(page: str) -> str | None:
     if len(letters) > 5 and sum(ord(c) > 0x2FF for c in letters) > len(letters) / 2:
         return "title in another alphabet"
     return None
+
+
+# A page that asks whether we are a browser. We never pass one, so the page behind it was not read.
+BOT_CHECK = re.compile(
+    r"^(?:one moment, please|just a moment|attention required|checking your browser|verify(?:ing)? you are human|"
+    r"are you a robot|security check|access denied)",
+    re.IGNORECASE,
+)
+
+# Words in a place's name that only say what kind of government it is.
+KIND_WORDS = frozenset(
+    ["city", "town", "township", "village", "borough", "county", "parish", "municipality", "municipio", "consolidated", "unified", "metropolitan", "government", "charter", "plantation", "school", "schools", "district", "public", "independent", "community", "unit", "elementary", "high", "central", "cooperative", "exempted", "local", "area", "union", "corporation", "isd", "no"]
+)
+
+# What a government's own page talks about. One word is enough, next to the place's name.
+GOVERNMENT_WORDS = {
+    "school_district": re.compile(r"\b(?:schools?|district|superintendent|students?|isd|board of education)\b"),
+    "": re.compile(
+        r"\b(?:city of|town of|village of|borough of|township of|county of|(?:city|town|village|borough|county|municipal|"
+        r"police|township) (?:council|hall|clerk|board|court|manager|commission|commissioners?|administrator|offices?|"
+        r"government|code|department|ordinances?)|mayor|alderm[ae]n|selectmen|select ?board|selectboard|trustees|"
+        r"ordinances?|commissioners?|supervisors|parish council|police jury|public works|utility bill|water bill|courthouse|"
+        r"zoning|board of supervisors|official (?:web ?)?site)\b"
+    ),
+}
+
+
+def plain_words(text_: str) -> str:
+    """Lower case, no accents, and one space between words."""
+    flat = unicodedata.normalize("NFKD", text_).encode("ascii", "ignore").decode().lower().replace("'", "")
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", flat).split())
+
+
+def names_its_place(page: str, name: str, kind: str) -> bool:
+    """Does this page name the place, and read like a government's own?
+
+    A list of bad words can't catch every page that somebody else put at a lapsed address (one town's now sells fish
+    dryers), so we ask for proof that it is the right one. The name has to stand in the title, the description or the
+    text a reader sees, as words: an address such as "cityofalturas.org" proves nothing. The page's text is not kept.
+    """
+    title, about = page_words(page)
+    if BOT_CHECK.search(title) or re.search(r"\bchamber\b", title, re.IGNORECASE):
+        return False
+    seen = re.sub(r"<(script|style|noscript|template)\b.*?</\1\s*>|<!--.*?-->", " ", page, flags=re.IGNORECASE | re.DOTALL)
+    words = f" {plain_words(html.unescape(f'{title} {about} ' + re.sub(r'<[^>]+>', ' ', seen)))} "
+    core = [w for w in plain_words(re.sub(r"\(.*?\)", " ", name)).split() if w not in KIND_WORDS] or plain_words(name).split()
+    if core and core[0] in ("st", "saint"):
+        named = any(f" {' '.join([first, *core[1:]])} " in words for first in ("st", "saint"))
+    else:
+        named = f" {' '.join(core)} " in words
+    return named and bool(GOVERNMENT_WORDS.get(kind, GOVERNMENT_WORDS[""]).search(words))
 
 
 class UrlChecker:
@@ -231,6 +288,8 @@ class UrlChecker:
         return rp
 
     async def check(self, cand: Candidate) -> CheckResult:
+        source = cand.source
+
         def result(status=None, final=None, error=None) -> CheckResult:
             return CheckResult(
                 cand.jurisdiction_id,
@@ -239,7 +298,7 @@ class UrlChecker:
                 status,
                 final,
                 error,
-                cand.source,
+                source,
             )
 
         host = host_of(cand.url)
@@ -266,6 +325,8 @@ class UrlChecker:
                     self.titles[(cand.jurisdiction_id, cand.url)] = page_words(resp.text)[0]
                     if not GOVERNMENT_HOST.search(host_of(str(resp.url))):
                         why = taken_over(resp.text)
+                    if cand.source == PAGE_READ and not why and names_its_place(resp.text, cand.name, cand.kind):
+                        source = PAGE_NAMED
                 return result(
                     resp.status_code, str(resp.url), f"taken_over: {why}" if why else None
                 )
@@ -281,6 +342,7 @@ class UrlChecker:
             )
             tried = await self.check(www)
             if tried.status_code is not None:
+                source = tried.source
                 return result(tried.status_code, tried.final_url, tried.error)
         return failed
 
@@ -447,7 +509,7 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
     with engine.connect() as conn:
         shown = conn.execute(
             text(
-                "SELECT jurisdiction_id, website_url FROM public.jurisdictions "
+                "SELECT jurisdiction_id, website_url, display_name, jurisdiction_type FROM public.jurisdictions "
                 "WHERE website_url IS NOT NULL ORDER BY jurisdiction_id"
             )
         ).all()
@@ -455,8 +517,10 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
         read: set[tuple[str, str]] = set()
         for jid, url, works, final, recent in conn.execute(
             text(
-                f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '', final_url, "
-                f"source = 'page_read' AND checked_at > now() - make_interval(days => :d) "
+                # one page read that got no answer is tried again: a slow server isn't a dead site
+                f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '' "
+                f"OR (source = '{PAGE_READ}' AND error ~ '^(timeout|ConnectError|RemoteProtocolError|ReadError)'), final_url, "
+                f"source = '{PAGE_NAMED}' AND checked_at > now() - make_interval(days => :d) "
                 f"FROM {TABLE} WHERE coalesce(error, '') NOT IN ('robots', 'host_blocked') ORDER BY checked_at"
             ),
             {"d": resume_days or 0},
@@ -466,8 +530,8 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
             if recent:
                 read.add(key)
     return [
-        Candidate(jid, normalize_url(url), "page_read")
-        for jid, url in shown
+        Candidate(jid, normalize_url(url), PAGE_READ, name or "", kind or "")
+        for jid, url, name, kind in shown
         if normalize_url(url)
         and last.get((jid, bare(url)), (False, ""))[0]
         and (jid, bare(url)) not in read
@@ -485,7 +549,7 @@ def load_taken_over(engine) -> set[tuple[str, str]]:
         rows = conn.execute(
             text(
                 f"SELECT jurisdiction_id, url, error FROM {TABLE} "
-                f"WHERE source = 'page_read' OR error LIKE 'taken_over:%' ORDER BY checked_at"
+                f"WHERE source IN ('{PAGE_READ}', '{PAGE_NAMED}') OR error LIKE 'taken_over:%' ORDER BY checked_at"
             )
         )
         last = {(j, bare(u)): error or "" for j, u, error in rows}
@@ -597,10 +661,10 @@ async def amain(args: argparse.Namespace) -> None:
     if args.titles:
         with args.titles.open("w", newline="") as f:
             out = csv.writer(f)
-            out.writerow(["jurisdiction_id", "url", "status_code", "final_url", "error", "title"])
+            out.writerow(["jurisdiction_id", "url", "status_code", "final_url", "error", "title", "names_its_place"])
             for r in results:
                 title = checker.titles.get((r.jurisdiction_id, r.url), "")
-                out.writerow([r.jurisdiction_id, r.url, r.status_code, r.final_url, r.error, title])
+                out.writerow([r.jurisdiction_id, r.url, r.status_code, r.final_url, r.error, title, r.source == PAGE_NAMED])
     logger.success(
         "Checked {:,} URLs{}: {}",
         len(results),
