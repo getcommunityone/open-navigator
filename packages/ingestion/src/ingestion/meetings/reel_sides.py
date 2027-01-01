@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import urllib.request
@@ -50,7 +51,11 @@ TRANSCRIPTS = REPO / "data" / "cache" / "gemini_audio"
 USER_AGENT = "open-navigator"
 MAX_SECONDS, HOOK_SECONDS = 60.0, 3.4
 SLIDE_SECONDS, CLOSING_SECONDS = 6.5, 4.0
-VIDEO_TOP, VIDEO_HEIGHT, CAPTION_TOP = 280, 1350, 1210
+VIDEO_TOP, VIDEO_HEIGHT, CAPTION_MIDDLE = 330, 1350, 1352
+# The words being said, as the site's Reels show them (ClipCaptions.tsx): a few at a time, the one being said in yellow
+PHRASE_WORDS, PHRASE_LETTERS, LIT = 4, 18, "#fde047"
+WORDS_STRIP = (0, CAPTION_MIDDLE - 84, WIDTH, CAPTION_MIDDLE + 84)
+WORDS_STAY = 0.8  # seconds the last words stay up when nobody is speaking
 # The guitar comes in under the last words, plays through the slides and fades out with the last one
 MUSIC_LEAD, MUSIC_LUFS = 1.4, -19
 TEAL, DARK, MINT, PALE = "#0f766e", "#04181a", "#5eead4", "#d6f5f0"
@@ -62,6 +67,22 @@ _FILLER = re.compile(r"\b(um+|uh+)\b,?")
 
 
 @dataclass(frozen=True)
+class Line(Caption):
+    """``at`` is the second each word is said, one for every word. ``reel_words`` writes it from the recording."""
+
+    at: tuple[float, ...] = ()
+
+
+@dataclass(frozen=True)
+class Phrase:
+    """A few words on one line. ``at`` and ``end`` are seconds into the clip."""
+
+    words: tuple[str, ...]
+    at: tuple[float, ...]
+    end: float
+
+
+@dataclass(frozen=True)
 class Clip:
     source: str
     start: float
@@ -69,7 +90,7 @@ class Clip:
     side: str
     label: str
     who: str
-    captions: tuple[Caption, ...]
+    captions: tuple[Line, ...]
     left: float = 0.5
     top: float = 0.0
     zoom: float = 1.0
@@ -104,15 +125,19 @@ class Slide:
 
 @dataclass(frozen=True)
 class Decision:
-    """How it ended, not how an early vote went. ``date`` is None when we looked and found no decision (#6051)."""
+    """How it ended, not how an early vote went. ``date`` is None when we looked and found no decision (#6051).
+
+    ``outcome`` is the few words on every clip, such as "Rental approved"; ``result`` is the sentence on the place's slide.
+    """
 
     date: date | None
+    outcome: str
     result: str
     source: str
 
     @property
     def stamp(self) -> str:
-        return f"Decided {_day(self.date)}" if self.date else "No vote found"
+        return f"{self.outcome}  \u00b7  {_day(self.date)}" if self.date else self.outcome
 
 
 @dataclass(frozen=True)
@@ -177,7 +202,10 @@ def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
                     **{
                         **c,
                         "captions": tuple(
-                            Caption(speaker=c["who"], **w) for w in c["captions"]
+                            Line(
+                                speaker=c["who"], **{**w, "at": tuple(w.get("at", ()))}
+                            )
+                            for w in c["captions"]
                         ),
                     }
                 )
@@ -202,9 +230,9 @@ def check_plan(plan: SidesPlan) -> None:
         raise PlanError(
             "decision.date is the day it was decided, such as 2026-05-12, or null when we found no vote"
         )
-    if not decided.result or not str(decided.source).startswith("https://"):
+    if not decided.outcome or not decided.result or not str(decided.source).startswith("https://"):  # fmt: skip
         raise PlanError(
-            "The decision needs its result and the public record it comes from"
+            "The decision needs its outcome, its result and the public record it comes from"
         )
     if {c.side for c in plan.clips[:2]} != {"for", "against"}:
         raise PlanError(
@@ -231,6 +259,14 @@ def check_plan(plan: SidesPlan) -> None:
                     f"Caption out of order or outside its clip: {caption.words!r}"
                 )
             previous = caption.end
+            if caption.at and (
+                len(caption.at) != len(caption.words.split())
+                or list(caption.at) != sorted(caption.at)
+                or not caption.start <= caption.at[0] <= caption.at[-1] < caption.end
+            ):
+                raise PlanError(
+                    f"Every word needs its own second, in order and inside its caption (reel_words writes them): {caption.words!r}"
+                )
     for said in plan.quotes:
         if not said.quote or not said.who or not said.source or said.second is None:
             raise PlanError(
@@ -465,14 +501,13 @@ def draw_frame(plan: SidesPlan, clip: Clip) -> Image.Image:
     for y in range(480, VIDEO_HEIGHT):
         ink.line((0, y, WIDTH, y), fill=(4, 24, 26, int(240 * min(1, (y - 480) / 440))))
     sheet.image.alpha_composite(shade, (0, VIDEO_TOP))
-    sheet.brand(140)
-    end = sheet.pill(LEFT, 198, plan.decision.stamp.upper(), 36, DARK, MINT if plan.decision.date else PALE)  # fmt: skip
+    sheet.brand(118)
     place = f"{plan.place}  \u00b7  {plan.topic}"
-    room = SAFE_RIGHT - end - 22
-    if _font(30, 600).getlength(place) > room:
-        place = plan.place  # the hook and the slides name the topic, so it goes before the type gets too small
-    font = _fitted(place, room)
-    sheet.line(end + 22, 226, place, font, "white", "lm")
+    sheet.line(LEFT, 190, place, _fitted(place, SAFE_RIGHT - LEFT), "white", "lm")
+    stamp, size = plan.decision.stamp.upper(), 48
+    while _font(size, 800).getlength(stamp) + 2 * round(size * 0.6) > SAFE_RIGHT - LEFT:
+        size -= 1
+    sheet.pill(LEFT, 268 - round(size * 1.55) // 2, stamp, size, DARK, MINT if plan.decision.date else PALE)  # fmt: skip
     sheet.pill(LEFT, VIDEO_TOP + 30, clip.label, 44, *SIDES[clip.side])
     spoken = f"{clip.who}  \u00b7  Real audio, {_day(clip.day or plan.date)}"
     sheet.line(LEFT, 1478, spoken, _fitted(spoken, SAFE_RIGHT - LEFT), "#a7f3e6")
@@ -481,7 +516,7 @@ def draw_frame(plan: SidesPlan, clip: Clip) -> Image.Image:
 
 def draw_hook(plan: SidesPlan) -> Image.Image:
     sheet = Sheet()
-    y = CAPTION_TOP - 20 - 104 * len(plan.hook)
+    y = CAPTION_MIDDLE - 84 - 104 * len(plan.hook)
     for i, line in enumerate(plan.hook):
         size = 86
         while (
@@ -501,19 +536,63 @@ def draw_hook(plan: SidesPlan) -> Image.Image:
     return sheet.image
 
 
-def draw_caption(caption: Caption) -> Image.Image:
-    sheet = Sheet()
-    font = _font(62, 800)
-    sheet.text(
-        CAPTION_TOP,
-        caption.words,
-        font,
-        "white",
-        78,
-        most=3,
-        stroke_width=5,
-        stroke_fill=DARK,
+def word_times(line: Line) -> tuple[float, ...]:
+    """The second each word is said. Without ``at``, the caption's words share its time by their length, as on the site."""
+    if line.at:
+        return line.at
+    words = line.words.split()
+    each = (line.end - line.start) / sum(len(w) + 2 for w in words)
+    return tuple(
+        line.start + each * sum(len(w) + 2 for w in words[:k])
+        for k in range(len(words))
     )
+
+
+def phrases(clip: Clip) -> list[Phrase]:
+    """A clip's words a few at a time. A phrase never runs over two captions, and ends where a sentence does."""
+    runs: list[list[tuple[str, float]]] = []
+    ends: list[float] = []
+    for line in clip.captions:
+        runs.append([])
+        ends.append(line.end)
+        for word, at in zip(line.words.split(), word_times(line), strict=True):
+            run = runs[-1]
+            letters = len(" ".join([*(w for w, _ in run), word]))
+            if run and (len(run) == PHRASE_WORDS or letters > PHRASE_LETTERS or run[-1][0][-1] in ".?!"):  # fmt: skip
+                ends[-1] = at
+                runs.append([])
+                ends.append(line.end)
+            runs[-1].append((word, at))
+    found = []
+    for k, (run, end) in enumerate(zip(runs, ends, strict=True)):
+        # up until the next words, unless there is a pause
+        until = runs[k + 1][0][1] if k + 1 < len(runs) else clip.end
+        end = until if until - end <= WORDS_STAY else end + WORDS_STAY
+        found.append(
+            Phrase(
+                tuple(w for w, _ in run),
+                tuple(max(0.0, at - clip.start) for _, at in run),
+                end - clip.start,
+            )
+        )
+    return found
+
+
+def draw_words(phrase: Phrase, lit: int) -> Image.Image:
+    """One line of large words, the one being said in yellow."""
+    sheet = Sheet()
+    size = 96
+    while True:
+        font, gap = _font(size, 900), size * 0.24
+        wide = [font.getlength(w) for w in phrase.words]
+        across = sum(wide) + gap * (len(wide) - 1)
+        if across <= SAFE_RIGHT - LEFT - 20 or size <= 40:
+            break
+        size -= 2
+    x = (LEFT + SAFE_RIGHT - across) / 2
+    for k, (word, width) in enumerate(zip(phrase.words, wide, strict=True)):
+        sheet.line(x, CAPTION_MIDDLE, word, font, LIT if k == lit else "white", "lm", stroke_width=9, stroke_fill="black")  # fmt: skip
+        x += width + gap
     return sheet.image
 
 
@@ -523,8 +602,9 @@ def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
     sheet.line(LEFT, 262, plan.topic.upper(), _font(38, 800), MINT)
     sheet.line(LEFT, 310, part.title, _font(80, 800, True), "white")
     sheet.line(LEFT, 428, part.note, _font(38, 600), PALE)
-    card = 385
-    for top, side, said in ((500, "for", part.for_), (903, "against", part.against)):
+    # the place's slide gives the room to the outcome
+    card, tops = (345, (486, 847)) if part is plan.local else (385, (500, 903))
+    for top, side, said in zip(tops, ("for", "against"), (part.for_, part.against), strict=True):  # fmt: skip
         sheet.draw.rounded_rectangle(
             (LEFT, top, SAFE_RIGHT, top + card), 28, fill="white"
         )
@@ -543,7 +623,7 @@ def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
             47,
             inner,
             right,
-            most=3,
+            most=2 if part is plan.local else 3,
         )
         sheet.text(top + card - 80 + (22 if _font(32, 700).getlength(said.who) <= right - inner else 0), said.who,
                    _font(32, 700), TEAL, 36, inner, right, most=2)  # fmt: skip
@@ -551,9 +631,17 @@ def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
         sheet.text(1340, part.foot, _font(36, 600), PALE, 46, centred=True, most=3)
         return sheet.image
     decided = plan.decision
-    sheet.draw.rounded_rectangle((LEFT, 1306, SAFE_RIGHT, SAFE_BOTTOM - 4), 28, fill=MINT if decided.date else PALE)  # fmt: skip
-    sheet.line(LEFT + 36, 1322, decided.stamp.upper(), _font(50, 900), DARK)
-    sheet.text(1386, decided.result, _font(40, 700), DARK, 46, LEFT + 36, SAFE_RIGHT - 36, most=3)  # fmt: skip
+    left, right = LEFT + 36, SAFE_RIGHT - 36
+    sheet.draw.rounded_rectangle((LEFT, 1212, SAFE_RIGHT, SAFE_BOTTOM - 4), 28, fill=MINT if decided.date else PALE)  # fmt: skip
+    size = 84
+    while _font(size, 900).getlength(decided.outcome.upper()) > right - left:
+        size -= 1
+    sheet.line(left, 1278, decided.outcome.upper(), _font(size, 900), DARK, "lm")
+    top = 1332
+    if decided.date:
+        sheet.line(left, top, f"Decided {_day(decided.date)}", _font(44, 800), DARK)
+        top += 58
+    sheet.text(top, decided.result, _font(36, 600), DARK, 43, left, right, most=3)
     return sheet.image
 
 
@@ -605,8 +693,9 @@ def draw_all(plan: SidesPlan) -> dict[str, Image.Image]:
     stills = {"hook": draw_hook(plan), "local": draw_slide(plan, plan.local), "national": draw_slide(plan, plan.national), "closing": draw_closing(plan)}  # fmt: skip
     for i, clip in enumerate(plan.clips):
         stills[f"frame{i}"] = draw_frame(plan, clip)
-        for k, caption in enumerate(clip.captions):
-            stills[f"caption{i}-{k}"] = draw_caption(caption)
+        for k, phrase in enumerate(phrases(clip)):
+            for lit in range(len(phrase.words)):
+                stills[f"words{i}-{k}-{lit}"] = draw_words(phrase, lit)
     return stills
 
 
@@ -617,6 +706,21 @@ def _save(url: str, out: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=60) as answer, out.open("wb") as f:
         shutil.copyfileobj(answer, f)
+
+
+def _refuse_short(file: Path, clip: Clip) -> None:
+    """A dropped download still plays: the Reel would go on with a still picture and no sound, and the words running."""
+    ends = []
+    for stream in ("v:0", "a:0"):
+        seen = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(file)],
+            capture_output=True, text=True, check=False,
+        ).stdout  # fmt: skip
+        ends.append(max((float(n) for n in re.findall(r"^-?\d+\.\d+", seen, re.MULTILINE)), default=0.0))  # fmt: skip
+    if min(ends) < clip.seconds - 0.4:
+        raise RuntimeError(
+            f"Only {min(ends):.1f} of {clip.seconds:.1f} seconds arrived from {clip.source}. Fetch it again."
+        )
 
 
 def fetch_clip(clip: Clip, folder: Path) -> Path:
@@ -654,6 +758,7 @@ def fetch_clip(clip: Clip, folder: Path) -> Path:
                 raise RuntimeError(
                     f"YouTube refused the download, so stop and don't retry now.\n{error}"
                 ) from error
+    _refuse_short(part, clip)
     part.replace(out)
     return out
 
@@ -662,6 +767,19 @@ _ENCODE = [
     "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high", "-r", str(FPS), "-video_track_timescale", "15360",
     "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
 ]  # fmt: skip
+
+
+def words_track(clip: Clip, i: int, stills: dict[str, Path], blank: Path) -> str:
+    """The list ffmpeg plays the word pictures from: each one from its word until the next, with nothing in the pauses."""
+    shown: list[tuple[float, Path]] = [(0.0, blank)]
+    for k, phrase in enumerate(phrases(clip)):
+        shown += [(at, stills[f"words{i}-{k}-{lit}"]) for lit, at in enumerate(phrase.at)]  # fmt: skip
+        shown.append((phrase.end, blank))
+    rows = ["ffconcat version 1.0"]
+    for (at, picture), until in zip(shown, [*(a for a, _ in shown[1:]), clip.seconds + 1], strict=True):  # fmt: skip
+        if until - at > 0.001:
+            rows += [f"file '{picture}'", f"duration {until - at:.3f}"]
+    return "\n".join([*rows, f"file '{blank}'"])
 
 
 def _clip_part(
@@ -675,10 +793,12 @@ def _clip_part(
         f"[0:v]crop='min(iw,ih/{clip.zoom:g}*4/5)':'ih/{clip.zoom:g}':'(iw-ow)*{clip.left:g}':'(ih-oh)*{clip.top:g}',scale={WIDTH}:{VIDEO_HEIGHT}:flags=lanczos,setsar=1,fps={FPS},"
         f"tpad=stop_mode=clone:stop_duration=1[video];[back][video]overlay=0:{VIDEO_TOP}[a];[a][1:v]overlay=0:0[c0]"
     )
-    for k, caption in enumerate(clip.captions):
-        command += ["-i", str(stills[f"caption{i}-{k}"])]
-        chain += f";[c{k}][{k + 2}:v]overlay=enable='between(t,{caption.start - clip.start:.3f},{caption.end - clip.start - 0.02:.3f})'[c{k + 1}]"
-    last = f"c{len(clip.captions)}"
+    words, blank = out.with_suffix(".words.txt"), out.with_name("blank.png")
+    Sheet().image.crop(WORDS_STRIP).save(blank)
+    words.write_text(words_track(clip, i, stills, blank), encoding="utf-8")
+    command += ["-f", "concat", "-safe", "0", "-i", str(words)]
+    chain += f";[2:v]fps={FPS},format=rgba[words];[c0][words]overlay=0:{WORDS_STRIP[1]}:eof_action=pass[c1]"
+    last = "c1"
     if i == 0:
         command += [
             "-loop",
@@ -690,7 +810,7 @@ def _clip_part(
             "-i",
             str(stills["hook"]),
         ]
-        chain += f";[{len(clip.captions) + 2}:v]format=rgba,fade=t=out:st={HOOK_SECONDS - 0.4:g}:d=0.4:alpha=1[hook];[{last}][hook]overlay=eof_action=pass[h]"
+        chain += f";[3:v]format=rgba,fade=t=out:st={HOOK_SECONDS - 0.4:g}:d=0.4:alpha=1[hook];[{last}][hook]overlay=eof_action=pass[h]"
         last = "h"
     chain += (
         f";[{last}]trim=0:{length},setpts=PTS-STARTPTS,format=yuv420p[v];[0:a]{base._normalized(recording, 0, length)},aresample=48000,"
@@ -727,7 +847,8 @@ def render(
         folder, stills = Path(tmp), {}
         for name, image in draw_all(plan).items():
             stills[name] = folder / f"{name}.png"
-            image.save(stills[name])
+            # the word pictures change many times a second, so only their own strip of the screen is drawn
+            (image.crop(WORDS_STRIP) if name.startswith("words") else image).save(stills[name])  # fmt: skip
         parts = []
         for i, (clip, recording) in enumerate(zip(plan.clips, recordings, strict=True)):
             parts.append(folder / f"part{i}.mp4")

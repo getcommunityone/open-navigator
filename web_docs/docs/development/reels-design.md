@@ -177,9 +177,15 @@ python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --
   captions and the real meeting sound; a For/Against slide for the place, ending in the decision; a For/Against slide for the
   country; then the closing question, communityone.com and the neutral line. It is 60 seconds at most.
 - **When it was decided is on every clip** (owner, 1 January 2027, [#6051](https://github.com/getcommunityone/open-navigator/issues/6051)).
-  A stamp by our name says "Decided May 12, 2026", or "No vote found". The date of the sound is beside the speaker, because
-  people often speak on a different day from the vote. The place's slide ends in a panel with the date and the result. The plan's
-  `decision` gives `date` (or `null`), `result` and `source`, the public record.
+  The date of the sound is beside the speaker, because people often speak on a different day from the vote.
+- **So is how it ended** (owner, 1 January 2027, [#6072](https://github.com/getcommunityone/open-navigator/issues/6072)). A large
+  line over each clip gives the outcome and its date, such as "REJECTED BY VOTERS · MAY 12, 2026", or "NO VOTE FOUND". The place's
+  slide ends in a panel where the outcome is the largest type. The plan's `decision` gives `date` (or `null`), `outcome` (a few
+  words, with the count when we have it), `result` (the sentence) and `source`, the public record.
+- **The word being said is lit** (owner, 1 January 2027, #6072), as in the site's Reels: up to four large words on a line, the one
+  being said in yellow. Each caption has `at`, the second of every word, which `reel_words` writes from the recording, on this
+  machine and for free: `python -m ingestion.meetings.reel_words tuscaloosa-short-term-rentals`, after `reel_export fetch`. It
+  changes only the times, never the words, and names a caption it heard differently, so a person can listen again.
 - **The second voice is from the other side** (owner, 1 January 2027, #6051). The first two clips must be one for and one
   against, and a plan with one side is refused. When a town's recordings hold only one side, look in its other meetings, and give
   that clip its own `day`. Roseville's second voice is from a month before the first.
@@ -206,6 +212,7 @@ python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --
 - **The label says what the person said.** Someone who is "not against data centers" is labelled that way, not "For".
 - **Only the seconds used are fetched,** one request at a time, as `open-navigator`. archive.org cuts its own files. YouTube goes
   through the VPN guard and the shared lock. A 401, a 403, a 429 or a bot check stops it.
+  A clip that arrives short is refused: one did on 1 January 2027, and its Reel ran on with a still picture and no sound.
 - **Every check in the section before this one still applies,** and so do the clear margins for the app's buttons. **The person
   writing the plan must still watch and listen to every clip,** including for name tags and addresses, which the tool can't see.
 

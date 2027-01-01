@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import io
 import json
 import shutil
@@ -14,6 +15,7 @@ import pytest
 import yaml
 from ingestion.meetings import reel_export as base
 from ingestion.meetings import reel_sides as reel
+from ingestion.meetings import reel_words
 
 needs_ffmpeg = pytest.mark.skipif(
     not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="needs ffmpeg"
@@ -55,6 +57,7 @@ def test_a_slide_with_one_side_is_refused(raw, part, side):
     ("change", "message"),
     [
         ({"date": "May 2026"}, "decision.date"),
+        ({"outcome": ""}, "its outcome"),
         ({"result": ""}, "its result"),
         ({"source": "the clerk said so"}, "public record"),
     ],
@@ -71,11 +74,76 @@ def test_a_plan_without_a_decision_is_refused(raw):
         parse(raw)
 
 
-def test_the_stamp_gives_the_day_or_says_no_vote_was_found(raw):
-    raw["decision"]["date"] = date(2026, 5, 12)
-    assert parse(raw).decision.stamp == "Decided May 12, 2026"
-    raw["decision"]["date"] = None
+def test_the_stamp_gives_the_outcome_and_its_day(raw):
+    raw["decision"].update(date=date(2026, 5, 12), outcome="Rejected by voters")
+    assert parse(raw).decision.stamp == "Rejected by voters  \u00b7  May 12, 2026"
+    raw["decision"].update(date=None, outcome="No vote found")
     assert parse(raw).decision.stamp == "No vote found"
+
+
+def test_the_outcome_is_on_every_clip_and_on_the_places_slide(raw):
+    before = reel.draw_all(parse(raw))
+    raw["decision"]["outcome"] = "Rental denied"
+    after = reel.draw_all(parse(raw))
+    changed = {name for name in before if before[name].tobytes() != after[name].tobytes()}  # fmt: skip
+    assert changed == {"local", *(f"frame{i}" for i in range(len(raw["clips"])))}
+
+
+def one_caption(raw, words, start=0.0, end=4.0, **more):
+    raw["clips"][0].update(start=0.0, end=5.0, captions=[{"start": start, "end": end, "words": words, **more}])  # fmt: skip
+    return parse(raw).clips[0]
+
+
+def test_words_come_a_few_at_a_time_and_a_sentence_ends_its_line(raw):
+    clip = one_caption(raw, "It goes to someone who can walk over. Two minutes.")
+    lines = [" ".join(p.words) for p in reel.phrases(clip)]
+    assert lines == ["It goes to someone", "who can walk over.", "Two minutes."]
+
+
+def test_each_word_is_lit_at_the_second_it_is_said(raw, tmp_path):
+    clip = one_caption(raw, "Petition pass now", start=1.0, end=3.0, at=[1.0, 1.6, 2.5])  # fmt: skip
+    (phrase,) = reel.phrases(clip)
+    assert phrase.at == (1.0, 1.6, 2.5)
+    stills = {f"words0-0-{k}": tmp_path / f"{k}.png" for k in range(3)}
+    track = reel.words_track(clip, 0, stills, tmp_path / "blank.png")
+    shown = [row.split("/")[-1].strip("'") if row.startswith("file") else float(row.split()[1]) for row in track.splitlines()[1:]]  # fmt: skip
+    assert shown == ["blank.png", 1.0, "0.png", 0.6, "1.png", 0.9, "2.png", 1.3, "blank.png", 2.2, "blank.png"]  # fmt: skip
+    yellow = (253, 224, 71)
+    plain = {c for _, c in reel.draw_words(phrase, 9).convert("RGB").getcolors(1 << 24)}
+    lit = {c for _, c in reel.draw_words(phrase, 1).convert("RGB").getcolors(1 << 24)}
+    assert yellow in lit and yellow not in plain
+
+
+def test_words_without_times_share_the_captions_time_by_length(raw):
+    clip = one_caption(raw, "a bbbbbb cc", start=1.0, end=4.0)
+    assert reel.word_times(clip.captions[0]) == pytest.approx((1.0, 1.6, 3.2))
+
+
+@pytest.mark.parametrize("at", [[1.0], [1.0, 2.0, 1.5], [0.5, 1.5, 2.0], [1.0, 2.0, 3.0]])
+def test_word_times_that_dont_fit_the_caption_are_refused(raw, at):
+    with pytest.raises(base.PlanError, match="Every word needs its own second"):
+        one_caption(raw, "Petition pass now", start=1.0, end=3.0, at=at)
+
+
+def test_every_saved_plan_has_its_word_times():
+    for path in SAVED:
+        plan = reel.parse_plan(yaml.safe_load(path.read_text(encoding="utf-8")), path.stem)  # fmt: skip
+        assert all(line.at for clip in plan.clips for line in clip.captions), path.stem
+
+
+def test_heard_words_time_the_written_ones_and_the_rest_share_the_gap():
+    line = reel.Line(start=10.0, end=14.0, speaker="", words="we're gonna track you today")  # fmt: skip
+    heard = [["we're", 0.0, 0.3], ["going", 0.5, 0.7], ["to", 0.7, 0.8], ["track", 1.5, 1.8], ["you", 2.0, 2.2], ["today.", 2.5, 3.0]]  # fmt: skip
+    ((times, share),) = reel_words.align((line,), heard, 10.0)
+    assert times == [10.0, 10.75, 11.5, 12.0, 12.5]
+    assert share == pytest.approx(0.8)
+
+
+def test_word_times_are_written_under_their_captions_and_nothing_else_changes(tmp_path):
+    path = tmp_path / "plan.yaml"
+    path.write_text("# a note\n  - start: 1\n    words: One two.\n    at: [1, 2]\nfoot: x\n")  # fmt: skip
+    reel_words.write(path, [[1.0, 1.25]])
+    assert path.read_text() == "# a note\n  - start: 1\n    words: One two.\n    at: [1, 1.25]\nfoot: x\n"  # fmt: skip
 
 
 def test_the_places_slide_and_every_clip_change_with_the_decision_date(raw):
@@ -183,9 +251,27 @@ def test_archive_org_cuts_the_clip_and_it_is_asked_for_once(raw, tmp_path, monke
         return io.BytesIO(b"video")
 
     monkeypatch.setattr(reel.urllib.request, "urlopen", answer)
+    monkeypatch.setattr(reel, "_refuse_short", lambda file, clip: None)
     clip = parse(raw).clips[0]
     assert reel.fetch_clip(clip, tmp_path) == reel.fetch_clip(clip, tmp_path)
     assert asked == [(f"{clip.source}?start={clip.start:g}&end={clip.end:g}", "open-navigator")]  # fmt: skip
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(("seconds", "whole"), [(4.0, True), (1.5, False)])
+def test_a_download_that_stops_early_is_refused(raw, tmp_path, monkeypatch, seconds, whole):
+    sent = tmp_path / "sent.mov"
+    base._run(["ffmpeg", "-f", "lavfi", "-i", f"testsrc2=s=160x90:r=30:d={seconds}", "-f", "lavfi", "-i", f"sine=300:d={seconds}",
+               "-preset", "ultrafast", str(sent)])  # fmt: skip
+    monkeypatch.setattr(reel.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(sent.read_bytes()))  # fmt: skip
+    clip = one_caption(raw, "Petition pass now", end=3.0)
+    clip = dataclasses.replace(clip, end=4.0)
+    if whole:
+        assert reel.fetch_clip(clip, tmp_path / "clips").exists()
+        return
+    with pytest.raises(RuntimeError, match="Only 1.5 of 4.0 seconds arrived"):
+        reel.fetch_clip(clip, tmp_path / "clips")
+    assert not [f for f in (tmp_path / "clips").iterdir() if ".part" not in f.name]
 
 
 @pytest.mark.parametrize("code", [401, 403, 429])

@@ -7,6 +7,7 @@ place: Windsor, CT
 date: 2026-07-06
 decision:
   date: 2026-07-06
+  outcome: Cameras stay off, 4–5
   result: The cameras stayed off. The motion to turn them back on failed, 4 to 5.
   source: https://archive.org/details/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c
 hook:
@@ -27,9 +28,11 @@ clips:
   - start: 3798.25
     end: 3802.2
     words: I find this sort of warrantless surveillance
+    at: [3798.25, 3798.92, 3799.42, 3800.54, 3800.8, 3801.06, 3801.7]
   - start: 3802.2
     end: 3806.3
     words: absolutely antithetical to a free society.
+    at: [3802.24, 3803.46, 3804.46, 3805.22, 3805.34, 3805.5]
 - source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
   start: 8277.6
   end: 8282.95
@@ -43,12 +46,15 @@ clips:
   - start: 8277.65
     end: 8279.2
     words: On a weekly basis, the officers asked me
+    at: [8277.65, 8277.82, 8277.9, 8278.08, 8278.5, 8278.7, 8278.96, 8279.18]
   - start: 8279.2
     end: 8280.75
     words: when are we turning them back on
+    at: [8279.46, 8279.74, 8279.8, 8279.9, 8280.12, 8280.26, 8280.48]
   - start: 8280.75
     end: 8282.9
     words: because it has been such a valuable tool.
+    at: [8280.75, 8281.42, 8281.6, 8281.8, 8282, 8282.2, 8282.26, 8282.58]
 - source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
   start: 2621.3
   end: 2630.9
@@ -62,12 +68,15 @@ clips:
   - start: 2621.35
     end: 2624.0
     words: I respectfully urge the council to respect
+    at: [2621.35, 2621.58, 2622.16, 2622.56, 2622.72, 2623.12, 2623.54]
   - start: 2624.0
     end: 2626.3
     words: the will of the people of Windsor
+    at: [2624, 2624.2, 2624.4, 2625.12, 2625.18, 2625.5, 2625.82]
   - start: 2626.3
     end: 2630.85
     words: and reject this proposal to reactivate the ALPR cameras
+    at: [2626.3, 2626.98, 2627.4, 2627.66, 2628.24, 2628.48, 2629.32, 2629.5, 2630.14]
 - source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
   start: 3405.0
   end: 3409.85
@@ -81,9 +90,11 @@ clips:
   - start: 3405.05
     end: 3407.3
     words: So I urge you to pass this.
+    at: [3405.05, 3405.14, 3405.26, 3406.04, 3406.34, 3406.5, 3406.78]
   - start: 3407.9
     end: 3409.8
     words: Bring the ALPRs back on.
+    at: [3407.9, 3408.5, 3408.88, 3409.42, 3409.58]
 - source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
   start: 11418.95
   end: 11422.95
@@ -97,9 +108,11 @@ clips:
   - start: 11419.0
     end: 11420.7
     words: And that motion fails,
+    at: [11419, 11419.3, 11419.5, 11419.8]
   - start: 11420.7
     end: 11422.9
     words: four, five, zero.
+    at: [11420.7, 11421.4, 11422.2]
 local:
   title: In Windsor, CT
   note: Town council · July 6, 2026

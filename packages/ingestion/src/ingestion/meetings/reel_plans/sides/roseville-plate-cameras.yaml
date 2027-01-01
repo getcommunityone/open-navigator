@@ -6,6 +6,7 @@ place: Roseville, CA
 date: 2026-12-02
 decision:
   date: null
+  outcome: No vote found
   result: We found no council vote on the cameras in the 2026 meetings we’ve read.
   source: https://archive.org/details/openpublica-roseville-california-civicclerk-rosevilleca-2975
 hook:
@@ -26,18 +27,23 @@ clips:
   - start: 1899.2
     end: 1902.4
     words: We know that Roseville has produced zero peer-reviewed evidence
+    at: [1899.2, 1899.51, 1899.65, 1899.77, 1900.09, 1900.23, 1900.59, 1900.95, 1901.85]
   - start: 1902.4
     end: 1905.6
     words: showing Flock has any causal effect on crime or clearance rates.
+    at: [1902.4, 1902.49, 1902.77, 1902.97, 1903.25, 1903.59, 1903.95, 1904.43, 1904.81, 1904.99, 1905.29]
   - start: 1905.7
     end: 1907.5
     words: You have not released any real study, any real data,
+    at: [1905.7, 1905.75, 1905.85, 1905.99, 1906.33, 1906.59, 1906.81, 1907.33, 1907.45, 1907.48]
   - start: 1907.5
     end: 1909.4
     words: although you have had plenty of time.
+    at: [1908.01, 1908.25, 1908.45, 1908.63, 1908.77, 1908.95, 1909.09]
   - start: 1909.45
     end: 1911.9
     words: Eight years actually, but no study, no evidence.
+    at: [1909.45, 1909.57, 1909.81, 1910.53, 1910.63, 1910.79, 1911.17, 1911.25]
 - source: https://archive.org/download/openpublica-roseville-california-civicclerk-rosevilleca-2974/civicclerk-rosevilleca-2974.mp4
   start: 2186.25
   end: 2201.2
@@ -52,18 +58,23 @@ clips:
   - start: 2186.3
     end: 2188.42
     words: Why in the world would we ever take away
+    at: [2186.3, 2186.49, 2186.71, 2186.83, 2187.13, 2187.57, 2187.73, 2187.89, 2188.13]
   - start: 2188.42
     end: 2192.97
     words: a legitimate tool like ALPR and PTZ technology
+    at: [2188.42, 2188.55, 2188.93, 2189.49, 2190.61, 2191.37, 2191.71, 2192.31]
   - start: 2192.97
     end: 2195.35
     words: that is available in the marketplace
+    at: [2193.43, 2193.75, 2193.87, 2194.21, 2194.49, 2194.57]
   - start: 2195.35
     end: 2197.6
     words: that helps our law enforcement officers
+    at: [2195.35, 2195.39, 2195.65, 2195.89, 2196.13, 2196.45]
   - start: 2197.6
     end: 2201.1
     words: solve crimes and keep our community safe?
+    at: [2197.6, 2198.19, 2198.89, 2199.49, 2199.75, 2199.95, 2200.33]
 local:
   title: In Roseville, CA
   note: What residents told the council

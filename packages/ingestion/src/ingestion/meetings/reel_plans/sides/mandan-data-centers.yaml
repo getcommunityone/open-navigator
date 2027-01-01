@@ -7,6 +7,7 @@ place: Mandan, ND
 date: 2026-08-24
 decision:
   date: 2026-12-15
+  outcome: Ban approved by voters
   result: Voters approved a ban on large data centers. 79% voted yes.
   source: https://www.cityofmandan.com/index.asp?SEC=2D86B9D1-D9CE-4F5E-A296-215D569359DA&DE=BAE5BFA5-A83F-4975-8384-B4E436F1BEC5
 hook:
@@ -27,12 +28,15 @@ clips:
   - start: 8161.95
     end: 8163.5
     words: I don't want the lights.
+    at: [8161.95, 8162.32, 8162.58, 8162.72, 8162.96]
   - start: 8163.55
     end: 8165.3
     words: I don't want the noise.
+    at: [8163.62, 8163.64, 8163.92, 8164.22, 8164.64]
   - start: 8165.5
     end: 8166.75
     words: I want quiet.
+    at: [8165.7, 8166.02, 8166.22]
 - source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
   start: 6688.0
   end: 6691.75
@@ -46,9 +50,11 @@ clips:
   - start: 6688.05
     end: 6690.4
     words: I'm going to go against the grain and say I'm not against data centers.
+    at: [6688.05, 6688.16, 6688.22, 6688.28, 6688.36, 6688.58, 6688.7, 6688.88, 6688.98, 6689.12, 6689.28, 6689.46, 6689.7, 6690.04]
   - start: 6690.5
     end: 6691.7
     words: I think they're part of progress.
+    at: [6690.56, 6690.66, 6690.82, 6691.02, 6691.18, 6691.28]
 - source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
   start: 5668.6
   end: 5680.05
@@ -62,12 +68,15 @@ clips:
   - start: 5668.65
     end: 5671.8
     words: We respectfully ask that you hear our voices
+    at: [5668.65, 5668.92, 5669.5, 5670.36, 5670.9, 5671.06, 5671.3, 5671.48]
   - start: 5671.85
     end: 5675.45
     words: and take action to protect the future of our community
+    at: [5671.88, 5672.7, 5672.96, 5673.44, 5673.72, 5673.98, 5674.26, 5674.58, 5674.76, 5674.88]
   - start: 5675.45
     end: 5680.0
     words: by placing a temporary moratorium on all data center development
+    at: [5675.48, 5676.34, 5676.78, 5677.04, 5677.44, 5678.16, 5678.54, 5678.86, 5679.12, 5679.42]
 - source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
   start: 6718.25
   end: 6724.45
@@ -81,12 +90,15 @@ clips:
   - start: 6718.3
     end: 6720.7
     words: I don't think we need a one-year moratorium
+    at: [6718.3, 6718.53, 6718.69, 6718.81, 6718.95, 6719.07, 6719.15, 6719.41]
   - start: 6720.7
     end: 6722.6
     words: to go forward for this community,
+    at: [6720.7, 6720.75, 6720.89, 6721.29, 6721.69, 6721.87]
   - start: 6722.65
     end: 6724.4
     words: this country, this city, or this county.
+    at: [6722.73, 6722.85, 6723.35, 6723.49, 6723.77, 6723.87, 6724.03]
 - source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
   start: 6755.25
   end: 6758.3
@@ -100,9 +112,11 @@ clips:
   - start: 6755.3
     end: 6756.85
     words: We spend money in your community,
+    at: [6755.3, 6755.41, 6755.55, 6755.87, 6755.99, 6756.09]
   - start: 6756.9
     end: 6758.25
     words: they're going to spend money in your community.
+    at: [6756.9, 6757.19, 6757.27, 6757.33, 6757.43, 6757.67, 6757.81, 6757.89]
 local:
   title: In Mandan, ND
   note: Planning and zoning commission · Aug 24, 2026
