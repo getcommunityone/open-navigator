@@ -357,7 +357,7 @@ Home has this list when a town is known, or when a reader with no town picks **N
 - **Watch at 7:26** starts the recording at the decision when we hold the moment. Otherwise the button is **Watch meeting**.
   **Details**, **Save**, **Share** and **Follow** are beside it.
 - A meeting with no recording shows the town's own photo, or a drawing marked as an illustration.
-- A town with no decisions on record shows its newest recorded meetings, and says so.
+- A town with no decisions on record shows its newest meetings under the heading "Latest meetings", and says so (#6009).
 - Beside the list: the next public meetings (with none on record, one line and a link to the town's own schedule, under how the
   officials voted), the weekly email, the reader's towns, shortcuts, topics, and Government spending. On a
   phone the weekly email, the next meeting and a strip of Reels come after the first decision.

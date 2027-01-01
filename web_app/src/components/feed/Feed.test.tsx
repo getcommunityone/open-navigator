@@ -129,13 +129,18 @@ describe('the reader’s own towns (#5532, #5566)', () => {
 
   it('with no decision on record, shows the newest recorded meetings and says so', () => {
     const { html } = draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], [{ ...post, headline: 'City council' }]]] })
-    expect(html).toContain('We have no decisions on record for Testville, AL yet. These are its newest recorded meetings.')
+    expect(html).toContain('We have no decisions on record for Testville, AL yet. These are its newest meetings.')
     expect(html).toContain('City council')
+    // #6009: meetings are never under "Recent decisions", nor under the buttons that sort decisions.
+    expect(html).toContain('data-testid="feed-scope">Latest meetings · Testville, AL</h2>')
+    expect(html).not.toContain('Recent decisions')
+    expect(html).not.toContain('Split votes')
   })
 
   it('with nothing on record at all, says so and offers the whole country', () => {
     const { html } = draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], []]] })
     expect(html).toContain('No decisions on record for Testville, AL yet.')
+    expect(html.match(/data-testid="feed-scope"/g)).toHaveLength(1)
     expect(hrefOf(html, 'See decisions from everywhere')).toBe('/?scope=national')
   })
 
