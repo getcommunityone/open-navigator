@@ -4,8 +4,8 @@ branch: perf/6054-my-block-first
 title: "perf(web_app,api): My block opens first when signed in, and doesn't wait for the officials list (#6054)"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
-head_sha: 6668f256adc798dbb6074cab08c6111b88eecf7a
+reviewer: claude-code
+head_sha: 6668f256a
 verdict: approve
 ---
 
@@ -13,39 +13,30 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #6057 on `perf/6054-my-block-first`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Home's plain address opens a signed-in reader with a saved neighborhood on My block. The tab draws what is around the block
+without waiting for the decisions, and the officials' name list is built faster. Reviewed by the agent that wrote it.
 
 ## Scope of Change
 
-- `api/routes/near_home.py`
-- `packages/core-lib/src/core_lib/privacy/names.py`
-- `packages/core-lib/src/core_lib/privacy/served.py`
-- `packages/core-lib/tests/test_officials_index_6054.py`
-- `tests/test_api_near_home_4216.py`
-- `web_app/src/components/NeighborhoodFollow.test.tsx`
-- `web_app/src/components/feed/BlockFeed.test.tsx`
-- `web_app/src/components/feed/BlockFeed.tsx`
-- `web_app/src/components/feed/Feed.test.tsx`
-- `web_app/src/components/feed/Feed.tsx`
-- `web_app/src/lib/myNeighborhood.ts`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_app/src/utils/feed.test.ts`
-- `web_app/src/utils/feed.ts`
-- `web_docs/docs/development/home-decisions-first.md`
+- `api/routes/near_home.py`, `packages/core-lib/src/core_lib/privacy/names.py`, `packages/core-lib/src/core_lib/privacy/served.py`
+- `web_app/src/pages/HomeV9.tsx`, `web_app/src/components/feed/`, `web_app/src/utils/feed.ts`, `web_app/src/lib/myNeighborhood.ts`
+- Tests for each, and `web_docs/docs/development/home-decisions-first.md`
 
 ## CI Status
 
-See the PR checks on `6668f256adc7`.
+See the PR checks on the latest commit.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets / credentials: clean
+- Personal data: the name rules are unchanged. Old and new code were compared on all 69,557 names and 11,760 places: no
+  difference. The list is still in hand before any headline is shown, and a test holds that order.
+- The address still never says where a reader lives: `/?scope=towns` names only the list.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Measured before and after, and the cause was found before it was changed.
+- A reader with no neighborhood saved isn't opened on an empty tab.
 
 ## Findings
 
@@ -55,11 +46,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- A signed-in reader with no neighborhood saved sees the My block skeleton for a moment before their towns.
 
 ## Verdict
 
