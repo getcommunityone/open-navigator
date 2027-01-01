@@ -68,3 +68,12 @@ def test_a_portal_clip_names_its_meeting_page(monkeypatch) -> None:
 
 def test_other_clips_name_no_portal_page() -> None:
     assert [reels.platform_meeting_id(v) for v in ("abcdefghijk", "openpublica:op123", "ia:item")] == [None, None, None]
+
+
+def test_a_copy_that_starts_at_another_second_says_by_how_much(monkeypatch) -> None:
+    """#6010. The JSON read gives the number as text; a table built before the column gives none."""
+    monkeypatch.setattr(reel_search, "_served", {"officials": None, "clips": {}})
+    rows = [_file_row("a", video_id="abcdefghijk", media_offset_seconds="272.500"), _file_row("b", media_offset_seconds="0.000"), _row("d1", media_offset_seconds="5")]
+    items = _get(monkeypatch, _Conn(rows, total=3)).json()["items"]
+    assert [i["media_offset_seconds"] for i in items] == [272.5, None, None]
+    assert "to_jsonb(c) ->> 'media_offset_seconds'" in reels._COLUMNS

@@ -17434,6 +17434,11 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /**
+             * Media Offset Seconds
+             * @default 0
+             */
+            media_offset_seconds: number;
             /** Media Url */
             media_url?: string | null;
             /** Meeting Date */
@@ -21907,6 +21912,11 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /**
+             * Media Offset Seconds
+             * @default 0
+             */
+            media_offset_seconds: number;
             /** Media Url */
             media_url?: string | null;
             /** Meeting Date */

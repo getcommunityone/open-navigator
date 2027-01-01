@@ -33,6 +33,8 @@ export interface Reel {
   player: 'youtube' | 'file' | 'vimeo'
   /** Direct http(s) media URL for 'file' or 'vimeo' clips; null for 'youtube' clips. */
   mediaUrl: string | null
+  /** Seconds to add to `start` and `end` to get the same moment in `mediaUrl`; 0 when left out (#6010). */
+  mediaOffset?: number
   start: number
   end: number
   headline: string
@@ -97,6 +99,7 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     videoId: clip.video_id,
     player,
     mediaUrl,
+    ...(player === 'file' && clip.media_offset_seconds ? { mediaOffset: clip.media_offset_seconds } : {}),
     start,
     end,
     headline: clip.headline,

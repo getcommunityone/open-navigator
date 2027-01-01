@@ -10,7 +10,8 @@ const HOST = 'https://www.youtube-nocookie.com'
 
 export const clipPlayerUrl = (reel: Pick<Reel, 'videoId' | 'start' | 'end'>): string => `${youtubeClipEmbedUrl(reel.videoId, reel.start, reel.end)}&enablejsapi=1`
 
-export type PlayerState = 'running' | 'stopped' | 'ended'
+/** `refused`: YouTube won't play this video here. */
+export type PlayerState = 'running' | 'stopped' | 'ended' | 'refused'
 
 /** What one message from the player says it is doing; null for a message about something else. */
 export function readPlayerState(message: unknown): PlayerState | null {
@@ -23,6 +24,17 @@ export function readPlayerState(message: unknown): PlayerState | null {
     return state === 0 ? 'ended' : state === 1 || state === 3 ? 'running' : 'stopped'
   } catch {
     return null
+  }
+}
+
+/** Whether one message says YouTube won't play the video here: 100 it is gone or private, 101 and 150 its owner doesn't let other sites play it (#6010). */
+export function readPlayerRefusal(message: unknown): boolean {
+  if (typeof message !== 'string') return false
+  try {
+    const { event, info } = JSON.parse(message) as { event?: string; info?: unknown }
+    return event === 'onError' && [100, 101, 150].includes(Number(info))
+  } catch {
+    return false
   }
 }
 
@@ -54,12 +66,14 @@ export function useClipPlayer(playing: boolean, onPlay: () => void, clip: Pick<R
   const [state, setState] = useState<PlayerState>('running')
   // Another clip on the same card: what the player said of the last one doesn't hold for it.
   const [saidOf, setSaidOf] = useState(id)
+  // A new player is made only when the one there can't be told what to play.
+  const [take, setTake] = useState(0)
   if (saidOf !== id) {
     setSaidOf(id)
     setState('running')
+    // The player that refused the last clip was put away.
+    if (state === 'refused') setTake((n) => n + 1)
   }
-  // A new player is made only when the one there can't be told what to play.
-  const [take, setTake] = useState(0)
   // The address the player was made with. It stays while the player does: a changed address would load it again.
   const [made, setMade] = useState({ take: -1, src: '' })
   if (playing && made.take !== take) setMade({ take, src: clipPlayerUrl(clip) })
@@ -117,6 +131,7 @@ export function useClipPlayer(playing: boolean, onPlay: () => void, clip: Pick<R
       if (e.origin !== HOST || e.source !== frame.current?.contentWindow) return
       ready.current = true
       window.clearInterval(ask)
+      if (readPlayerRefusal(e.data)) return setState('refused')
       const second = readPlayerSecond(e.data)
       if (second !== null) clock.current = { second, heard: performance.now() }
       const says = readPlayerState(e.data)
@@ -179,5 +194,6 @@ export function useClipPlayer(playing: boolean, onPlay: () => void, clip: Pick<R
   /** YouTube's own small captions, which would say the same words twice while ours are up (#5749). */
   const showOwnCaptions = (on: boolean) => send({ event: 'command', func: on ? 'loadModule' : 'unloadModule', args: ['captions'] })
   const ended = playing && state === 'ended'
-  return { frame, src, take, running, ended, toggle, seek, keepWatching, clock, showOwnCaptions }
+  const refused = playing && state === 'refused'
+  return { frame, src, take, running, ended, refused, toggle, seek, keepWatching, clock, showOwnCaptions }
 }

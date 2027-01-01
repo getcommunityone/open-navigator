@@ -168,3 +168,24 @@ describe('the end of a clip', () => {
     expect(commands()).toEqual([])
   })
 })
+
+describe('a video YouTube won’t play here (#6010)', () => {
+  it.each([100, 101, 150])('is refused on YouTube’s error %i, and the next clip gets a new player', (code) => {
+    draw(first)
+    const before = player.take
+    hear({ event: 'onError', info: code })
+    expect(player.refused).toBe(true)
+    expect(player.running).toBe(false)
+    draw(second)
+    expect(player.refused).toBe(false)
+    expect(player.running).toBe(true)
+    expect(player.take).toBe(before + 1)
+    expect(player.src).toContain('start=100')
+  })
+
+  it('is not refused on another error, such as a player that could not start', () => {
+    draw(first)
+    hear({ event: 'onError', info: 5 })
+    expect(player.refused).toBe(false)
+  })
+})

@@ -1,0 +1,40 @@
+version: 2
+
+seeds:
+  - name: youtube_archive_copy_seed
+    description: >
+      archive.org copies of YouTube recordings that start at another second than YouTube's video does, because the video was
+      trimmed after the copy was made (#6010). Each was matched by hand, by the words said, for the seconds named here only.
+      Used when YouTube won't play the video on other sites. Copies of the same length need no row:
+      scrapers.youtube.check_reel_embeds finds them.
+    config:
+      column_types:
+        video_id: text
+        media_url: text
+        offset_seconds: numeric(12, 3)
+        valid_from_seconds: numeric(12, 3)
+        valid_to_seconds: numeric(12, 3)
+        checked_date: date
+        how_checked: text
+    columns:
+      - name: video_id
+        description: "YouTube 11-char video_id. Primary key."
+        data_tests: [unique, not_null]
+      - name: media_url
+        description: "archive.org's MP4 of the recording."
+        data_tests: [not_null]
+      - name: offset_seconds
+        description: "Add this to a second of the YouTube video to get the same moment in the copy."
+        data_tests: [not_null]
+      - name: valid_from_seconds
+        description: "First second of the YouTube video the offset was checked for."
+        data_tests: [not_null]
+      - name: valid_to_seconds
+        description: "Last second of the YouTube video the offset was checked for."
+        data_tests: [not_null]
+      - name: checked_date
+        description: "When the two were compared."
+        data_tests: [not_null]
+      - name: how_checked
+        description: "What was compared."
+        data_tests: [not_null]

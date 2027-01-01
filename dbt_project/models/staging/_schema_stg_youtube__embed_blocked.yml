@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: stg_youtube__embed_blocked
+    description: >
+      YouTube videos that can't be played on other sites, or are no longer on YouTube, with archive.org's copy of the same
+      recording where there is one (#6010). One row per video_id. Empty when bronze_youtube_embed_check does not exist yet.
+    columns:
+      - name: video_id
+        description: "YouTube 11-char video_id. Primary key."
+        data_tests: [unique, not_null]
+      - name: reason
+        description: "'embedding_disabled' (the owner turned embedding off) or 'not_found' (removed or private)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['embedding_disabled', 'not_found']
+      - name: media_url
+        description: "archive.org's MP4 of the same recording: same YouTube video id, same length. Null when there is none."
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "~ '^https://archive\\.org/download/'"
+              config:
+                where: "media_url is not null"
+      - name: checked_at
+        description: "When YouTube was asked."
+        data_tests: [not_null]

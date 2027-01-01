@@ -2,7 +2,7 @@
 // Starts at the clip's start second, pauses at its end second, replays from start after ending, and matches the
 // YouTube player's play, pause, sound, and end-of-clip behaviour without copying or re-hosting any media.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type MutableRefObject } from 'react'
-import { clipWindow, fileClipMediaUrl, hasReachedClipEnd, type FilePlayerState } from './fileReelPlayer'
+import { archiveClipUrl, clipWindow, fileClipMediaUrl, hasReachedClipEnd, type FilePlayerState } from './fileReelPlayer'
 import type { PlayerClock } from './useClipPlayer'
 
 export type { FilePlayerState }
@@ -26,6 +26,8 @@ export interface FileReelPlayerProps {
   start: number
   /** Clip end second (> start). Playback pauses once currentTime reaches end. */
   end: number
+  /** Seconds to add to the clip's times to get the same moment in `src` (#6010). The clock still tells the clip's own. */
+  offset?: number
   /** Accessible label describing the clip (matches the YouTube iframe title). */
   title: string
   /** Start muted when true (default false: the reader pressed Play to open the player). */
@@ -49,6 +51,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     src,
     start: rawStart,
     end: rawEnd,
+    offset = 0,
     title,
     muted = false,
     autoPlay = true,
@@ -68,8 +71,18 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
   const [failed, setFailed] = useState(false)
   const [take, setTake] = useState(0)
 
-  const { start, end, hasEnd } = clipWindow(rawStart, rawEnd)
-  const mediaUrl = fileClipMediaUrl(src, start, end)
+  const bounds = clipWindow(rawStart + offset, rawEnd + offset)
+  const { hasEnd } = bounds
+  const cut = archiveClipUrl(src, bounds.start, bounds.end)
+  // The whole recording in place of the cut, from this second: the reader went outside the clip, or the cut didn't load.
+  const [whole, setWhole] = useState<{ url: string; at: number; free: boolean } | null>(null)
+  const went = whole !== null && whole.url === cut ? whole : null
+  /** The recording's second at which the file being played starts. Every time below is the file's own. */
+  const base = cut && !went ? bounds.start : 0
+  const start = bounds.start - base
+  const end = bounds.end - base
+  const opensAt = went ? went.at : start
+  const mediaUrl = cut && !went ? cut : fileClipMediaUrl(src, opensAt, went?.free ? opensAt : end)
 
   const report = useCallback(
     (next: FilePlayerState) => {
@@ -112,27 +125,27 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
 
   const syncClock = useCallback(
     (video: HTMLVideoElement) => {
-      if (clockRef) clockRef.current = { second: video.currentTime, heard: performance.now() }
+      if (clockRef) clockRef.current = { second: video.currentTime + base - offset, heard: performance.now() }
     },
-    [clockRef],
+    [base, clockRef, offset],
   )
 
   useEffect(() => {
     initialSeekDone.current = false
     endedRef.current = false
     lastStateRef.current = null
-    freeRef.current = false
+    freeRef.current = went?.free ?? false
     if (clockRef) clockRef.current = null
     setFailed(false)
-  }, [mediaUrl, take, clockRef])
+  }, [mediaUrl, take, clockRef, went?.free])
 
   const seekToStart = useCallback(
     (video: HTMLVideoElement) => {
-      if (Math.abs(video.currentTime - start) > 0.5) {
-        video.currentTime = start
+      if (Math.abs(video.currentTime - opensAt) > 0.5) {
+        video.currentTime = opensAt
       }
     },
-    [start],
+    [opensAt],
   )
 
   const markEnded = useCallback(
@@ -162,24 +175,30 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
       const video = videoRef.current
       if (!video) return false
       const wasOver = endedRef.current || video.ended
+      const to = video.currentTime + by
+      if (cut && !went && (to < 0 || to > end)) {
+        setWhole({ url: cut, at: Math.max(0, base + to), free: true })
+        return true
+      }
       freeRef.current = true
       endedRef.current = false
-      video.currentTime = Math.max(0, video.currentTime + by)
+      video.currentTime = Math.max(0, to)
       if (wasOver) startPlayback(video)
       return true
     },
-    [startPlayback],
+    [base, cut, end, startPlayback, went],
   )
 
   const keepWatching = useCallback(() => {
     const video = videoRef.current
     if (!video) return
+    if (cut && !went) return setWhole({ url: cut, at: base + end, free: true })
     freeRef.current = true
     endedRef.current = false
     // Setting the time also lifts the end the address gave the browser (#t=start,end).
     video.currentTime = end
     startPlayback(video)
-  }, [end, startPlayback])
+  }, [base, cut, end, startPlayback, went])
 
   const play = useCallback(() => {
     const video = videoRef.current
@@ -272,6 +291,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
   }
 
   const handleError = () => {
+    if (cut && !went) return setWhole({ url: cut, at: base + start, free: false })
     setFailed(true)
     report('stopped')
   }
@@ -313,8 +333,8 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
       autoPlay={autoPlay}
       muted={muted}
       data-testid="file-reel-video"
-      data-clip-start={start}
-      data-clip-end={end}
+      data-clip-start={base + start}
+      data-clip-end={base + end}
       className={className}
       onLoadedMetadata={handleLoadedMetadata}
       onTimeUpdate={handleTimeUpdate}

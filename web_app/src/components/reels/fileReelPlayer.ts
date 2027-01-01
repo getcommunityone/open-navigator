@@ -32,6 +32,18 @@ export function fileClipMediaUrl(src: string, rawStart: number, rawEnd: number):
   return u.toString()
 }
 
+/**
+ * Only the clip, cut by archive.org from one of its MP4s (#6010). A whole meeting's file opens with an index of up to 17 MB,
+ * which took its slower servers most of a minute; the cut's is under 0.2 MB. The cut counts its own seconds from 0.
+ * Null for any other file, which plays whole.
+ */
+export function archiveClipUrl(src: string, rawStart: number, rawEnd: number): string | null {
+  const { start, end, hasEnd } = clipWindow(rawStart, rawEnd)
+  const file = src.split('#')[0]
+  if (!hasEnd || !/^https:\/\/archive\.org\/download\/[^?]+\.mp4$/i.test(file)) return null
+  return `${file}?start=${start}&end=${end}`
+}
+
 /** True once playback time has reached (or passed) the clip's end second. */
 export function hasReachedClipEnd(currentTime: number, end: number, hasEnd: boolean): boolean {
   return hasEnd && Number.isFinite(currentTime) && currentTime >= end
