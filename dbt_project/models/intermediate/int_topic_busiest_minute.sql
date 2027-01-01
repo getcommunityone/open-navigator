@@ -59,6 +59,14 @@ with phrase as (
     group by t.topic_id
 ),
 
+-- a city's own meeting portal that gives the video as a file (#5988). Its own step: the portals list 500,000 meetings, and
+-- joining them all to every link by a made-up id is slow
+portal as materialized (
+    select pm.platform || ':' || pm.meeting_uid as video_id
+    from {{ ref('stg_bronze_platform_meeting') }} as pm
+    where {{ is_direct_video_file('pm.video_url') }}
+),
+
 link as (
     select l.video_id, l.topic_id, l.event_date, p.rx, md5(p.rx) as phrase_key
     from {{ ref('topic_transcript_link') }} as l
@@ -66,8 +74,7 @@ link as (
     left join {{ ref('meeting_openpublica') }} as mo
         on l.video_id like 'openpublica:%'
        and mo.meeting_id = split_part(l.video_id, ':', 2)
-    left join {{ ref('stg_bronze_platform_meeting') }} as pm
-        on pm.platform || ':' || pm.meeting_uid = l.video_id
+    left join portal as pm on pm.video_id = l.video_id
     where l.start_seconds is not null
       and l.event_date >= '{{ since }}'::date
       and l.topic_id not in ({{ reel_held_topic_ids() }})
@@ -93,9 +100,9 @@ link as (
                   where ym.meeting_id = split_part(l.video_id, ':', 2)
               )
           )
-          -- a city's own meeting portal that gives the video as a file, with no YouTube copy (#5988)
+          -- a portal's video file with no YouTube copy (#5988)
           or (
-              {{ is_direct_video_file('pm.video_url') }}
+              pm.video_id is not null
               and not exists (
                   select 1 from {{ ref('meeting_source_map') }} as sm
                   where sm.source_id = l.video_id

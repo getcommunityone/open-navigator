@@ -49,6 +49,25 @@ with jev_screen as (
     order by video_id, topic_id, start_seconds, screened_at desc, question_version desc
 ),
 
+-- recordings on a city's own meeting portal whose video is a file, and that have a topic minute (#5988). Its own step: the
+-- portals list 500,000 meetings, and looking through them once per minute takes hours
+portal as materialized (
+    select
+        pm.platform || ':' || pm.meeting_uid as video_id,
+        pm.video_url, pm.jurisdiction_id, pm.body_name
+    from {{ ref('stg_bronze_platform_meeting') }} as pm
+    where {{ is_direct_video_file('pm.video_url') }}
+      and pm.platform || ':' || pm.meeting_uid in (select t.video_id from {{ ref('int_topic_busiest_minute') }} as t)
+),
+
+-- Open Publica's copies of them, by topic
+portal_copy as materialized (
+    select distinct sm.source_id as video_id, om.topic_id
+    from portal as p
+    inner join {{ ref('meeting_source_map') }} as sm on sm.meeting_key = p.video_id and sm.source_id like 'openpublica:%'
+    inner join {{ ref('int_topic_busiest_minute') }} as om on om.video_id = p.video_id
+),
+
 allowed as (
     select
         m.video_id, m.topic_id, m.n_mentions, m.matched_phrases, m.start_seconds, m.end_seconds,
@@ -60,7 +79,7 @@ allowed as (
         case
             when m.video_id like 'openpublica:%'
                 then coalesce(mo.meeting_date, l.event_date)
-            when pm.platform_meeting_id is not null
+            when pm.video_id is not null
                 then l.event_date
             when {{ date_in_title('l.event_title') }} between l.event_date - 60 and l.event_date + 7
                 then {{ date_in_title('l.event_title') }}
@@ -73,12 +92,11 @@ allowed as (
     left join {{ ref('meeting_openpublica') }} as mo
         on m.video_id like 'openpublica:%'
        and mo.meeting_id = split_part(m.video_id, ':', 2)
-    left join {{ ref('stg_bronze_platform_meeting') }} as pm
-        on pm.platform || ':' || pm.meeting_uid = m.video_id
+    left join portal as pm on pm.video_id = m.video_id
     inner join {{ ref('jurisdictions') }} as j
         on j.jurisdiction_id = case
             when m.video_id like 'openpublica:%' then mo.jurisdiction_id
-            when pm.platform_meeting_id is not null then pm.jurisdiction_id
+            when pm.video_id is not null then pm.jurisdiction_id
             else g.jurisdiction_id
         end
     inner join {{ ref('meeting_body_type') }} as b on b.video_id = m.video_id
@@ -96,7 +114,7 @@ allowed as (
               and nullif(btrim(mo.video_url), '') ~* '\.(mp4|m4v|webm|mov)(\?|$)'
               and not coalesce(mo.in_our_archive, false)
           )
-          or {{ is_direct_video_file('pm.video_url') }}
+          or pm.video_id is not null
       )
       -- Accept by word count (reel_topic_said_enough) OR Jev blind-checked probability (#5743).
       -- Every safety rule below still applies equally; Jev never overrides one, and minute_text must be present.
@@ -143,16 +161,7 @@ allowed as (
             and sm.meeting_key ~ '^[A-Za-z0-9_-]{11}$'
       )
       -- and the city's own portal wins over Open Publica's copy, when the portal's recording has the topic too (#5988)
-      and not exists (
-          select 1 from {{ ref('meeting_source_map') }} as sm
-          inner join {{ ref('stg_bronze_platform_meeting') }} as own
-              on own.platform || ':' || own.meeting_uid = sm.meeting_key
-          inner join {{ ref('int_topic_busiest_minute') }} as om
-              on om.video_id = sm.meeting_key and om.topic_id = m.topic_id
-          where m.video_id like 'openpublica:%'
-            and sm.source_id = m.video_id
-            and {{ is_direct_video_file('own.video_url') }}
-      )
+      and not exists (select 1 from portal_copy as pc where pc.video_id = m.video_id and pc.topic_id = m.topic_id)
       and not exists (
           select 1 from {{ ref('openpublica_youtube_mirror') }} as ym
           inner join {{ ref('topic_transcript_link') }} as yt
