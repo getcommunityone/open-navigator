@@ -281,6 +281,9 @@ def _body(title, body):
         ("Testville", "city", _body("Fish drying machines", "cityoftestville.org sells dryers"), False),
         ("Testville", "city", _body("Testville Pharmacy", "Prescriptions in Testville"), False),
         ("Testville", "city", _body("Testville Chamber of Commerce", "City Hall, Testville"), False),
+        ("Testville", "city", _body("Testville Beekeeping Guide", "Testville city council"), False),
+        ("Testville", "city", _body("Visit Testville", "City Hall, Testville"), False),
+        ("Guide Rock", "city", _body("Guide Rock", "City Hall, Guide Rock"), True),
         # another place, and a name that is only part of a longer word
         ("Testville", "city", _body("City of Otherville", "Mayor and Council"), False),
         ("Test", "city", _body("City of Testville", "Mayor and Council"), False),

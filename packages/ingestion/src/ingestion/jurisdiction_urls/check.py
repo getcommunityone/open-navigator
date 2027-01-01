@@ -206,7 +206,18 @@ BOT_CHECK = re.compile(
 
 # Words in a place's name that only say what kind of government it is.
 KIND_WORDS = frozenset(
-    ["city", "town", "township", "village", "borough", "county", "parish", "municipality", "municipio", "consolidated", "unified", "metropolitan", "government", "charter", "plantation", "school", "schools", "district", "public", "independent", "community", "unit", "elementary", "high", "central", "cooperative", "exempted", "local", "area", "union", "corporation", "isd", "no"]
+    "city town township village borough county parish municipality municipio consolidated unified metropolitan government "  # noqa: SIM905
+    "charter plantation school schools district public independent community unit elementary high central cooperative "
+    "exempted local area union corporation isd no".split()
+)
+
+# Somebody else's page about the place, by its title: a chamber, a visitor site, a development group, a local paper, or a
+# made-up "guide" put at a lapsed address. The place's own name comes off first (Guide Rock, Nebraska).
+OTHER_OWNER_TITLE = re.compile(
+    r"\b(?:chamber|visit|visitors?|tourism|travel|guide|getaway|destination|explore|revitalization|economic development|"
+    r"development corporation|cdc|main street|association|dispatch|news board|gazette|herald|tribune|for sale|coming soon|"
+    r"coupons?|pharmacy|beekeeping|makers|agen|berita|terpercaya|situs)\b",
+    re.IGNORECASE,
 )
 
 # What a government's own page talks about. One word is enough, next to the place's name.
@@ -236,7 +247,8 @@ def names_its_place(page: str, name: str, kind: str) -> bool:
     text a reader sees, as words: an address such as "cityofalturas.org" proves nothing. The page's text is not kept.
     """
     title, about = page_words(page)
-    if BOT_CHECK.search(title) or re.search(r"\bchamber\b", title, re.IGNORECASE):
+    own_words = "|".join(re.escape(w) for w in plain_words(name).split())
+    if BOT_CHECK.search(title) or OTHER_OWNER_TITLE.search(re.sub(rf"\b(?:{own_words or '$^'})\b", " ", plain_words(title))):
         return False
     seen = re.sub(r"<(script|style|noscript|template)\b.*?</\1\s*>|<!--.*?-->", " ", page, flags=re.IGNORECASE | re.DOTALL)
     words = f" {plain_words(html.unescape(f'{title} {about} ' + re.sub(r'<[^>]+>', ' ', seen)))} "

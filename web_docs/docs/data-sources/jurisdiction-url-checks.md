@@ -27,7 +27,8 @@ dropped at the next build. About 5,800 sites take an hour or less.
 
 **It also asks the page for proof of whose it is.** No list of bad words catches everything: one town's old address now
 sells fish dryers. When the page's title, description or visible text holds the place's name, as words, and a word for its
-government (mayor, city council, clerk, school district), the check is saved with `source = 'page_named'`. Any other page
+government (mayor, city council, clerk, school district), the check is saved with `source = 'page_named'`. A title that
+names a chamber, a visitor site, a development group or a "guide" doesn't count, whatever the page says. Any other page
 keeps `source = 'page_read'`. That isn't a failed check, because a bot check or a page drawn by a script can still be the
 right site, so our own site keeps the link. The open data takes only `page_named`. The page's text is read and not kept.
 An address that timed out or dropped the connection is tried again on the next run.
