@@ -32,7 +32,7 @@ describe('NearHomePage', () => {
     const out = html(<NearHomePage />)
     expect(out).toContain('Use my location')
     expect(out).toContain('for="near-home-zip"')
-    expect(out).toContain('Use your location to see the local decisions, food, shelter and health care within a mile of you. Or enter a ZIP code to see what is in that ZIP code.')
+    expect(out).toContain('Use your location to see the local decisions, food, shelter and health care within a mile of you. Or enter a ZIP code to see what is in that ZIP code and find your block on a map.')
     expect(out).toContain('href="/who-governs"')
     expect(out).toContain('aria-describedby="near-home-privacy"')
     expect(out).toContain('U.S. Census Bureau')
@@ -45,6 +45,11 @@ describe('NearHomePage', () => {
     const src = readFileSync(new URL('./NearHomePage.tsx', import.meta.url), 'utf8')
     expect(src).toContain("api.post<NearHome>('/near-home', where)")
     expect(src).not.toMatch(/localStorage|sessionStorage|useSearchParams|navigate\(|track\([^)]*(zip|point|where)/)
+  })
+
+  it('says the answer is about the block the reader chose on the map (#5965)', () => {
+    expect(html(<NearHomeResult data={answer({})} picked />)).toContain('Within a mile of your block')
+    expect(html(<NearHomeResult data={answer({})} />)).not.toContain('Within a mile of your block')
   })
 
   it('says a home’s location is approximate instead of giving a distance (#5560)', () => {

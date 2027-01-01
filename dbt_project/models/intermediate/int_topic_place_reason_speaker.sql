@@ -42,7 +42,8 @@ side as (
 
 tagged as (
     select
-        s.*,
+        s.meeting_reading_side_id, s.video_id, s.speaker_label, s.speaker_display, s.video_url,
+        s.proposition_slug, s.side, s.state_code, s.jurisdiction_name, s.county_key,
         r.reason_rank, r.reason_kind, r.reason_id, r.evidence_quote_served, r.evidence_start_seconds, r.list_version,
         r.cause, r.moral_evaluation,
         case

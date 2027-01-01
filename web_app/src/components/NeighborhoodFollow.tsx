@@ -8,7 +8,7 @@ import { SIGN_IN_PROVIDERS, SignInToFollow } from './FollowTargetButton'
 
 export const WHAT_WE_SAVE =
   'We save only your Census block group, an area of about 600 to 3,000 people. We never save your location.'
-export const SHARE_AGAIN = 'You’ll share your location again after you sign in, because we don’t keep it.'
+export const SHARE_AGAIN = 'You’ll need to find it again after you sign in, because we don’t keep it.'
 export const FOLLOWING = 'You follow this neighborhood. Come back to this page to see it without sharing your location.'
 export const CANT_SAVE = 'That didn’t work. Please try again in a few minutes.'
 
