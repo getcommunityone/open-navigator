@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import csv
 import json
+from pathlib import Path
 from typing import Any
 
 from api import reel_search
+from api.content_safety import is_unsafe, is_unsafe_speech
+from scrapers.youtube.viral_categories import VIRAL_CATEGORY_SLUGS
 from tests.test_api_reels_5432 import _Conn, _get, _no_officials_load, _row  # noqa: F401
 
 
@@ -85,3 +89,27 @@ def test_unsafe_viral_clip_excluded(monkeypatch) -> None:
     body = _get(monkeypatch, _Conn([bad, good], total=2), kinds="viral").json()
     assert [i["reel_id"] for i in body["items"]] == ["viral-safe"]
     assert body["total"] == 1
+
+
+def test_curated_viral_seed_rows_pass_safety_and_duration_gates() -> None:
+    seed_path = Path(__file__).resolve().parents[1] / "dbt_project" / "seeds" / "curated_viral_reel_seed.csv"
+    with seed_path.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) >= 11
+    ids = [r["reel_id"] for r in rows]
+    assert len(ids) == len(set(ids))
+    expected = {
+        "viral-chicago-2026-12-02",
+        "viral-pasadena-2026-12-01",
+        "viral-hillsboro-2026-06-16",
+        "viral-memphis-2026-10-06",
+    }
+    assert expected.issubset(set(ids))
+    for r in rows:
+        assert r["speaker_adult_verified"] == "true", r["reel_id"]
+        assert r["safety_approved"] == "true", r["reel_id"]
+        dur = int(r["end_seconds"]) - int(r["start_seconds"])
+        assert 15 <= dur <= 360, f"{r['reel_id']} duration={dur}"
+        assert r["viral_category"] in VIRAL_CATEGORY_SLUGS, r["reel_id"]
+        assert not is_unsafe_speech(r["headline"]), r["reel_id"]
+        assert not is_unsafe(r["headline"], r["body_name"]), r["reel_id"]
