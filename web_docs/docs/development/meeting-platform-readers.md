@@ -174,6 +174,7 @@ them and builds last.
 | Text of coming meetings' agendas, soonest first | `scrapers.platforms.doctext --upcoming` | 15 minutes |
 | Text of the last 60 days' agendas and minutes | `scrapers.platforms.doctext --days 60` | 30 minutes |
 | Pick up to three items from each agenda | `scrapers.platforms.agenda_items` | 10 minutes |
+| Take the picture of each new Reels clip on a city's own portal (#6055) | `ingestion.meetings.reel_stills` | 5 minutes |
 | Wait for another dbt build | | 45 minutes, and never past 5:00 |
 | Rebuild the meeting lists | `dbt build` | |
 

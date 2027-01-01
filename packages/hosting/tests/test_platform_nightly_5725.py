@@ -21,7 +21,7 @@ READ = {
 
 
 LANDED = {"files_read": 3000, "files_with_text": 2700, "agendas_picked": 1500, "agendas_with_items": 900}
-ALL_STEPS = ["read", "--upcoming", "--days", "items", "build"]
+ALL_STEPS = ["read", "--upcoming", "--days", "items", "stills", "build"]
 
 
 class Night:
@@ -53,7 +53,7 @@ class Night:
         return self.read_code, self.due
 
     def step(self, _root, args, minutes):
-        name = "items" if args[0].endswith("agenda_items") else args[1]
+        name = {"agenda_items": "items", "reel_stills": "stills"}.get(args[0].rsplit(".", 1)[-1], args[1])
         self.order.append(name)
         self.steps.append((list(args), minutes))
         code = self.codes.get(name, 0)
@@ -95,7 +95,7 @@ def test_a_good_night_reads_then_builds_and_records_what_came_in(tmp_path):
     assert (record["portals_read"], record["portals_refused"], record["meetings_new"], record["agenda_links_new"],
             record["minutes_links_new"], record["portals_left"]) == (780, 5, 120, 80, 40, 100)
     assert {k: record[k] for k in LANDED} == LANDED and record["out_of_time"] == []
-    assert set(record["steps"]) == {"read", "text_upcoming", "text_recent", "items", "build"}
+    assert set(record["steps"]) == {"read", "text_upcoming", "text_recent", "items", "stills", "build"}
     assert record["counts_after"][PLACE] == 29 and night.cleared == 1 and night.alerts == []
 
 
@@ -189,13 +189,17 @@ def test_a_real_child_past_its_time_is_asked_to_end(tmp_path):
 def test_the_text_and_items_commands_take_the_options_the_job_gives_them(monkeypatch):
     from scrapers.platforms import agenda_items, doctext
 
+    from ingestion.meetings import reel_stills
+
     seen = []
     monkeypatch.setattr(doctext, "run", lambda **kw: seen.append(kw) or (0, 0))
     monkeypatch.setattr(doctext, "_resolve_dsn", lambda: "x")
     monkeypatch.setattr(agenda_items, "run", lambda *a: seen.append(a) or (0, 0))
     monkeypatch.setattr(agenda_items, "_resolve_dsn", lambda: "x")
     mains = {"scrapers.platforms.doctext": doctext.main, "scrapers.platforms.agenda_items": agenda_items.main}
-    for _name, _minutes, args in pn.TEXT_STEPS:
+    steps = {name: args for name, _minutes, args in pn.TEXT_STEPS}
+    assert steps.pop("stills") == ("ingestion.meetings.reel_stills", "--limit", "15") and callable(reel_stills.main)
+    for args in steps.values():
         assert mains[args[0]](list(args[1:])) == 0
     upcoming, recent, items = seen
     assert upcoming["upcoming_only"] and upcoming["days"] is None and recent["days"] == 60

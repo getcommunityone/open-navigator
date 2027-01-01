@@ -1,0 +1,129 @@
+version: 2
+
+models:
+  - name: topic_comment
+    description: >
+      One row per (topic, public comment) for every curated topic (#6053), with why the comment counts: its own words name
+      the topic, or it raises one of the topic's concerns in a comment period about it. No comment text and no speaker name.
+      School board recordings and recordings that aren't a meeting are left out. A comment on two topics is two rows, so
+      never add topics up. data_center_comment is this table's data center rows. Not served yet (no serving tag).
+    config:
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [meeting_comment_id]
+        to: ref('meeting_comment')
+        to_columns: [meeting_comment_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: topic_comment_id
+        description: "Primary key: md5 of topic_id and meeting_comment_id."
+        data_type: text
+        constraints: [{type: not_null}, {type: primary_key}]
+        tests: [unique, not_null]
+      - name: topic_id
+        description: "The curated topic (seed curated_topics). FK civicsearch_topic."
+        data_type: integer
+        constraints: [{type: not_null}]
+        tests:
+          - relationships: {to: ref('curated_topics'), field: topic_id}
+      - name: meeting_comment_id
+        description: "The comment (FK meeting_comment). One comment has a row for each topic it is on."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests:
+          - relationships: {to: ref('meeting_comment'), field: meeting_comment_id}
+      - name: video_id
+        description: "The meeting recording's video id."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: meeting_date
+        description: "Date of the meeting; null when unknown."
+        data_type: date
+      - name: jurisdiction_id
+        description: "The government whose meeting it was (FK jurisdictions); null when unknown."
+        data_type: text
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: match_basis
+        description: "Why the comment counts: 'own_words' (it names the topic) or 'same_block' (it raises one of the topic's concerns in a comment period where enough others name the topic). Only topics with a list in comment_concern_terms have same_block rows."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests:
+          - accepted_values: {values: ['own_words', 'same_block']}
+      - name: concern_keys
+        description: "The topic's own concerns the comment raises (comment_concern_terms); empty for a topic with no list."
+        data_type: text[]
+      - name: concern_count
+        description: "How many of the topic's concerns the comment raises. 0 for a topic with no list, which doesn't mean no concern was raised."
+        data_type: integer
+      - name: reference_concern_count
+        description: "How many of those are on the reference list (in_reference_list)."
+        data_type: integer
+      - name: possible_minor
+        description: "True when the introduction gives a child's age, grade or school year. Leave these out of anything shown."
+        data_type: boolean
+
+unit_tests:
+  - name: topic_comment_counts_own_words_and_the_same_period
+    model: topic_comment
+    given:
+      - input: ref('civicsearch_topic')
+        rows:
+          - {topic_id: 100001, query_id: data-centers}
+          - {topic_id: 100110, query_id: solar-farms}
+      - input: ref('comment_concern_terms')
+        rows:
+          - {topic_query_id: data-centers, concern_key: noise, in_reference_list: true}
+          - {topic_query_id: data-centers, concern_key: trust, in_reference_list: false}
+      - input: ref('int_school_board_recording')
+        rows: [{video_id: school}]
+      - input: ref('int_not_a_meeting_recording')
+        rows: [{video_id: recap}]
+      - input: ref('meeting_comment')
+        format: sql
+        rows: |
+          select id as meeting_comment_id, video as video_id, '2026-06-01'::date as meeting_date, 'j1'::text as jurisdiction_id,
+                 'AL'::text as state_code, 'Alabama'::text as state, block as block_index, public as is_public_comment,
+                 topics::int[] as topic_ids, concerns::text[] as concern_keys, false as possible_minor
+          from (values
+            -- a period about data centers: two of five name it
+            ('names_1', 'v1', 1, true, '{100001}', '{noise,trust,traffic}'),
+            ('names_both', 'v1', 1, true, '{100001,100110}', '{}'),
+            ('this_project', 'v1', 1, true, '{}', '{noise}'),
+            ('no_topics', 'v1', 1, true, null, '{trust}'),
+            ('no_concern', 'v1', 1, true, '{}', '{traffic}'),
+            ('staff', 'v1', 1, false, '{100001}', '{noise}'),
+            -- only one names it, so the period isn't about it
+            ('names_alone', 'v1', 2, true, '{100001}', '{}'),
+            ('next_to_one', 'v1', 2, true, '{}', '{noise}'),
+            -- a topic with no concern list gets own words only
+            ('solar_1', 'v2', 1, true, '{100110}', '{noise}'),
+            ('solar_2', 'v2', 1, true, '{100110}', '{}'),
+            ('near_solar', 'v2', 1, true, '{}', '{noise}'),
+            ('at_school', 'school', 1, true, '{100001}', '{}'),
+            ('at_recap', 'recap', 1, true, '{100001}', '{}')
+          ) as c(id, video, block, public, topics, concerns)
+    expect:
+      rows:
+        - {topic_id: 100001, meeting_comment_id: names_1, match_basis: own_words, concern_count: 2, reference_concern_count: 1}
+        - {topic_id: 100001, meeting_comment_id: names_both, match_basis: own_words, concern_count: 0, reference_concern_count: 0}
+        - {topic_id: 100110, meeting_comment_id: names_both, match_basis: own_words, concern_count: 0, reference_concern_count: 0}
+        - {topic_id: 100001, meeting_comment_id: this_project, match_basis: same_block, concern_count: 1, reference_concern_count: 1}
+        - {topic_id: 100001, meeting_comment_id: no_topics, match_basis: same_block, concern_count: 1, reference_concern_count: 0}
+        - {topic_id: 100001, meeting_comment_id: names_alone, match_basis: own_words, concern_count: 0, reference_concern_count: 0}
+        - {topic_id: 100110, meeting_comment_id: solar_1, match_basis: own_words, concern_count: 0, reference_concern_count: 0}
+        - {topic_id: 100110, meeting_comment_id: solar_2, match_basis: own_words, concern_count: 0, reference_concern_count: 0}

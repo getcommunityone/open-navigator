@@ -45,7 +45,7 @@ DEFAULT_DIR = Path("data/cache/gemini_audio")
 REPORT_GLOB = "*/pass2-*-report.json"
 #: The caption-timed Pass 1 transcript that Pass 2 reads (the newest one per meeting).
 PASS1_GLOB = "transcribe-*-snapped.txt"
-_STAMP = re.compile(r"-(\d{8}T\d{6}Z)-report\.json$")
+_STAMP = re.compile(r"-(\d{8}T\d{6}Z)(?:-[A-Za-z0-9]+)?-report\.json$")
 
 CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {REPORT_TABLE} (
@@ -123,7 +123,7 @@ TURN_UPSERT = _upsert(TURN_TABLE, TURN_COLS, ("video_id", "transcript_id", "turn
 
 
 def run_at_from_name(path: Path) -> datetime:
-    """The run time the analyze step put in the file name (``pass2-v1-20261210T235106Z-report.json``)."""
+    """The run time the analyze step put in the file name (e.g. ``pass2-v1-20261210T235106Z-report.json`` or batch-collected ``pass2-v5-20270101T221453Z-231896240da-report.json``)."""
     m = _STAMP.search(path.name)
     if not m:
         raise ValueError(f"{path.name}: no run stamp in the file name")

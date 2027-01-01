@@ -1,0 +1,52 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_reel_still
+        description: >
+          One row per portal video file and second a frame was taken at (#6055), written by
+          `python -m ingestion.meetings.reel_stills`. jpeg is null when the file gave no frame. PK (media_url, start_seconds).
+
+models:
+  - name: reel_still
+    description: >
+      The still frame of each Reels clip that is a video file on a city's own meeting portal (#6055). YouTube and archive.org
+      serve their own pictures, so their clips have no row. One row per clip.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: reel_id
+        description: "Primary key, and foreign key to reel.reel_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+          - type: foreign_key
+            to: ref('reel')
+            to_columns: [reel_id]
+        data_tests: [unique, not_null]
+      - name: jpeg
+        description: "The frame as a JPEG file, with any black bars cut off."
+        data_type: bytea
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: width
+        description: "The frame's width in pixels."
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: height
+        description: "The frame's height in pixels."
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: fetched_at
+        description: "When the frame was taken from the recording."
+        data_type: timestamptz
+        constraints: [{type: not_null}]
+        data_tests: [not_null]

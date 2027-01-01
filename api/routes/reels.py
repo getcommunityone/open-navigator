@@ -24,7 +24,9 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal, get_args
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import Path as PathParam
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, StringConstraints
@@ -455,6 +457,28 @@ def _clip(r) -> ReelClip:
         viral_source_url=r.get("viral_source_url"),
         viral_checked_date=viral_checked_date,
     )
+
+
+#: Our own ids: a decision's id, or ``topic-`` or ``viral-`` and a key.
+StillId = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_.:-]{1,160}$", description="A clip's reel_id.")]
+
+
+@router.get(
+    "/stills/{reel_id}.jpg",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {"description": "We hold no picture of this clip."}},
+)
+async def reel_still(reel_id: StillId) -> Response:
+    """The still frame of a clip on a city's own meeting portal (#6055). YouTube and archive.org serve their own."""
+    pool = await get_db_pool()
+    try:
+        async with pool.acquire() as conn:
+            jpeg = await conn.fetchval("SELECT jpeg FROM public.reel_still WHERE reel_id = $1", reel_id)
+    except asyncpg.UndefinedTableError:  # a warehouse the table hasn't reached yet
+        jpeg = None
+    if not jpeg:
+        raise HTTPException(status_code=404, detail="We hold no picture of this clip.")
+    return Response(bytes(jpeg), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
 def add_summary(clips: Sequence[ReelClip]) -> None:
