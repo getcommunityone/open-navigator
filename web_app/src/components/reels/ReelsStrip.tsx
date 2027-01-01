@@ -56,8 +56,6 @@ const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/
 // eslint-disable-next-line react-refresh/only-export-components
 export const clipTag = (reel: Pick<Reel, 'kind' | 'bodyName' | 'topics'>): string | null =>
   (reel.kind === 'topic' ? reel.bodyName : reel.topics.find((t) => t.name !== 'Viral')?.name) || null
-/** A longer headline is harder to read in capitals. */
-const MOST_CAPITALS = 45
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
 // A decision clip's headline is our summary and is named as one; topic and viral clips use their own headlines.
 const clipName = (r: Reel) => [r.place, r.kind === 'decision' ? `Clip: Summary: ${r.headline}` : `Clip: ${r.headline}`, r.kind === 'viral' ? viralBadgeLabel(r.viralViewCount) : clipOutcome(r)].filter(Boolean).join(', ')
@@ -91,7 +89,7 @@ function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; name
         {/* The look of the reels we export (#6044, #6055): the topic, the place and the date on teal, the headline in dark boxes. */}
         <span className="absolute inset-x-0 top-0 bg-gradient-to-b from-[#115e59] via-[#115e59]/90 to-transparent px-2.5 pb-8 pt-2.5 text-white">
           <Play size={18} fill="currentColor" aria-hidden="true" className="float-right ml-1.5" />
-          {tag && <span className="line-clamp-2 text-xs font-extrabold uppercase leading-tight tracking-wide text-[#99f6e4]" data-testid="strip-clip-tag">{tag}</span>}
+          {tag && <span className="line-clamp-2 text-sm font-extrabold leading-tight text-[#99f6e4]" data-testid="strip-clip-tag">{tag}</span>}
           {(place || date) && <span className="mt-0.5 block text-xs font-semibold leading-tight">{place && date ? `${place} · ` : place}{date && <span className="whitespace-nowrap">{date}</span>}</span>}
         </span>
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-2.5 pb-3 pt-10 text-white">
@@ -99,7 +97,7 @@ function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; name
             ? <span className="mb-1.5 inline-block rounded bg-amber-300 px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900" data-testid="strip-viral-badge">{viralBadgeLabel(reel.viralViewCount)}</span>
             : outcome && <span className="mb-1.5 inline-block rounded bg-white px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900">{outcome}</span>}
           <span className="line-clamp-4 text-sm leading-[1.55] min-[640px]:line-clamp-5">
-            <span className={`box-decoration-clone bg-[#04181a]/90 px-1.5 py-0.5 font-extrabold ${reel.headline.length <= MOST_CAPITALS ? 'uppercase' : ''}`}>{reel.headline}</span>
+            <span className="box-decoration-clone bg-[#04181a]/90 px-1.5 py-0.5 font-extrabold">{reel.headline}</span>
           </span>
         </span>
       </Link>

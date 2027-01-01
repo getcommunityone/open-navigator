@@ -383,8 +383,9 @@ still change the clip.
 Home's row of clips uses the look of our [two-sided reels](#two-sided-reels-for-our-own-channel)
 ([#6055](https://github.com/getcommunityone/open-navigator/issues/6055); owner, 1 January 2027: "reuse the formatting on our
 top 10 reels more"). On teal at the top: what it is about, then the place and date. At the bottom: the result or the viral
-badge, then the headline in dark boxes, in capitals when it has 45 characters or fewer. A topic clip's headline is its topic
-already, so the line at the top names the body ("City Council"). "Viral" is never that line: the badge says it.
+badge, then the headline in dark boxes. The reels' capitals aren't used: the site has no all-capitals text. A topic clip's
+headline is its topic already, so the line at the top names the body ("City Council"). "Viral" is never that line: the badge
+says it.
 
 Where a clip's picture comes from (`web_app/src/components/reels/clipStill.ts`):
 

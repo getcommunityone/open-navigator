@@ -142,12 +142,6 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
     expect(tag(reel(1, { kind: 'viral', topics: [viral] }))).toBeUndefined()
   })
 
-  it('sets a short headline in capitals and leaves a long one as written', () => {
-    const box = (headline: string) => draw([reel(1, { headline })]).match(/class="(box-decoration-clone[^"]*)"/)![1]
-    expect(box('Land use')).toContain('uppercase')
-    expect(box('Council votes to change the rules for short-term rentals downtown')).not.toContain('uppercase')
-  })
-
   it('leaves out an outcome and a place the record lacks', () => {
     const bare = draw([reel(1, { outcome: null, voteYes: null, voteNo: null, place: '', townName: null })])
     expect(bare).not.toContain('Approved')

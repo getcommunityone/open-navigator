@@ -4,7 +4,7 @@ branch: feat/6055-reel-stills-and-cards
 title: "feat(reels): pictures for clips on a city's own portal, and cards in the look of our reels (#6055)"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
+reviewer: claude-code
 head_sha: 73aff7b3341f2178325b2a30853762a3d9843eb2
 verdict: approve
 ---
@@ -13,8 +13,8 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #6062 on `feat/6055-reel-stills-and-cards`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The 24 Reels clips that play from a city's own meeting portal had no picture. One frame is taken from each recording, saved,
+and served by clip. Home's Reels cards take the look of our approved two-sided reels. Reviewed by the agent that wrote it.
 
 ## Scope of Change
 
@@ -45,31 +45,35 @@ Automated review (#648) for PR #6062 on `feat/6055-reel-stills-and-cards`. Heuri
 
 ## CI Status
 
-See the PR checks on `73aff7b3341f`.
+The first run's Frontend Build failed on `noAllCaps.test.ts` (#2456): the cards set short headlines in capitals. They are now in
+normal case. See the PR checks on the latest commit.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: none. Fabricated data: none; the tests' rows are stand-ins. Destructive: none; the bronze table is new, and a run
+  that gives no frame never empties one already held.
+- Personal data: the frames are of public meetings, as the recording shows them, like the stills YouTube serves. No name, tag or
+  voiceprint is made from them. Nothing about the person pictured is stored.
+- Fetching: one file at a time, 5 seconds apart, named `open-navigator`; a 401, 403, 429, login or bot check ends the run
+  (tested).
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- A wrong or missing id never reaches bronze; the route checks the id's form and reads `public.reel_still` only.
+- The cut of black bars and the side camera is tested on made-up frames, and was looked at on all 24 real ones.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+- Fixed here: `reel_still` was missing from `publish_public_serving`, so the route would have answered 404 for every clip.
+- Fixed here: "Viral" was said twice on a card, in the tag and in the badge.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- A frame can be a slide, whose words are cut by the card's shape. It is still the clip's own moment.
+- A new portal clip has the plain card until the next morning.
