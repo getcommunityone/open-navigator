@@ -387,7 +387,7 @@ fatal: cannot exec '/content/drive/MyDrive/.../open-navigator/.git/hooks/post-ch
 **Error:**
 ```
 Encountered 20 file(s) that should have been pointers, but weren't:
- frontend/public/communityone_logo.jpg
+ web_app/public/communityone_logo_192.png
  website/static/img/favicon.ico
  ...
 ```
@@ -406,8 +406,8 @@ Encountered 20 file(s) that should have been pointers, but weren't:
 !git lfs pull
 
 # Verify images loaded correctly
-!file frontend/public/communityone_logo.jpg
-# Should say: "JPEG image data", not "ASCII text"
+!file web_app/public/communityone_logo_192.png
+# Should say: "PNG image data", not "ASCII text"
 ```
 
 **Why this happens:**
