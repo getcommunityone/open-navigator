@@ -30,24 +30,30 @@ sample of its decisions by hand.
   objections: "approve with higher limits" is not one.
 - **Each share says what it is out of.** Most approvals have no objection on record, so the page counts out of the approvals
   that have one, and says how many have none.
-- **The same headline, place and day is one request.** A planning commission's recommendation and the council's later vote are
-  two decisions, and both count.
+- **The same headline, place and day is one request.** A planning commission's recommendation, for or against, and
+  the council's later vote are two decisions, and both count.
 - **Too few to compare shows nothing:** it takes at least 5 denials and 5 approvals with an objection.
 - **No one is named.** The objection text can name people, so it stays in the intermediate model and is never published.
   Headlines go through the usual redaction.
 
 ## How well the rules agree with a person
 
-Checked on 1 January 2027 by comparing the rules with labels written by hand by the agent that built them.
+Checked on 1 January 2027 by comparing the rules with labels written by hand by the agent that built them. The
+Tuscaloosa labels are in `dbt_project/tests/assert_land_use_request_argument_labels.sql`, which fails when fewer than 9 in 10 agree.
 
 | Sample | Labels the rules gave that were right | Hand labels the rules found |
 |---|---|---|
-| Tuscaloosa (the rules were written while reading these) | 96% | 98% |
-| 19 requests from other Alabama towns (labelled before seeing the rules' answers) | 100% (20 of 20) | 74% (20 of 27) |
+| 63 Tuscaloosa requests (the rules were written while reading these) | 97% (142 of 147) | 98% (142 of 145) |
+| 19 requests from other Alabama towns (labelled before seeing the rules' answers) | 100% (21 of 21) | 78% (21 of 27) |
 
-So an argument shown is very likely there, but outside Tuscaloosa about a quarter were missed. Widen the words in the seed, then
-label a new sample, before adding another place. The second sample is small, and one rule (a view that restates the applicant's
-own case is not an objection) was added after reading it.
+So an argument shown is very likely there, but outside Tuscaloosa more than one in five were missed. Widen the words in the seed, then
+label a new sample, before adding another place. The second sample is small, and two rules (a view that restates the applicant's
+own case is not an objection; "flooding" counts as drainage) were added after reading it.
+
+## Not on the public site yet
+
+Both tables are in `NON_SERVING` in `packages/hosting/src/hosting/neon/sync_public_to_neon.py`, like the other new meeting tables, so
+the sync doesn't copy them and the section stays hidden there. To publish them, the owner moves both to `CIVIC_SERVING`.
 
 ## Limits
 

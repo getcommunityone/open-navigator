@@ -37,8 +37,15 @@ describe('why requests get approved or denied', () => {
   it('opens examples on our own pages', () => {
     expect(draw(DATA)).toContain('href="/decisions/d1"')
   })
-  it('leaves out an argument no denial gave', () => {
-    expect(draw(DATA)).not.toContain('Too many homes or people')
+  it('shows five arguments and keeps the rest one tap away', () => {
+    const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((s) => ({ argument_slug: s, label: `Reason ${s}`, denied: 1, approved: 2, examples: [] }))
+    const html = draw({ ...DATA, arguments: many })
+    const [first, rest] = html.split('data-testid="more-arguments"')
+    expect(first).toContain('Reason e')
+    expect(first).not.toContain('Reason f')
+    expect(rest).toContain('Show 1 more argument')
+    expect(rest).toContain('Reason f')
+    expect(draw(DATA)).not.toContain('more-arguments')
   })
   it('shows nothing for a place without enough decisions', () => {
     expect(draw(undefined)).toBe('')

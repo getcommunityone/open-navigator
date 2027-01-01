@@ -15,6 +15,7 @@ from typing import Any
 import asyncpg
 from fastapi import APIRouter, HTTPException, Path
 from loguru import logger
+from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.place_scope import clean_place_id
@@ -27,6 +28,7 @@ from api.privacy_redaction import (
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(tags=["meetings"])
+tracer = trace.get_tracer(__name__)
 
 #: Fewer denials, or fewer approvals with an objection, than this say nothing about a place.
 MIN_EACH = 5
@@ -134,9 +136,11 @@ async def get_request_arguments(
     if not pid:
         raise HTTPException(status_code=400, detail="Invalid jurisdiction_id")
     try:
-        pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            fetched = await conn.fetch(SQL, pid)
+        with tracer.start_as_current_span("request_arguments.get") as span:
+            span.set_attribute("place.jurisdiction_id", pid)
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                fetched = await conn.fetch(SQL, pid)
     except asyncpg.UndefinedTableError:
         logger.warning("land_use_request not published yet; nothing to show for {}", pid)
         return RequestArgumentsResponse(jurisdiction_id=pid, available=False)

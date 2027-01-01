@@ -52,7 +52,9 @@ function Argument({ item, data }: { item: RequestArgument; data: RequestArgument
 
 /** The drawing, apart from its request, so it is tested without one. */
 export function RequestArgumentsView({ placeName, data }: { placeName: string; data: RequestArgumentsResponse | undefined }) {
-  const shown = (data?.arguments ?? []).filter((a) => a.denied > 0).slice(0, SHOWN)
+  const all = data?.arguments ?? []
+  const shown = all.slice(0, SHOWN)
+  const more = all.slice(SHOWN)
   if (!data?.available || shown.length === 0) return null
   const approved = data.approved ?? 0
   const objected = data.approved_with_objection ?? 0
@@ -69,6 +71,16 @@ export function RequestArgumentsView({ placeName, data }: { placeName: string; d
       <ul className="m-0 mt-3 list-none divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white p-0">
         {shown.map((a) => <Argument key={a.argument_slug} item={a} data={data} />)}
       </ul>
+      {more.length > 0 && (
+        <details className="mt-3" data-testid="more-arguments">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-teal-800">
+            Show {more.length} more {more.length === 1 ? 'argument' : 'arguments'}
+          </summary>
+          <ul className="m-0 list-none divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white p-0">
+            {more.map((a) => <Argument key={a.argument_slug} item={a} data={data} />)}
+          </ul>
+        </details>
+      )}
       <details className="mt-3">
         <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-teal-800">Results by type of request</summary>
         <ul className="m-0 list-none space-y-1 p-0 text-sm text-gray-800" data-testid="request-types">

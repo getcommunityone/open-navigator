@@ -39,10 +39,7 @@ placed as (
         d.headline,
         d.competing_views,
         lower(concat_ws(' ', d.headline, d.decision_statement)) as request_text,
-        case
-            when lower(d.outcome) ~ '^(approved|adopted|granted)' then 'approved'
-            when lower(d.outcome) ~ '^(denied|failed|rejected|did not)' then 'denied'
-        end as outcome_code
+        {{ land_use_request_outcome('d.outcome') }} as outcome_code
     from decision as d
     inner join {{ ref('int_event_decision__jurisdiction') }} as g on g.event_decision_id = d.event_decision_id::text
     left join {{ ref('event_meeting') }} as m on m.event_meeting_id = d.analysis_id

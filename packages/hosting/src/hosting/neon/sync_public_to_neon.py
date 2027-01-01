@@ -215,7 +215,7 @@ NON_SERVING = frozenset(
         "meeting_reading_side",
         "meeting_reading_turn",  # the speaker-turn transcript (#3090)
         "meeting_decision_item",  # every decided item with vote, amount, location, businesses (#3354)
-        "land_use_request",  # decided zoning and land-use requests (#6019)
+        "land_use_request",  # decided zoning and land-use requests (#6019): held until the owner publishes them
         "land_use_request_argument",  # the arguments against each (#6019)
         "meeting_reading_mention",  # what each turn mentions (#3264)
         "meeting_reading_vote",

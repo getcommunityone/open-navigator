@@ -4,71 +4,56 @@ branch: claude/lucid-rubin-9wopzc
 title: "feat(place): show why land-use requests get approved or denied"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
-head_sha: c3dcdad453e6f8057cee69eee79d78ea6b4e4bca
-verdict: approve
+reviewer: read-only reviewer subagent and coordinator
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(place): show why land-use requests get approved or denied
 
 ## Summary
 
-Automated review (#648) for PR #6023 on `claude/lucid-rubin-9wopzc`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds the main arguments against Tuscaloosa's land-use requests to its Meetings page, with two marts, an endpoint and a docs page.
+The reviewer ran the SQL on public Tuscaloosa decisions and found no blocking problem and three to fix. All three are fixed on
+the branch. The full dbt project has not been run: no warehouse was reachable.
 
 ## Scope of Change
 
-- `api/main.py`
-- `api/routes/request_arguments.py`
-- `dbt_project/contracts/land_use_request.odcs.yaml`
-- `dbt_project/contracts/land_use_request_argument.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/dbt_project.yml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/intermediate/_schema_int_land_use_request.yml`
-- `dbt_project/models/intermediate/int_land_use_request.sql`
-- `dbt_project/models/marts/_schema_land_use_request.yml`
-- `dbt_project/models/marts/land_use_request.sql`
-- `dbt_project/models/marts/land_use_request_argument.sql`
-- `dbt_project/seeds/_schema_request_argument.yml`
-- `dbt_project/seeds/request_argument.csv`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `tests/test_api_request_arguments.py`
-- `web_app/src/api/requestArguments.ts`
-- `web_app/src/components/place/RequestArguments.test.tsx`
-- `web_app/src/components/place/RequestArguments.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/town/TownSections.tsx`
-- `web_docs/docs/development/data-contracts.md`
-- `web_docs/docs/development/request-arguments.md`
+- Areas touched: api / web_app / web_docs / dbt_project / packages (hosting)
+- Range reviewed: `origin/main...c3dcdad`, then the fixes by the coordinator
 
 ## CI Status
 
-See the PR checks on `c3dcdad453e6`.
+See the PR checks. `PR conventions` fails on the branch name only: this cloud session was given `claude/lucid-rubin-9wopzc`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets, fabricated data, destructive changes: clean.
+- Personal data: clean. The objection text stays in the intermediate model; headlines are redacted by the API.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Each count says what it is out of, and the number of approvals with no objection on record is shown.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### Should fix (all fixed)
 
-None from automated heuristics.
+1. Commission votes recorded as "Recommended for approval" were dropped while recommended denials counted. The outcome rule is now the
+   macro `land_use_request_outcome`, with examples as a test. Tuscaloosa went from 127 to 133 approvals.
+2. The SQL rules had no tests. Added outcome examples, pattern examples and the 63 hand-labelled requests.
+3. The docs didn't say that both tables are held back from the public site. They do now; publishing is the owner's call.
 
-### 🔵 Nit (Minor)
+### Nits
 
-None from automated heuristics.
+- Fixed: bare "driveway" and "covered parking" no longer count as traffic or parking.
+- Fixed: arguments past the first five are behind "Show more"; they were hidden.
+- Fixed: the endpoint has an OpenTelemetry span.
+- Open: the heading says "why", while the list holds arguments against only. The ⓘ says the counts don't show what caused a result.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
