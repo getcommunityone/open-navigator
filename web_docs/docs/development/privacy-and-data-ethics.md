@@ -198,6 +198,9 @@ vacating an alley keeps its words. The dbt macro below doesn't mask alleys; the 
   the meeting comparison and document gaps, `/api/decision/*`, `/api/decisions`, `/api/lenses`, `/api/chat/meetings`,
   `/api/organizations/{id}` and `/api/short-term-rentals/companies`. `tests/test_privacy_redaction_api.py` fails when
   one of these returns without it, or when its response model has a text field the step doesn't cover.
+- An Open Publica transcript on the meeting page is filtered once, as one text, with what both `event_documents` and Open
+  Publica know of the place (`core_lib.privacy.served.redact_cues`, #5911). A school district known only by its type gets the
+  school rules, so a student's first name is hidden there too.
 - **Copies of a record's words** (#5551): the weekly edition (`/api/editions/{id}/{week}`), the weekly email and the topic
   alerts by email, text and bell (`core_lib.notify`), the money lens (`/api/money-flow`), local legislation on its page
   and in search, and past weekly editions in search. Text is filtered before it is cut to fit or its matched words are
