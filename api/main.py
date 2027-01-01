@@ -60,7 +60,7 @@ from core_lib.redact import install_access_log_redaction, redact_locations
 
 install_access_log_redaction()
 
-from api.version import app_version
+from api.version import app_version, code_fingerprint
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -251,6 +251,8 @@ app.add_middleware(
     stamp_file=_version_stamp,
     on_init=register_response_cache_middleware,
     on_version_change=clear_inner_caches,
+    # #6001: answers saved on disk outlive a restart; those the old code made are not served by the new code.
+    code_version=code_fingerprint(),
 )
 
 rate_limit_config = RateLimitConfig.from_env(
