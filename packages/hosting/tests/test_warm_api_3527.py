@@ -1,6 +1,8 @@
 """#3527: the post-rebuild warm-up's path list and report."""
 
+import re
 import urllib.error
+from pathlib import Path
 
 import pytest
 from hosting import warm_api
@@ -22,6 +24,15 @@ def test_paths_cover_every_tier1_topic_by_slug_and_id():
         assert f"/api/topics/{tid}/states?quotes_per_state=3" in paths
     assert len(paths) == len(set(paths))
     assert all(p.startswith("/api/") for p in paths)
+
+
+def test_the_warmed_reels_lists_ask_for_the_kinds_our_pages_ask_for_5947():
+    """A stored answer is kept by its full address, so warming other kinds would warm an answer no page asks for."""
+    source = Path(__file__).parents[3] / "web_app/src/api/reels.ts"
+    line = re.search(r"export const REEL_KINDS.* = \[(.*)\]", source.read_text(encoding="utf-8"))
+    kinds = ",".join(re.findall(r"'(\w+)'", line.group(1)))
+    warmed = [p for p in warm_api.SHARED_PATHS if p.startswith("/api/reels")]
+    assert warmed == [f"/api/reels?kinds={kinds}&limit=12&offset=0", f"/api/reels/overview?kinds={kinds}"]
 
 
 def test_warm_calls_each_path_once_in_order_and_reports_status():

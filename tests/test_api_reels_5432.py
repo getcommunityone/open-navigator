@@ -403,6 +403,7 @@ class _CappedPool(_Conn):
         ("", {}),
         ("", {"topic": "zoning", "place": "testville_0100000"}),
         ("", {"q": "sidewalk"}),
+        ("", {"kinds": "viral", "viral_category": "humor_unusual", "topic": "zoning"}),
         ("", {"block": "011250101001002", "fallback": "true"}),
         ("/overview", {}),
         ("/meetings/7", {}),
@@ -435,3 +436,6 @@ def test_a_readers_own_list_of_places_is_never_stored_5947(monkeypatch) -> None:
     conn = _Conn([_row()], total=1)
     assert _get(monkeypatch, conn, place=["a_1", "b_2"]).headers["cache-control"] == "no-store"
     assert "cache-control" not in _get(monkeypatch, conn, place="a_1").headers
+    viral = {"kinds": "viral", "viral_category": "humor_unusual"}
+    assert _get(monkeypatch, conn, place=["a_1", "b_2"], **viral).headers["cache-control"] == "no-store"
+    assert "cache-control" not in _get(monkeypatch, conn, **viral).headers
