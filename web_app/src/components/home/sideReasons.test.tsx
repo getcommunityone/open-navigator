@@ -102,6 +102,7 @@ describe('sideReasonsView', () => {
     expect(html).not.toContain('data-question-kind=')
     expect(html).not.toContain('Project / decision')
     expect(html).not.toContain('General topic question')
+    expect(html).not.toContain('gave no reason.')
     const visible = html.replace(/<[^>]+>/g, ' ')
     expect(visible).not.toMatch(/\bframes?\b/i)
 

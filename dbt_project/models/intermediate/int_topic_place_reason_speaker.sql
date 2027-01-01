@@ -16,8 +16,10 @@
       * reason_key: the reason_id, or 'other' (a reason not on the list), or 'no_reason_given' (the speaker took the side
         in that meeting and none of their tagged sides on the question gave a reason). Off-topic tags are left out.
       * decision_context (#5982): 'vote' when the meeting has a recorded vote on the topic in meeting_reading_vote
-        (excluding no_vote / unclear; also matching local-taxation votes to jobs-and-workforce via topic_question),
-        else 'discussion'. Appended at column 24 so CREATE OR REPLACE VIEW keeps columns 1–23 intact.
+        (excluding no_vote / unclear; matches either the question slug's prefix topic or the parent topic it sits under,
+        so cross-topic questions like local-taxation.abatement and water-fluoridation.p1-fluoridate match directly
+        without leaking votes onto sibling questions), else 'discussion'. Appended at column 24 so CREATE OR REPLACE VIEW
+        keeps columns 1–23 intact.
 
     cause and moral_evaluation (#3595) come from meeting_reading_side_reason, already limited there to sides whose main
     evidence quote is served. Covers public and official speakers' for and against sides on topic_question questions.
@@ -31,13 +33,6 @@ with places as (
 voted_topic_meetings as (
     select distinct v.video_id, v.topic_id as topic_id
     from {{ ref('meeting_reading_vote') }} as v
-    where v.topic_id is not null
-      and coalesce(v.derived_outcome, 'no_vote') not in ('no_vote', 'unclear')
-    union
-    select distinct v.video_id, qm.topic_id as topic_id
-    from {{ ref('meeting_reading_vote') }} as v
-    join {{ ref('civicsearch_topic') }} as t on t.topic_id = v.topic_id
-    join {{ ref('topic_question') }} as qm on split_part(qm.proposition_slug, '.', 1) = t.query_id
     where v.topic_id is not null
       and coalesce(v.derived_outcome, 'no_vote') not in ('no_vote', 'unclear')
 ),

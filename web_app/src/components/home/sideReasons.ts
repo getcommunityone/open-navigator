@@ -223,7 +223,9 @@ export function sideReasonsView(o: {
     `(list version ${d.reason_list_version}). Resident reasons show when ${REASON_MIN_SPEAKERS} or more residents gave them, and a person counts once per meeting. ` +
     `Against: ${peopleWord(none.against)} gave no reason and ${peopleWord(other.against)} gave one not on the list. ` +
     `For: ${peopleWord(none.for)} gave no reason and ${peopleWord(other.for)} gave one not on the list. ` +
-    'Meetings with a recorded vote on the topic (decisions) and meetings with general discussion only are shown in separate sections. ' +
+    (hasContext
+      ? 'Meetings with a recorded vote on the topic (decisions) and meetings with general discussion only are shown in separate sections. '
+      : '') +
     'Residents, officials, and applicants (or people speaking for them) are shown on separate cards and never mixed. ' +
     "Each card's sentence is one speaker's own judgment, put in plain words and picked by a fixed rule from the people who gave that reason; " +
     "where no judgment is served it shows the reason list's words. The line under it is what that speaker said causes the problem. " +
