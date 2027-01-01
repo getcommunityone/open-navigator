@@ -40,7 +40,7 @@ clips:
     words: Eight years actually, but no study, no evidence.
 - source: https://archive.org/download/openpublica-roseville-california-civicclerk-rosevilleca-2974/civicclerk-rosevilleca-2974.mp4
   start: 2186.25
-  end: 2195.95
+  end: 2201.2
   side: for
   label: For the cameras
   who: Resident by phone
@@ -53,11 +53,17 @@ clips:
     end: 2188.42
     words: Why in the world would we ever take away
   - start: 2188.42
-    end: 2193.0
+    end: 2192.97
     words: a legitimate tool like ALPR and PTZ technology
-  - start: 2193.4
-    end: 2195.9
-    words: that is available in the marketplace that helps us.
+  - start: 2192.97
+    end: 2195.35
+    words: that is available in the marketplace
+  - start: 2195.35
+    end: 2197.6
+    words: that helps our law enforcement officers
+  - start: 2197.6
+    end: 2201.1
+    words: solve crimes and keep our community safe?
 local:
   title: In Roseville, CA
   note: What residents told the council
@@ -67,7 +73,7 @@ local:
     quote: …helps our law enforcement officers solve crimes and keep our community safe
     who: Resident, Nov 4, 2026
     source: https://archive.org/download/openpublica-roseville-california-civicclerk-rosevilleca-2974/civicclerk-rosevilleca-2974.mp4
-    second: 2182.6
+    second: 2195.3
   against:
     label: Against
     reason: Searches without a warrant
@@ -99,6 +105,7 @@ closing:
   question: What's your town saying about plate cameras?
 sources:
 - https://archive.org/details/openpublica-roseville-california-civicclerk-rosevilleca-2975
+- https://archive.org/details/openpublica-roseville-california-civicclerk-rosevilleca-2974
 - https://www.youtube.com/watch?v=tUU8uqfTKzY
 - https://www.youtube.com/watch?v=Oy_SOzr-bFo
 - /api/topics/100004/question-readings on 2027-01-01 (license-plate-readers.q-cameras, 1,293 meetings read)
