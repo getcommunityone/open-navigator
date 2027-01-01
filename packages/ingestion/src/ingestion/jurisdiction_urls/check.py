@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
+import html
 import re
 import time
 from collections import Counter, defaultdict
@@ -131,9 +133,65 @@ NO_ADDRESS = re.compile(
 )
 
 
+GOVERNMENT_HOST = re.compile(r"(?:\.gov|\.mil|\.[a-z]{2}\.us)$")
+
+# What a page says about itself once somebody else owns the address. Read in the title and description only, so a council
+# page that mentions a casino passes. Most takeovers are Indonesian gambling pages: togel, slot gacor, situs judi.
+TAKEN_OVER = {
+    "gambling": re.compile(
+        r"\b(?:togel|toto ?(?:slot|macau|4d)|slot ?(?:online|gacor|demo|dana|qris)|slot88|gacor|situs|judi|bandar|maxwin|"
+        r"sbobet|(?:online|crypto|live) casino|casino (?:online|bonus|games|sites?)|sportsbook|betting|poker online|"
+        r"baccarat|nh[aà] c[aá]i|c[aá] c[uư][oợ]c|카지노|토토)\b",
+        re.IGNORECASE,
+    ),
+    "adult": re.compile(r"\b(?:porn\w*|xxx|escorts?|sex (?:cams?|videos?|toys?)|onlyfans|hentai)\b", re.IGNORECASE),
+    "pharmacy or loans": re.compile(r"\b(?:viagra|cialis|payday loans?|online pharmacy)\b", re.IGNORECASE),
+    "domain for sale": re.compile(
+        r"\bdomain(?: name)? (?:is |may be )?(?:for sale|available|expired|parked|parking)\b|\bbuy this domain\b|"
+        r"\bparked (?:domain|page)\b|\bhugedomains\b|\bthis domain\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def page_words(page: str) -> tuple[str, str]:
+    """A page's title and description."""
+
+    def clean(found: re.Match | None) -> str:
+        return " ".join(html.unescape(found[1]).split()) if found else ""
+
+    title = clean(re.search(r"<title[^>]*>(.*?)</title>", page, re.IGNORECASE | re.DOTALL))
+    about = ""
+    for tag in re.findall(r"<meta\b[^>]*>", page, re.IGNORECASE):
+        if re.search(r"""name\s*=\s*["']?description\b""", tag, re.IGNORECASE):
+            about = clean(re.search(r"""content\s*=\s*["']([^"']*)""", tag, re.IGNORECASE))
+            break
+    return title, about
+
+
+def taken_over(page: str) -> str | None:
+    """Why this page can't be a government's, or None."""
+    title, about = page_words(page)
+    words = f"{title} {about}"
+    for why, pattern in TAKEN_OVER.items():
+        if pattern.search(words):
+            return why
+    letters = [c for c in title if c.isalpha()]
+    if len(letters) > 5 and sum(ord(c) > 0x2FF for c in letters) > len(letters) / 2:
+        return "title in another alphabet"
+    return None
+
+
 class UrlChecker:
-    def __init__(self, client: httpx.AsyncClient, throttle: HostThrottle | None = None):
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        throttle: HostThrottle | None = None,
+        read_page: bool = False,
+    ):
         self.client = client
+        self.read_page = read_page
+        self.titles: dict[tuple[str, str], str] = {}
         self.throttle = throttle or HostThrottle()
         self._robots: dict[str, RobotFileParser | None] = {}
         self.blocked: dict[str, int] = {}
@@ -183,12 +241,22 @@ class UrlChecker:
             if rp is not None and not rp.can_fetch(ROBOTS_TOKEN, cand.url):
                 return result(None, None, "robots")
             try:
-                resp = await self._request("HEAD", cand.url)
-                if resp.status_code in (403, 405, 501) or resp.status_code >= 500:
+                method = "GET" if self.read_page else "HEAD"
+                resp = await self._request(method, cand.url)
+                if method == "HEAD" and (
+                    resp.status_code in (403, 405, 501) or resp.status_code >= 500
+                ):
                     resp = await self._request("GET", cand.url)
                 if resp.status_code in BLOCK_STATUSES:
                     self.blocked[host] = resp.status_code
-                return result(resp.status_code, str(resp.url))
+                why = None
+                if self.read_page and resp.is_success:
+                    self.titles[(cand.jurisdiction_id, cand.url)] = page_words(resp.text)[0]
+                    if not GOVERNMENT_HOST.search(host_of(str(resp.url))):
+                        why = taken_over(resp.text)
+                return result(
+                    resp.status_code, str(resp.url), f"taken_over: {why}" if why else None
+                )
             except httpx.TimeoutException:
                 return result(error="timeout")
             except httpx.HTTPError as exc:
@@ -211,13 +279,15 @@ async def run_checks(
     on_batch=None,
     batch_size: int = 200,
     throttle: HostThrottle | None = None,
+    checker: UrlChecker | None = None,
+    hosts: int = MAX_CONCURRENT_HOSTS,
 ) -> list[CheckResult]:
-    """Check candidates: hosts run concurrently (<= 8), each host strictly serial."""
-    checker = UrlChecker(client, throttle)
+    """Check candidates: different hosts run concurrently, each host strictly serial."""
+    checker = checker or UrlChecker(client, throttle)
     by_host: dict[str, list[Candidate]] = defaultdict(list)
     for c in candidates:
         by_host[host_of(c.url)].append(c)
-    sem = asyncio.Semaphore(MAX_CONCURRENT_HOSTS)
+    sem = asyncio.Semaphore(hosts)
     results: list[CheckResult] = []
     pending: list[CheckResult] = []
 
@@ -243,6 +313,11 @@ async def run_checks(
 def site_of(url: str) -> str:
     """The host without ``www.``: ``http://www.nola.gov`` and ``https://nola.gov`` are one site."""
     return host_of(url).removeprefix("www.")
+
+
+def bare(url: str) -> str:
+    """An address as compared with another: no scheme, ``www.`` or closing slash, lower case."""
+    return re.sub(r"^https?://(www\.)?|/+$", "", url.lower())
 
 
 def several_sites(
@@ -352,6 +427,42 @@ def load_candidates(
     return sorted(out.values(), key=lambda c: (c.jurisdiction_id, c.url))
 
 
+def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
+    """The website each place shows, when it worked last time and isn't on a government domain.
+
+    Only these can be taken over: a .gov, .mil or state .us name can't be bought.
+    """
+    with engine.connect() as conn:
+        shown = conn.execute(
+            text(
+                "SELECT jurisdiction_id, website_url FROM public.jurisdictions "
+                "WHERE website_url IS NOT NULL ORDER BY jurisdiction_id"
+            )
+        ).all()
+        last: dict[tuple[str, str], bool] = {}
+        read: set[tuple[str, str]] = set()
+        for jid, url, works, recent in conn.execute(
+            text(
+                f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '', "
+                f"source = 'page_read' AND checked_at > now() - make_interval(days => :d) "
+                f"FROM {TABLE} WHERE coalesce(error, '') NOT IN ('robots', 'host_blocked') ORDER BY checked_at"
+            ),
+            {"d": resume_days or 0},
+        ):
+            key = (jid, bare(url))
+            last[key] = bool(works)
+            if recent:
+                read.add(key)
+    return [
+        Candidate(jid, normalize_url(url), "page_read")
+        for jid, url in shown
+        if last.get((jid, bare(url)))
+        and (jid, bare(url)) not in read
+        and normalize_url(url)
+        and not GOVERNMENT_HOST.search(host_of(normalize_url(url)))
+    ]
+
+
 def load_no_address(engine) -> set[tuple[str, str]]:
     """(place, address) pairs whose last check found no such host."""
     with engine.connect() as conn:
@@ -413,9 +524,12 @@ async def amain(args: argparse.Namespace) -> None:
     if not args.dry_run:
         ensure_table(engine)
     # With --several-sites, sites are counted before the ones already checked are dropped.
-    cands = load_candidates(
-        engine, args.states, None if args.several_sites else args.resume
-    )
+    if args.read_page:
+        cands = load_pages_to_read(engine, args.resume)
+    else:
+        cands = load_candidates(
+            engine, args.states, None if args.several_sites else args.resume
+        )
     if args.several_sites:
         recordings = load_recordings(engine)
         cands = several_sites(cands, recordings)
@@ -444,7 +558,15 @@ async def amain(args: argparse.Namespace) -> None:
         limits=httpx.Limits(max_connections=32),
     ) as client:
         on_batch = None if args.dry_run else (lambda rows: write_batch(engine, rows))
-        results = await run_checks(cands, client, on_batch)
+        checker = UrlChecker(client, read_page=args.read_page)
+        results = await run_checks(cands, client, on_batch, checker=checker, hosts=args.hosts)
+    if args.titles:
+        with args.titles.open("w", newline="") as f:
+            out = csv.writer(f)
+            out.writerow(["jurisdiction_id", "url", "status_code", "final_url", "error", "title"])
+            for r in results:
+                title = checker.titles.get((r.jurisdiction_id, r.url), "")
+                out.writerow([r.jurisdiction_id, r.url, r.status_code, r.final_url, r.error, title])
     logger.success(
         "Checked {:,} URLs{}: {}",
         len(results),
@@ -474,6 +596,14 @@ def main(argv: list[str] | None = None) -> None:
         help="only addresses whose last check found no such host",
     )
     p.add_argument(
+        "--read-page",
+        action="store_true",
+        help="open the website each place shows, when it isn't on a government domain, and record a takeover as a failure",
+    )
+    p.add_argument("--hosts", type=int, choices=range(1, 17), default=MAX_CONCURRENT_HOSTS, metavar="1-16",
+                   help="how many different hosts to ask at once (default 8); one request at a time each")
+    p.add_argument("--titles", type=Path, metavar="FILE", help="with --read-page: save each page's title as CSV")
+    p.add_argument(
         "--resume",
         type=int,
         nargs="?",
@@ -483,6 +613,10 @@ def main(argv: list[str] | None = None) -> None:
         help="skip (jurisdiction_id, url) checked in the last DAYS (default 30)",
     )
     args = p.parse_args(argv)
+    if args.read_page and (args.states or args.several_sites or args.no_address):
+        p.error("--read-page picks its own addresses: don't use it with --states, --several-sites or --no-address")
+    if args.titles and not args.read_page:
+        p.error("--titles needs --read-page")
     load_dotenv(Path(__file__).resolve().parents[5] / ".env")
     asyncio.run(amain(args))
 

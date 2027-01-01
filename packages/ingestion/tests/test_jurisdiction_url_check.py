@@ -189,3 +189,40 @@ def test_several_sites_takes_places_with_more_than_one_site_most_recordings_firs
         ("quiet", "https://a.gov"),
         ("quiet", "https://b.org"),
     ]
+
+
+def _page(title, about=""):
+    return f'<html><head><title>{title}</title><meta name="description" content="{about}"></head><body>x</body></html>'
+
+
+def test_a_site_somebody_else_took_over_fails_the_check():
+    """Every page here is made up."""
+    pages = {
+        "town.org": _page("Situs Slot Online &amp; Togel"),
+        "parked.com": _page("parked.com", "This domain may be for sale"),
+        "casinotown.org": _page("City of Casinotown", "Meetings, permits and casino district parking"),
+    }
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, html=pages[req.url.host])
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            checker = c.UrlChecker(client, _fast(), read_page=True)
+            cands = [c.Candidate(h, f"https://{h}", "page_read") for h in pages]
+            return await c.run_checks(cands, client, checker=checker), checker.titles
+
+    results, titles = asyncio.run(go())
+    assert {r.jurisdiction_id: r.error for r in results} == {
+        "town.org": "taken_over: gambling",
+        "parked.com": "taken_over: domain for sale",
+        "casinotown.org": None,
+    }
+    assert titles[("town.org", "https://town.org")] == "Situs Slot Online & Togel"
+
+
+def test_only_a_title_mostly_in_another_alphabet_is_flagged():
+    assert c.taken_over(_page("Городской портал новостей")) == "title in another alphabet"
+    assert c.taken_over(_page("Doña Ana County · Cañon City")) is None

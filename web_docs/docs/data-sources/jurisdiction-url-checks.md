@@ -16,7 +16,15 @@ or a breakage shows up over time. Tracked in #2537.
 python -m ingestion.jurisdiction_urls.check --states AL --limit 200
 python -m ingestion.jurisdiction_urls.check --dry-run            # check, write nothing
 python -m ingestion.jurisdiction_urls.check --resume 30          # skip URLs checked in the last 30 days
+python -m ingestion.jurisdiction_urls.check --read-page --resume 30 --hosts 16 --titles titles.csv
 ```
+
+**`--read-page` finds sites somebody else took over.** A lapsed town address can be bought, and one we linked to had become
+a gambling page (#5976). This opens the website each place shows when it worked last time and isn't on a `.gov`, `.mil` or
+state `.us` name, which can't be bought. It reads the page's title and description, never the rest. A gambling, adult,
+pharmacy or for-sale page is recorded with `error = 'taken_over: <why>'`, so it counts as a failed check and the address is
+dropped at the next build. About 5,800 sites take an hour or less. `--titles` saves each title, so a person can look for
+pages that name another place.
 
 Code: `packages/ingestion/src/ingestion/jurisdiction_urls/check.py`.
 
@@ -28,6 +36,7 @@ Read-only SELECTs on the warehouse, de-duplicated per (`jurisdiction_id`, URL):
 | --- | --- |
 | `jurisdictions` | `public.jurisdictions.website_url` |
 | `gsa`, `league`, `naco`, `nces_directory`, `uscm`, `wikidata`, `override` | `intermediate.int_jurisdiction_websites` (its `website_source`) |
+| `page_read` | `public.jurisdictions.website_url`, read by `--read-page` |
 | `tml` | `bronze.bronze_tml_city.website_url` (#2520) |
 | `civicpatch` | `bronze.bronze_officials_civicpatch_organization.jurisdiction_website` (#2480) |
 
@@ -46,7 +55,7 @@ truncated). One row per (`jurisdiction_id`, `url`, `checked_at`) (the primary ke
 | `checked_at` | timestamptz | When the check ran |
 | `status_code` | integer | Final HTTP status; null when no response |
 | `final_url` | text | URL after redirects (a differing value means the site moved) |
-| `error` | text | `timeout`, a network error, `robots` (disallowed, not fetched) or `host_blocked` |
+| `error` | text | `timeout`, a network error, `robots` (disallowed, not fetched), `host_blocked`, or `taken_over: <why>` |
 | `source` | text | Which candidate source supplied the URL |
 
 ## Politeness
@@ -56,7 +65,7 @@ Follows AGENTS.md, "Scraping".
 - Identifies as `open-navigator/1.0 (civic data; +https://www.communityone.com)`.
 - Fetches and honours each host's `robots.txt` (cached per host); a disallowed URL is recorded with `error = 'robots'` and not fetched.
 - HEAD first, GET when HEAD returns 403, 405, 501 or a 5xx; follows redirects; 15 second timeout.
-- At most one request in flight per host and at least 2 seconds between requests to the same host. Different hosts run concurrently (8 at a time).
+- At most one request in flight per host and at least 2 seconds between requests to the same host. Different hosts run concurrently (8 at a time, or up to 16 with `--hosts`).
 - A 403 or 429 from a host is recorded and the checker makes no further requests to that host in the run (the rest are recorded as `host_blocked`).
 
 ## In dbt
