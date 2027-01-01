@@ -5,7 +5,7 @@ title: "feat(reels): clips from council videos on a city's own meeting portal (#
 author: jcbowyer
 reviewed_at: 2027-01-01
 reviewer: github-actions
-head_sha: afa4440422951edafa1fe32036d205f646d56bbe
+head_sha: e810581931241362a14c5c277c409800d7a311c0
 verdict: approve
 ---
 
@@ -23,6 +23,8 @@ Automated review (#648) for PR #5990 on `feat/5988-portal-reels`. Heuristic rubr
 - `dbt_project/models/intermediate/_schema_int_reel_topic_clip.yml`
 - `dbt_project/models/intermediate/int_reel_topic_clip.sql`
 - `dbt_project/models/intermediate/int_topic_busiest_minute.sql`
+- `pull_requests/pr-5990-review.md`
+- `tests/db/test_screen_reel_minutes_sql_5743.py`
 - `tests/test_api_reels_5432.py`
 - `tests/test_api_reels_file_clips_5702.py`
 - `web_app/src/components/reels/FileReelPlayer.tsx`
@@ -33,7 +35,7 @@ Automated review (#648) for PR #5990 on `feat/5988-portal-reels`. Heuristic rubr
 
 ## CI Status
 
-See the PR checks on `afa444042295`.
+See the PR checks on `e81058193124`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
