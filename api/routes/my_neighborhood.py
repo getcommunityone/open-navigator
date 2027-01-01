@@ -13,10 +13,10 @@ field for an address. Logs and spans hold neither the user nor the area (``priva
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, get_args
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,6 +27,7 @@ from api.routes.governing_body import Body
 from api.routes.near_home import (
     LEFT_OUT_NEIGHBORHOOD,
     RADIUS_MILES,
+    Kind,
     NearHome,
     collect_around,
 )
@@ -93,10 +94,39 @@ def _body(row: Any, prefix: str) -> Body | None:
     )
 
 
+_VALID_KINDS: tuple[Kind, ...] = get_args(Kind)
+
+
+def _parse_kinds(raw: str | None) -> list[Kind] | None:
+    """Parse optional ``?kinds=``: None = all kinds, 'none' = empty list, else validated subset."""
+    if raw is None:
+        return None
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    if not parts:
+        raise HTTPException(status_code=422, detail="kinds must name at least one kind or 'none'.")
+    if parts == ["none"]:
+        return []
+    invalid = [p for p in parts if p not in _VALID_KINDS]
+    if invalid:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown kind(s): {', '.join(invalid)}. Valid: {', '.join(_VALID_KINDS)}, none.",
+        )
+    return [k for k in _VALID_KINDS if k in parts]
+
+
 @router.get("", response_model=Neighborhood)
-async def get_neighborhood(response: Response, current_user: User = Depends(require_auth)) -> Neighborhood:
+async def get_neighborhood(
+    response: Response,
+    kinds: str | None = Query(
+        None,
+        description="Optional comma-separated kinds to load (e.g. 'decision') or 'none' for area+governing only.",
+    ),
+    current_user: User = Depends(require_auth),
+) -> Neighborhood:
     """The area the reader follows, with what our records hold around its middle."""
     response.headers["Cache-Control"] = NO_STORE
+    chosen_kinds = _parse_kinds(kinds)
     with tracer.start_as_current_span("my-neighborhood.get") as span:
         try:
             pool = await get_db_pool()
@@ -122,7 +152,8 @@ async def get_neighborhood(response: Response, current_user: User = Depends(requ
             county=_body(area, "county"),
             left_out=LEFT_OUT_NEIGHBORHOOD,
         )
-        await collect_around(near, float(area["latitude"]), float(area["longitude"]), miles)
+        if chosen_kinds is None or chosen_kinds:
+            await collect_around(near, float(area["latitude"]), float(area["longitude"]), miles, kinds=chosen_kinds)
         return Neighborhood(following=True, block_group_geoid=geoid, near=near)
 
 

@@ -12,6 +12,7 @@ the narrower levels leave out; and an ``unavailable`` kind couldn't be read, whi
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from typing import Annotated, Any, Literal, get_args
 
@@ -24,6 +25,7 @@ from api.content_safety import is_unsafe
 from api.routes.near_home import web_link
 from api.routes.reels_near import area_codes, digits
 from api.routes.search_postgres import get_db_pool
+from api.ttl_cache import cached_call
 
 router = APIRouter(prefix="/my-block", tags=["my-block"])
 tracer = trace.get_tracer(__name__)
@@ -96,8 +98,10 @@ class MyBlockRequest(BaseModel):
     level: Level | None = None
     kinds: list[Kind] = Field(default=list(KINDS), min_length=1)
     since: date | None = Field(None, description="Crashes are filtered by whole month. Other kinds have no date: see undated.")
-    #: How many of each kind are listed.
-    limit: int = Field(5, ge=1, le=500)
+    #: How many of each kind are listed. 0 returns counts only.
+    limit: int = Field(5, ge=0, le=500)
+    #: When false and ``level`` is set, only count that requested level.
+    counts_all_levels: bool = Field(True, description="When false and level is set, only count the requested level.")
 
     @model_validator(mode="after")
     def _one_area(self) -> MyBlockRequest:
@@ -197,53 +201,116 @@ async def my_block(body: MyBlockRequest, response: Response) -> MyBlock:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 areas = {level: code for level, code in await area_codes(conn, body) if level != "block"}
-                answer.levels = [MyBlockLevel(level=level) for level in areas]
-                for table in asked:
-                    try:
-                        read: list[tuple[MyBlockLevel, list[Any]]] = []
-                        for lv in answer.levels:
-                            if not (kinds := here(table, lv.level)):
-                                continue
-                            sql = (_PLACE_COUNT if table == "nearby" else _OUTDOOR_COUNT).format(where=_WHERE[lv.level])
-                            args = [areas[lv.level], kinds, *([body.since] if table == "nearby" else [])]
-                            read.append((lv, await conn.fetch(sql, *args)))
-                    except Exception as exc:  # noqa: BLE001 - one table missing leaves the other's answer
-                        unread(table, exc)
-                        continue
-                    for lv, rows in read:
-                        lv.counts.update({k: 0 for k in here(table, lv.level)})
-                        lv.counts.update({r["kind"]: int(r["total"]) for r in rows})
-                        if table == "nearby":
-                            loose = {r["kind"]: int(r["loose"]) for r in rows if r["kind"] not in WIDER_ONLY}
-                            lv.known_by_town_only = {k: n for k, n in loose.items() if n}
-                        if table == "outdoor":
-                            for r in rows:
-                                if r["kind"] == "parking" and r["with_spaces"]:
-                                    lv.parking_spaces, lv.parking_areas_with_spaces = int(r["spaces"]), int(r["with_spaces"])
-                                    lv.parking_spaces_by_permit = int(r["permit"] or 0)
-                                    lv.parking_spaces_for_customers = int(r["customers"] or 0)
-                            meters = sum(float(r["meters"] or 0) for r in rows if r["kind"] in ("bike_path", "bike_lane"))
-                            lv.bike_miles = round(meters / METERS_PER_MILE, 1) if meters else None
-                if "crash" in asked["nearby"]:
-                    try:
+            target_levels: list[Level] = (
+                [body.level]
+                if (not body.counts_all_levels and body.level is not None and body.level in areas)
+                else list(areas)
+            )
+            answer.levels = [MyBlockLevel(level=level) for level in target_levels]
+
+            async def _fetch_count(table: str, lv: MyBlockLevel, kinds: list[str]) -> tuple[str, MyBlockLevel, Any]:
+                sql = (_PLACE_COUNT if table == "nearby" else _OUTDOOR_COUNT).format(where=_WHERE[lv.level])
+                args = [areas[lv.level], kinds, *([body.since] if table == "nearby" else [])]
+                async with pool.acquire() as conn:
+                    return table, lv, await conn.fetch(sql, *args)
+
+            count_tasks = [
+                _fetch_count(table, lv, kinds)
+                for table in asked
+                for lv in answer.levels
+                if (kinds := here(table, lv.level))
+            ]
+
+            async def _read_crash_span() -> tuple[str, str] | None:
+                async def _query() -> tuple[str, str] | None:
+                    async with pool.acquire() as conn:
                         span_row = await conn.fetchrow(_SPAN_SQL)
-                        if span_row and span_row["newest"]:
-                            answer.newest["crash"], answer.oldest["crash"] = span_row["newest"].isoformat(), span_row["oldest"].isoformat()
-                    except Exception as exc:  # noqa: BLE001 - the counts stand without it
-                        logger.warning("my block: the years of the crashes could not be read ({})", type(exc).__name__)
-                answer.level = body.level or next((lv.level for lv in answer.levels if any(lv.counts.values())), None)
-                if answer.level in areas:
-                    for table in asked:
-                        if not (kinds := here(table, answer.level)):
-                            continue
-                        sql = (_PLACE_ITEMS if table == "nearby" else _OUTDOOR_ITEMS).format(where=_WHERE[answer.level])
-                        args = [areas[answer.level], kinds, *([body.since] if table == "nearby" else []), body.limit]
-                        try:
-                            rows = await conn.fetch(sql, *args)
-                        except Exception as exc:  # noqa: BLE001
-                            unread(table, exc)
-                            continue
-                        answer.items.extend(_item(r) for r in rows if not is_unsafe(r["name"]))
+                    if span_row and span_row["newest"]:
+                        return span_row["oldest"].isoformat(), span_row["newest"].isoformat()
+                    return None
+
+                return await cached_call(("my_block", "crash_span"), 3600.0, _query)
+
+            want_span = "crash" in asked["nearby"]
+            gathered = await asyncio.gather(
+                *count_tasks,
+                *([_read_crash_span()] if want_span else []),
+                return_exceptions=True,
+            )
+            count_results = gathered[: len(count_tasks)]
+            span_result = gathered[-1] if want_span else None
+
+            failed_tables: dict[str, Exception] = {}
+            rows_by_table: dict[str, list[tuple[MyBlockLevel, list[Any]]]] = {"nearby": [], "outdoor": []}
+            for task_meta, res in zip(
+                [
+                    (table, lv)
+                    for table in asked
+                    for lv in answer.levels
+                    if here(table, lv.level)
+                ],
+                count_results,
+                strict=True,
+            ):
+                table, lv = task_meta
+                if isinstance(res, BaseException):
+                    if not isinstance(res, Exception):
+                        raise res
+                    failed_tables.setdefault(table, res)
+                    continue
+                _, _, rows = res
+                rows_by_table[table].append((lv, rows))
+
+            for table in ("nearby", "outdoor"):
+                if table in failed_tables:
+                    unread(table, failed_tables[table])
+                    continue
+                for lv, rows in rows_by_table[table]:
+                    lv.counts.update({k: 0 for k in here(table, lv.level)})
+                    lv.counts.update({r["kind"]: int(r["total"]) for r in rows})
+                    if table == "nearby":
+                        loose = {r["kind"]: int(r["loose"]) for r in rows if r["kind"] not in WIDER_ONLY}
+                        lv.known_by_town_only = {k: n for k, n in loose.items() if n}
+                    if table == "outdoor":
+                        for r in rows:
+                            if r["kind"] == "parking" and r["with_spaces"]:
+                                lv.parking_spaces, lv.parking_areas_with_spaces = int(r["spaces"]), int(r["with_spaces"])
+                                lv.parking_spaces_by_permit = int(r["permit"] or 0)
+                                lv.parking_spaces_for_customers = int(r["customers"] or 0)
+                        meters = sum(float(r["meters"] or 0) for r in rows if r["kind"] in ("bike_path", "bike_lane"))
+                        lv.bike_miles = round(meters / METERS_PER_MILE, 1) if meters else None
+
+            if want_span:
+                if isinstance(span_result, BaseException):
+                    logger.warning("my block: the years of the crashes could not be read ({})", type(span_result).__name__)
+                elif span_result:
+                    answer.oldest["crash"], answer.newest["crash"] = span_result
+
+            answer.level = body.level or next((lv.level for lv in answer.levels if any(lv.counts.values())), None)
+            if body.limit > 0 and answer.level in areas:
+                item_specs = [
+                    (table, kinds)
+                    for table in asked
+                    if (kinds := here(table, answer.level))
+                ]
+
+                async def _fetch_items(table: str, kinds: list[str]) -> list[Any]:
+                    sql = (_PLACE_ITEMS if table == "nearby" else _OUTDOOR_ITEMS).format(where=_WHERE[answer.level])
+                    args = [areas[answer.level], kinds, *([body.since] if table == "nearby" else []), body.limit]
+                    async with pool.acquire() as conn:
+                        return await conn.fetch(sql, *args)
+
+                item_results = await asyncio.gather(
+                    *(_fetch_items(table, kinds) for table, kinds in item_specs),
+                    return_exceptions=True,
+                )
+                for (table, _), res in zip(item_specs, item_results, strict=True):
+                    if isinstance(res, BaseException):
+                        if not isinstance(res, Exception):
+                            raise res
+                        unread(table, res)
+                        continue
+                    answer.items.extend(_item(r) for r in res if not is_unsafe(r["name"]))
         except Exception as exc:  # noqa: BLE001 - the reader gets an "unavailable" answer, not an error page
             logger.error("my block failed: {}", type(exc).__name__)
             span.set_attribute("my_block.failed", type(exc).__name__)

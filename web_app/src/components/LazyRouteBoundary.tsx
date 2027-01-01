@@ -7,6 +7,8 @@ interface Props {
   /** The page's name as the reader knows it, e.g. "How states compare". */
   name: string
   children: ReactNode
+  /** The page's path, where one boundary holds every page (Layout): a new path clears the last page's error. */
+  resetKey?: string
 }
 
 interface State {
@@ -35,6 +37,12 @@ export default class LazyRouteBoundary extends Component<Props, State> {
     // covers an error that reaches the boundary some other way.
     if (!import.meta.env.DEV && isStaleChunkError(error) && reloadOnceForStaleDeploy(error)) {
       this.setState({ reloading: true })
+    }
+  }
+
+  componentDidUpdate(before: Props) {
+    if (this.state.failed && !this.state.reloading && before.resetKey !== this.props.resetKey) {
+      this.setState({ error: null, failed: false })
     }
   }
 

@@ -16,13 +16,14 @@ the decision's sentence as its own page serves it (#5590).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal, get_args
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, StringConstraints
@@ -36,10 +37,17 @@ from api.routes.topics import _DETAIL_SQL
 router = APIRouter(prefix="/reels", tags=["reels"])
 tracer = trace.get_tracer(__name__)
 
-ReelKind = Literal["decision", "topic"]
+ReelKind = Literal["decision", "topic", "viral"]
 REEL_KINDS: tuple[ReelKind, ...] = get_args(ReelKind)
-ReelPlayer = Literal["youtube", "file"]
-KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision and topic.")]
+ReelPlayer = Literal["youtube", "file", "vimeo"]
+VIRAL_CATEGORY_SLUGS: frozenset[str] = frozenset({
+    "challenging_officials",
+    "development_projects",
+    "humor_unusual",
+    "taxes_spending_salaries",
+    "meeting_confrontations",
+})
+KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision, topic, and viral.")]
 #: More places than a reader follows; a list this long still fits a web address.
 MOST_PLACES = 50
 PlacesParam = Annotated[
@@ -58,25 +66,34 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
     "tract": "tract_geoid",
 }
 
-# ``clip_start_seconds`` came with #5591 and ``discussion_end_seconds`` with #5949. Read through the row's JSON they are null, not an error, where the table was built before.
+# ``clip_start_seconds`` came with #5591, ``discussion_end_seconds`` with #5949, and viral metadata with #5959.
+# Read through the row's JSON they are null, not an error, where the table was built before.
 _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     to_jsonb(c) ->> 'player' AS player, to_jsonb(c) ->> 'media_url' AS media_url,
     c.window_start_seconds,
     c.clip_end_seconds, to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
     to_jsonb(c) ->> 'discussion_end_seconds' AS discussion_end_seconds,
+    to_jsonb(c) ->> 'viral_category' AS viral_category,
+    to_jsonb(c) ->> 'viral_view_count' AS viral_view_count,
+    to_jsonb(c) ->> 'viral_source_url' AS viral_source_url,
+    to_jsonb(c) ->> 'viral_checked_date' AS viral_checked_date,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     (SELECT json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name)
      FROM reel_topic rt JOIN civicsearch_topic ct ON ct.topic_id = rt.topic_id WHERE rt.reel_id = c.reel_id) AS topics,
-    CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
-     ORDER BY e.extracted_at DESC LIMIT 1) END AS decision_statement,
-    CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.primary_theme FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
-     ORDER BY e.extracted_at DESC LIMIT 1) END AS primary_theme"""
+    ed.decision_statement AS decision_statement, ed.primary_theme AS primary_theme"""
+_DECISION_LATERAL = """ LEFT JOIN LATERAL (
+        SELECT e.decision_statement, e.primary_theme FROM event_decision e
+        WHERE c.event_decision_id IS NOT NULL AND e.event_decision_id = c.event_decision_id
+        ORDER BY e.extracted_at DESC LIMIT 1
+    ) ed ON true"""
 _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 # Every meeting's first clip, newest meeting first, then every meeting's second clip, and so on.
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id"
 # The same with topic clips in the list: every decision first, so Reels opens on something a town decided (#5761).
 _DECISIONS_FIRST_ORDER = f"(c.kind <> 'decision'), {_ALL_ORDER}"
+# Within viral clips alone: highest reported view count first, then newest meeting (#5959).
+_VIRAL_ORDER = "COALESCE((to_jsonb(c) ->> 'viral_view_count')::bigint, 0) DESC, c.meeting_date DESC NULLS LAST, c.reel_id"
 # Within one topic, place, theme, or Census area: the newest meetings' clips.
 _FILTERED_ORDER = "c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.reel_id"
 # Within one meeting: as it happened, like the Topic map's timeline.
@@ -115,6 +132,7 @@ def _queries(
     words: Sequence[str] = (),
     since: date | None = None,
     area: tuple[str, str] | None = None,
+    viral_category: str | None = None,
 ) -> tuple[str, str, list[Any]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
     ``newest`` asks for the newest meetings first with no filter, as a search does. ``words`` are the search's: they only narrow
@@ -160,6 +178,9 @@ def _queries(
             "EXISTS (SELECT 1 FROM reel_area a WHERE a.reel_id = c.reel_id "
             f"AND a.level = ${len(params) - 1}::text AND a.area_key = ${len(params)}::text)"
         )
+    if viral_category is not None:
+        params.append(viral_category)
+        where.append(f"c.viral_category = ${len(params)}::text")
     # ``kinds`` is bound last and is not a choice of the reader's for the order: with no other filter it stays the default one.
     filtered = bool(params) or newest
     params.append(list(kinds))
@@ -175,7 +196,17 @@ def _queries(
                 f" OR c.reel_id IN (SELECT x.reel_id FROM reel_topic x JOIN civicsearch_topic ct ON ct.topic_id = x.topic_id WHERE ct.name ILIKE ${p}::text))"
             )
     body = f"FROM {source} WHERE {' AND '.join(where)}"
-    order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if filtered else _DECISIONS_FIRST_ORDER if "topic" in kinds else _ALL_ORDER
+    order = (
+        _MEETING_ORDER
+        if meeting is not None
+        else _VIRAL_ORDER
+        if tuple(kinds) == ("viral",)
+        else _FILTERED_ORDER
+        if filtered
+        else _DECISIONS_FIRST_ORDER
+        if "topic" in kinds
+        else _ALL_ORDER
+    )
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
     if words:
         # Narrow decision rows in SQL for 2+ letter words using the already-bound params (1-letter words can match initials after redaction).
@@ -205,6 +236,10 @@ SELECT c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     c.window_start_seconds,
     c.clip_end_seconds, cj.j ->> 'clip_start_seconds' AS clip_start_seconds,
     cj.j ->> 'discussion_end_seconds' AS discussion_end_seconds,
+    cj.j ->> 'viral_category' AS viral_category,
+    cj.j ->> 'viral_view_count' AS viral_view_count,
+    cj.j ->> 'viral_source_url' AS viral_source_url,
+    cj.j ->> 'viral_checked_date' AS viral_checked_date,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     ta.topics, dec.decision_statement, dec.primary_theme
@@ -216,7 +251,7 @@ LEFT JOIN dec ON dec.event_decision_id = c.event_decision_id
 WHERE true{dec_filter}
 ORDER BY {order} {page}"""
         return f"SELECT count(*) {body}", items_sql, params
-    return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
+    return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} FROM {source}{_DECISION_LATERAL} WHERE {' AND '.join(where)} ORDER BY {order} {page}", params
 
 
 def one_or_all(places: Sequence[str] | None) -> str | Sequence[str] | None:
@@ -279,9 +314,9 @@ class ReelClip(WithDecisionSentence):
     #: Null when the recording has no meeting page.
     event_meeting_id: int | None
     video_id: str
-    #: ``youtube`` (YouTube embed) or ``file`` (HTML5 video for Open Publica MP4s, #5702).
+    #: ``youtube`` (YouTube embed), ``file`` (HTML5 video for Open Publica MP4s, #5702), or ``vimeo`` (Vimeo embed, #5959).
     player: ReelPlayer = "youtube"
-    #: Direct http(s) video URL for ``file`` clips; null for ``youtube`` clips.
+    #: Direct http(s) video URL for ``file`` or ``vimeo`` clips; null for ``youtube`` clips.
     media_url: str | None = None
     #: Where the page starts playing: ``reel.clip_start_seconds``, or the window's start when that is missing.
     start_seconds: float
@@ -318,6 +353,14 @@ class ReelClip(WithDecisionSentence):
     topic_mentions: int | None = None
     #: Our phrases for the topic that are said in the clip; empty on a decision clip.
     matched_phrases: list[str] = Field(default_factory=list)
+    #: Discovery category slug for ``viral`` clips (#5959); null on decision and topic clips.
+    viral_category: str | None = None
+    #: Reported view count on the linked viral post when verified (#5959).
+    viral_view_count: int | None = None
+    #: URL of the viral post or coverage backing ``viral_view_count`` (#5959).
+    viral_source_url: str | None = None
+    #: Bare ISO date string (YYYY-MM-DD) when the view count and segment were checked (#5959).
+    viral_checked_date: str | None = None
 
 
 class ReelList(BaseModel):
@@ -347,12 +390,19 @@ def parse_kinds(kinds: str) -> list[ReelKind]:
     """The ``kinds`` parameter, each kind once and in one order. Anything else, and nothing at all, is 422."""
     asked = {k.strip() for k in kinds.split(",")}
     if not asked <= set(REEL_KINDS):
-        raise HTTPException(status_code=422, detail="kinds is a comma list of decision and topic.")
+        raise HTTPException(status_code=422, detail="kinds is a comma list of decision, topic, and viral.")
     return [k for k in REEL_KINDS if k in asked]
 
 
 def _clip(r) -> ReelClip:
-    player: ReelPlayer = "file" if r.get("player") == "file" else "youtube"
+    raw_player = r.get("player")
+    player: ReelPlayer = "file" if raw_player == "file" else "vimeo" if raw_player == "vimeo" else "youtube"
+    raw_views = r.get("viral_view_count")
+    viral_view_count = int(raw_views) if raw_views not in (None, "") else None
+    raw_checked = r.get("viral_checked_date")
+    viral_checked_date = (
+        raw_checked.isoformat() if hasattr(raw_checked, "isoformat") else (str(raw_checked)[:10] if raw_checked else None)
+    )
     return ReelClip(
         reel_id=r["reel_id"],
         kind=r["kind"],
@@ -360,7 +410,7 @@ def _clip(r) -> ReelClip:
         event_meeting_id=r["event_meeting_id"],
         video_id=r["video_id"],
         player=player,
-        media_url=r.get("media_url") if player == "file" else None,
+        media_url=r.get("media_url") if player in ("file", "vimeo") else None,
         start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
         discussion_end_seconds=float(said) if (said := r.get("discussion_end_seconds")) is not None else None,
@@ -380,6 +430,10 @@ def _clip(r) -> ReelClip:
         topics=json.loads(r["topics"] or "[]"),
         topic_mentions=r["topic_mentions"],
         matched_phrases=r["matched_phrases"] or [],
+        viral_category=r.get("viral_category"),
+        viral_view_count=viral_view_count,
+        viral_source_url=r.get("viral_source_url"),
+        viral_checked_date=viral_checked_date,
     )
 
 
@@ -392,6 +446,7 @@ def add_summary(clips: Sequence[ReelClip]) -> None:
 
 @router.get("", response_model=ReelList)
 async def list_reels(
+    response: Response,
     kinds: KindsParam = "decision",
     topic: str | None = Query(None, description="Optional topic slug (query_id) or numeric id."),
     place: PlacesParam = None,
@@ -403,6 +458,10 @@ async def list_reels(
         None, ge=1, le=2_147_483_647, description="Optional event_meeting_id: that meeting's clips, in the order they happened."
     ),
     since: date | None = Query(None, description="Optional first meeting date, YYYY-MM-DD: only meetings on or after it."),
+    viral_category: str | None = Query(
+        None,
+        description="Optional viral discovery category slug (challenging_officials, development_projects, humor_unusual, taxes_spending_salaries, meeting_confrontations).",
+    ),
     q: str | None = Query(
         None,
         min_length=2,
@@ -430,6 +489,11 @@ async def list_reels(
     Census area (or several), the newest meetings' clips; with a meeting, its clips in the order they happened. A filter or
     known topic with no clips is an empty list; an unknown topic is 404."""
     asked_kinds = parse_kinds(kinds)
+    if viral_category is not None and viral_category not in VIRAL_CATEGORY_SLUGS:
+        raise HTTPException(status_code=422, detail="Unknown viral_category.")
+    # Never stored anywhere: a reader's Census area, their own list of places, or a free-text search (#5947).
+    if len(place or []) > 1 or any(x is not None for x in (block, block_group, tract, q)):
+        response.headers["Cache-Control"] = "no-store"
     geo_count = sum(x is not None for x in (block, block_group, tract))
     if geo_count > 1:
         raise HTTPException(status_code=422, detail="Pass at most one of block, block_group, or tract.")
@@ -463,30 +527,53 @@ async def list_reels(
         matched_scope: GeoScope | None = None
         try:
             pool = await get_db_pool()
-            async with pool.acquire() as conn:
-                if ref:
-                    # The lookup GET /api/topics/{ref}/status uses: slug or id, a curated topic first (#4361).
+            if ref:
+                # The lookup GET /api/topics/{ref}/status uses: slug or id, a curated topic first (#4361).
+                async with pool.acquire() as conn:
                     found = await conn.fetchrow(_DETAIL_SQL, ref)
-                    if found is None:
-                        raise HTTPException(status_code=404, detail="Unknown topic.")
-                    slug, topic_id = found["query_id"], found["topic_id"]
-                chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None, "kinds": asked_kinds, "since": since}
-                # A search reads every clip the other filters leave, and pages and counts what matches.
-                page = (limit, offset) if q is None else (None, 0)
-                with tracer.start_as_current_span("reels-list.query"):
-                    if len(steps) == 1:
-                        label, census_scope, geoid, step_place = steps[0]
-                        words = search_words(q) if q is not None else []
-                        count_sql, items_sql, params = _queries(
-                            topic_id, step_place, theme, census_scope, geoid, words=words, **chosen
-                        )
-                        total = int(await conn.fetchval(count_sql, *params) or 0) if q is None else 0
-                        rows = await conn.fetch(items_sql, *params, *page)
-                        if place is not None and total > 0 and offset == 0:
-                            first_date = await conn.fetchval(count_sql.replace("count(*)", "min(c.meeting_date)", 1), *params)
-                        if label is not None and (total > 0 or rows):
-                            matched_scope = label
-                    else:
+                if found is None:
+                    raise HTTPException(status_code=404, detail="Unknown topic.")
+                slug, topic_id = found["query_id"], found["topic_id"]
+            chosen: dict[str, Any] = {
+                "state": state,
+                "meeting": meeting,
+                "newest": q is not None,
+                "kinds": asked_kinds,
+                "since": since,
+                "viral_category": viral_category,
+            }
+            # A search reads every clip the other filters leave, and pages and counts what matches.
+            page = (limit, offset) if q is None else (None, 0)
+            # No connection is held here: each read takes its own, and one that waits for a second while holding a first
+            # can lock up the whole pool (#5947).
+            with tracer.start_as_current_span("reels-list.query"):
+                if len(steps) == 1:
+                    label, census_scope, geoid, step_place = steps[0]
+                    words = search_words(q) if q is not None else []
+                    count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, words=words, **chosen)
+                    want_first = place is not None and offset == 0 and q is None
+
+                    async def _fetch_count() -> tuple[int, date | None]:
+                        if q is not None:
+                            return 0, None
+                        async with pool.acquire() as conn:
+                            if not want_first:
+                                return int(await conn.fetchval(count_sql, *params) or 0), None
+                            r = await conn.fetchrow(
+                                count_sql.replace("count(*)", "count(*) AS total, min(c.meeting_date) AS first_date", 1), *params
+                            )
+                        t = int(r["total"] or 0) if r else 0
+                        return t, (r["first_date"] if t > 0 else None)
+
+                    async def _fetch_items() -> list:
+                        async with pool.acquire() as conn:
+                            return list(await conn.fetch(items_sql, *params, *page))
+
+                    (total, first_date), rows = await asyncio.gather(_fetch_count(), _fetch_items())
+                    if label is not None and (total > 0 or rows):
+                        matched_scope = label
+                else:
+                    async with pool.acquire() as conn:
                         for label, census_scope, geoid, step_place in steps:
                             count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, **chosen)
                             step_total = int(await conn.fetchval(count_sql, *params) or 0)

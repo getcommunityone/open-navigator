@@ -29,7 +29,20 @@ from scrapers.platforms.model import PlatformMeeting, PortalResult
 from scrapers.platforms.public_portals import BOARD_NOTE
 
 CP = "civicplus_agenda_center"
-TODAY = date.today()
+#: One fixed day for the tests and the reader, so a run that crosses midnight passes too (#5971).
+TODAY = date(2026, 6, 15)
+
+
+class _Day(date):
+    @classmethod
+    def today(cls):
+        return TODAY
+
+
+@pytest.fixture(autouse=True)
+def _one_day(monkeypatch):
+    for module in (due, run_mod):
+        monkeypatch.setattr(module, "date", _Day)
 
 
 def _target(portal: str, platform: str = "iqm2", held: str = "ok", **kw) -> PortalTarget:

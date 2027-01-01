@@ -17,6 +17,8 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
@@ -47,9 +49,23 @@ _MARKS = re.compile(
 _AREA_LABELS = ("A home in ", "An address in ")
 _ID = re.compile(r"[0-9a-f]{32}")
 _LINK = re.compile(r"/decisions/([0-9a-f]{32})\b")
-_LOOKUP_TIMEOUT_S = 0.5
+_LOOKUP_TIMEOUT_S = 1.5
 #: Above this many bytes, the JSON is read and written in a thread, so other requests go on.
 _THREAD_BYTES = 200_000
+#: Bounded LRU cache of public Census area labels keyed by event_decision_id (#5947).
+#: Never stores addresses or user data; cleared on publish via clear_inner_caches(). Each entry holds when it was read and
+#: runs out after five minutes, so a rebuild that doesn't move the data version is seen too.
+_HOME_CACHE_MAX = 4096
+_HOME_CACHE_TTL_S = 300.0
+_HOME_CACHE: OrderedDict[str, tuple[float, Home | None]] = OrderedDict()
+
+
+def clear_home_cache() -> int:
+    """Drop cached decision home area labels (tests, and after a publish)."""
+    global _HOME_CACHE
+    n = len(_HOME_CACHE)
+    _HOME_CACHE = OrderedDict()  # a new one: a read that began before this writes to the old one
+    return n
 
 #: The homes of these decisions, or None when they can't be read now.
 Lookup = Callable[[set[str]], Awaitable[Mapping[str, Home] | None]]
@@ -125,19 +141,43 @@ async def in_words(payload: Any, lookup: Lookup) -> tuple[Any, bool]:
 
 
 async def read_homes(ids: set[str]) -> Mapping[str, Home] | None:
-    """The homes of these decisions from the serving database, or None when it can't answer in time."""
+    """The homes of these decisions from the serving database (cached by decision id), or None on timeout."""
+    if not ids:
+        return {}
+    result: dict[str, Home] = {}
+    missing: set[str] = set()
+    cache, now = _HOME_CACHE, time.monotonic()
+    for dec_id in ids:
+        held = cache.get(dec_id)
+        if held is None or now - held[0] > _HOME_CACHE_TTL_S:
+            missing.add(dec_id)
+            continue
+        cache.move_to_end(dec_id)
+        if held[1] is not None:
+            result[dec_id] = held[1]
+    if not missing:
+        return result
 
     async def read() -> Mapping[str, Home]:
         from api.routes.search_postgres import get_db_pool
 
         async with (await get_db_pool()).acquire() as conn:
-            return await load_homes(conn, ids)
+            return await load_homes(conn, missing)
 
     try:
-        return await asyncio.wait_for(read(), _LOOKUP_TIMEOUT_S)
+        fetched = await asyncio.wait_for(read(), _LOOKUP_TIMEOUT_S)
     except Exception as e:  # noqa: BLE001 - the address is already out; only the area's name is missing
         logger.warning("home areas not read ({}); hidden addresses are served without an area", type(e).__name__)
         return None
+    for dec_id in missing:
+        home = fetched.get(dec_id)
+        cache[dec_id] = (now, home)
+        cache.move_to_end(dec_id)
+        if home is not None:
+            result[dec_id] = home
+    while len(cache) > _HOME_CACHE_MAX:
+        cache.popitem(last=False)
+    return result
 
 
 class HomeWordsMiddleware:

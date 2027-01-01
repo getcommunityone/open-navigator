@@ -236,3 +236,16 @@ def test_a_home_saves_its_block_group_and_tract():
     new, old = row("011250101002"), row("01125010100")
     assert (new["tract_geoid"], new["block_group_geoid"]) == ("01125010100", "011250101002")
     assert (old["tract_geoid"], old["block_group_geoid"]) == ("01125010100", None)
+
+
+def test_the_geocoded_places_are_never_a_table_no_job_rebuilds_5947():
+    """``event_place_geocoded`` joins the geocode cache this job fills, and ``event_place_home`` reads it. It is a view, so a
+    new geocode shows at once. As a table it would have to be built here first, and its protected_after_drop tag released."""
+    from pathlib import Path
+
+    from llm.mentions.referenced import nightly
+
+    model = Path(__file__).resolve().parents[3] / "dbt_project/models/marts/event_place_geocoded.sql"
+    if "materialized='view'" not in model.read_text():
+        built = nightly.HOME_MODELS
+        assert built.index("event_place_geocoded") < built.index("event_place_home")

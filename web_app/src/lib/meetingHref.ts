@@ -27,6 +27,10 @@ export function meetingPageHref(r: MeetingRef): string | undefined {
     const id = r.videoId.slice('openpublica:'.length)
     if (id) return `/meetings/openpublica/${encodeURIComponent(id)}`
   }
+  if (r.videoId?.startsWith('platform:')) {
+    const id = r.videoId.slice('platform:'.length)
+    if (id) return withT(`/meetings/platform/${encodeURIComponent(id)}`, r.startSeconds)
+  }
   const yt = [r.youtubeId, r.videoId].find((v): v is string => !!v && YT_ID.test(v)) ?? youtubeVideoId(r.url)
   return yt ? withT(`/meetings/video/${encodeURIComponent(yt)}`, r.startSeconds) : undefined
 }

@@ -16,7 +16,8 @@ describe('a served clip as a reel', () => {
     expect(reelFromClip(clip)).toEqual({
       id: 'd1', kind: 'decision', topics: [], topicMentions: null, matchedPhrases: [], meetingId: 5, videoId: 'abcdefghijk', player: 'youtube', mediaUrl: null, start: 10, end: 70, headline: 'Council approves a test item', outcome: 'Approved',
       voteYes: 4, voteNo: 0, jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL',
-      bodyName: 'City Council', date: '2026-01-02', theme: 'Zoning and Land Use', summary: 'The council approved a test item.', meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
+      bodyName: 'City Council', date: '2026-01-02', theme: 'Zoning and Land Use', summary: 'The council approved a test item.',
+      viralCategory: null, viralViewCount: null, viralSourceUrl: null, viralCheckedDate: null, meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
     })
     expect(reelFromClip(clip)!.end - reelFromClip(clip)!.start).toBe(MAX_CLIP_SECONDS)
   })

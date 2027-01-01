@@ -133,10 +133,12 @@ def test_a_search_cleans_no_sentence_beyond_its_page_twice(monkeypatch) -> None:
 
 
 def test_the_topic_and_the_sentence_come_from_the_latest_reading() -> None:
-    for column in ("decision_statement", "primary_theme"):
-        latest = (
-            f"CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.{column} FROM event_decision e WHERE e.event_decision_id = c.event_decision_id\n"
-            f"     ORDER BY e.extracted_at DESC LIMIT 1) END AS {column}"
-        )
-        assert latest in reels._COLUMNS
-    assert reels._COLUMNS in reel_map._MEETING_SQL
+    # One reading gives both, the latest one, and a clip without a decision keeps its row (a left join).
+    assert " ".join(reels._DECISION_LATERAL.split()) == (
+        "LEFT JOIN LATERAL ( SELECT e.decision_statement, e.primary_theme FROM event_decision e"
+        " WHERE c.event_decision_id IS NOT NULL AND e.event_decision_id = c.event_decision_id"
+        " ORDER BY e.extracted_at DESC LIMIT 1 ) ed ON true"
+    )
+    assert "ed.decision_statement AS decision_statement, ed.primary_theme AS primary_theme" in reels._COLUMNS
+    for sql in (reel_map._MEETING_SQL, reels._queries(None, None)[1]):
+        assert reels._COLUMNS in sql and reels._DECISION_LATERAL in sql

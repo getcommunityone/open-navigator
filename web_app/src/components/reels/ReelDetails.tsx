@@ -61,11 +61,13 @@ export default function ReelDetails({ reel, following = false, onFollow, onSaved
         <p className="mt-1 text-sm text-stone-600">
           {reel.kind === 'topic'
             ? 'This is the minute of the recording where the topic comes up most, found by matching words in the captions.'
-            : 'Summary of what the meeting decided. Check it against the recording.'}
+            : reel.kind === 'viral'
+              ? 'Full segment from the official public meeting recording.'
+              : 'Summary of what the meeting decided. Check it against the recording.'}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="reel-keep">
-          {/* A topic clip has no decision page: it is saved as its meeting's page, at that second. */}
-          <SaveDecisionButton entry={{ id: reel.kind === 'topic' ? reel.meetingUrl.slice(1) : reel.id, headline: reel.headline, place: reel.place, date: reel.date }} onChange={onSaved} />
+          {/* Topic and viral clips have no decision page: they are saved as the meeting's page, at that second. */}
+          <SaveDecisionButton entry={{ id: reel.kind === 'decision' ? reel.id : reel.meetingUrl.slice(1), headline: reel.headline, place: reel.place, date: reel.date }} onChange={onSaved} />
           {onFollow &&
             (following ? (
               <span className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-sm font-semibold text-teal-900" data-testid="reel-following">
@@ -85,9 +87,20 @@ export default function ReelDetails({ reel, following = false, onFollow, onSaved
           </p>
         )}
         <p className="mt-1 text-sm text-stone-600">This clip is {reel.end - reel.start < 90 ? `${reel.end - reel.start} seconds` : `about ${Math.round((reel.end - reel.start) / 60)} minutes`}, from {formatTimestamp(reel.start)} in the recording.</p>
+        {reel.kind === 'viral' && reel.viralViewCount != null && (
+          <p className="mt-1 text-sm text-stone-600" data-testid="reel-viral-views">
+            Reported views on shared post: {reel.viralViewCount.toLocaleString('en-US')}
+            {reel.viralCheckedDate ? ` (checked ${formatDateOnly(reel.viralCheckedDate, CLIP_DATE)})` : ''}.
+          </p>
+        )}
         <SaidInClip reel={reel} />
         <nav aria-label="More about this clip" className="mt-4 border-b border-stone-200">
           <Link to={reel.meetingUrl} className={row}>Full meeting, from this moment <ChevronRight size={18} aria-hidden="true" /></Link>
+          {reel.kind === 'viral' && reel.viralSourceUrl && (
+            <a href={reel.viralSourceUrl} target="_blank" rel="noopener noreferrer" className={row}>
+              View the viral post <ChevronRight size={18} aria-hidden="true" />
+            </a>
+          )}
           {reel.decisionUrl && <Link to={reel.decisionUrl} className={row}>The decision and its sources <ChevronRight size={18} aria-hidden="true" /></Link>}
           {reel.jurisdictionId && reel.townName && (
             <Link to={townPath(reel.jurisdictionId)} className={row}>More from {reel.townName} <ChevronRight size={18} aria-hidden="true" /></Link>

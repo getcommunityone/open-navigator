@@ -3,6 +3,8 @@
     materialized='table',
     indexes=[
         {'columns': ['state_code']},
+        {'columns': ['latitude', 'longitude']},
+        {'columns': ['zip']},
     ],
 ) }}
 /*

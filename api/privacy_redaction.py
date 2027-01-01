@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 from core_lib.privacy import is_school_board, shorten_full_name
 from core_lib.privacy import served as shared
 from core_lib.privacy.names import ADDRESS_MASK
-from core_lib.privacy.served import build_official_index, hide_same_addresses, read_officials
+from core_lib.privacy.served import build_official_index, hide_same_addresses
 
 __all__ = [
     "DECISION_CARD_FIELDS",
@@ -111,12 +111,20 @@ _JURIS_KEYS = ("jurisdiction_name", "jurisdiction", "decision_jurisdiction", "ma
 _TTL_S = 3600.0
 _RETRY_S = 300.0
 _LOAD_TIMEOUT_S = 5.0
+_REFRESH_TIMEOUT_S = 15.0
+# The longest a list may be used while its hourly refresh fails: as long as a stored answer may be kept (#5947). Past it
+# the list is dropped, the next answer waits for a new one, and without one every name is shortened.
+_MAX_AGE_S = 6 * 3600.0
 
-_cache: dict[str, Any] = {"at": 0.0, "ok": False, "by_place": {}, "by_state": {}}
+# at: the last try. loaded_at: when the lists were read.
+_cache: dict[str, Any] = {"at": 0.0, "ok": False, "by_place": {}, "by_state": {}, "loaded_at": 0.0}
+_generation = 0  # goes up when the lists are dropped, so a read begun before that is not kept
 _lock = asyncio.Lock()
 
-async def _read_officials() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    # Its own short-lived connection, not the shared pool: an hourly read, and never a pool tied to another loop.
+
+async def _read_officials() -> tuple[list[Any], list[Any]]:
+    # Fetch officials and body members concurrently on short-lived connections so a refresh takes max(t1, t2)
+    # instead of t1 + t2, and never ties a connection pool to another event loop.
     import asyncpg
 
     from api.database import DATA_SEARCH_PATH
@@ -124,20 +132,49 @@ async def _read_officials() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]
 
     if not DATABASE_URL:
         raise RuntimeError("no database configured")
-    conn = await asyncpg.connect(DATABASE_URL, server_settings={"search_path": DATA_SEARCH_PATH})
-    try:
-        return await read_officials(conn)
-    finally:
-        await conn.close()
+
+    async def _fetch(sql: str, *, optional: bool = False) -> list[Any]:
+        conn = await asyncpg.connect(DATABASE_URL, server_settings={"search_path": DATA_SEARCH_PATH})
+        try:
+            return list(await conn.fetch(sql))
+        except Exception as e:  # noqa: BLE001
+            if optional:
+                logger.warning("redaction: body_membership unavailable ({}); local officials only", e)
+                return []
+            raise
+        finally:
+            await conn.close()
+
+    officials, members = await asyncio.gather(
+        _fetch(shared.OFFICIALS_SQL),
+        _fetch(shared.MEMBERS_SQL, optional=True),
+    )
+    return officials, members
 
 
-async def _load() -> None:
+async def _load(timeout: float | None = None) -> None:
     # The time limit is for the database only: once the rows are here, a busy machine must not throw them away.
-    officials, members = await asyncio.wait_for(_read_officials(), timeout=_LOAD_TIMEOUT_S)
-    # About a second of work for every official in the country: in a thread, so other requests go on meanwhile.
-    by_place, by_state = await asyncio.to_thread(build_official_index, officials, members)
-    _cache.update(at=time.monotonic(), ok=True, by_place=by_place, by_state=by_state)
+    limit = _LOAD_TIMEOUT_S if timeout is None else timeout
+    while True:
+        generation, started = _generation, time.monotonic()
+        officials, members = await asyncio.wait_for(_read_officials(), timeout=limit)
+        # About a second of work for every official in the country: in a thread, so other requests go on meanwhile.
+        by_place, by_state = await asyncio.to_thread(build_official_index, officials, members)
+        if generation == _generation:
+            break
+        # The data changed while the old list was being read: read it again.
+    _cache.update(at=time.monotonic(), ok=True, by_place=by_place, by_state=by_state, loaded_at=started)
     logger.info("redaction: {:,} governments and {:,} states of officials loaded", len(by_place), len(by_state))
+
+
+def clear_officials() -> int:
+    """Drop the lists when the data changes (#3551, #5947): a name that may have left them is never shown in full from the old
+    ones. The next answer waits for the new list. Returns how many entries were dropped."""
+    global _generation
+    _generation += 1
+    dropped = len(_cache["by_place"]) + len(_cache["by_state"])
+    _cache.update(at=0.0, ok=False, by_place={}, by_state={}, loaded_at=0.0)
+    return dropped
 
 
 def officials_loaded() -> bool:
@@ -155,22 +192,26 @@ _refreshing: Optional[asyncio.Task[None]] = None
 
 async def ensure_officials() -> None:
     """Load the officials index, or refresh it. Only the first load is waited for: once we hold a list, the hourly refresh
-    runs in the background and the answer uses the list we have (#5547). On failure keep it and retry in a few minutes."""
+    runs in the background and the answer uses the list we have (#5547). On failure keep it, up to ``_MAX_AGE_S``, and retry in
+    a few minutes. A data change drops the list (``clear_officials``), so it is never refreshed this way."""
     global _refreshing
+    if officials_loaded() and time.monotonic() - _cache["loaded_at"] > _MAX_AGE_S:
+        logger.warning("redaction: the officials list is too old to use; names are shortened until it loads")
+        clear_officials()
     if _fresh():
         return
     if not officials_loaded():
         await _refresh()
     elif _refreshing is None or _refreshing.done() or _refreshing.get_loop() is not asyncio.get_running_loop():
-        _refreshing = asyncio.create_task(_refresh())
+        _refreshing = asyncio.create_task(_refresh(background=True))
 
 
-async def _refresh() -> None:
+async def _refresh(*, background: bool = False) -> None:
     async with _lock:
         if _fresh():
             return
         try:
-            await _load()
+            await _load(timeout=_REFRESH_TIMEOUT_S if background else None)
         except Exception as e:
             logger.warning("redaction: officials not loaded ({}); keeping what we have", e or type(e).__name__)
             _cache.update(at=time.monotonic(), ok=False)
