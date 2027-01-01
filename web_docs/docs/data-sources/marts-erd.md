@@ -68,7 +68,7 @@ The drawer is the `erd` workspace package (`packages/erd`):
 
 ```bash
 PYTHONPATH=packages/erd/src python -m erd --models dbt_project/models/marts --out web_docs/static/img/erd --name marts \
-  --dsn postgresql://postgres:password@localhost:5433/open_navigator --schema gold --jobs 3
+  --dsn "$OPEN_NAVIGATOR_DATABASE_URL" --schema gold --jobs 3
 node packages/erd/src/erd/drawio_render.js web_docs/static/img/erd/marts_*_entity.drawio web_docs/static/img/erd/marts_*_full.drawio
 ```
 
