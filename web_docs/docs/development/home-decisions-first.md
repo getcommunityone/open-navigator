@@ -98,6 +98,9 @@ of each kind of government.
   governments behind a story, which need a transcript.
 - **Transcripts** are the same query as `GET /api/coverage/recorded-meetings`. **Officials** follow `coverage_daily`'s
   `officials_local`.
+- On a phone the labels lose "local" and "meeting" to fit, except **local officials**
+  ([#5888](https://github.com/getcommunityone/open-navigator/issues/5888)): the **Officials** button under the search bar has a
+  larger number, because it counts every office on record, state legislators included.
 - A figure we can't read is left out, never shown as zero. The ⓘ says what each one counts.
 - The kinds are plain words, not buttons: the page's own list also holds places with no meeting on record, so a button's number
   would not match the list it opened.
