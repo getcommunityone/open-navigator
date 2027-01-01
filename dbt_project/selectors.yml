@@ -265,7 +265,17 @@ selectors:
       union:
         - method: selector
           value: nightly_meetings
+        # The videos that aren't meetings, before the recent meetings list leaves them out (#6006).
+        - method: fqn
+          value: int_not_a_meeting_recording
         - exclude:
+            # These read the clips and the data center tables with that list; the topic build runs them (#6006).
+            - method: fqn
+              value: assert_decision_clip_is_safe_to_play_5432
+            - method: fqn
+              value: assert_not_a_meeting_recording_held_out_of_data_center
+            - method: fqn
+              value: assert_data_center_mentions_include_localview_2931
             - method: fqn
               value: assert_keyword_scan_covers_every_transcript
             - method: fqn
