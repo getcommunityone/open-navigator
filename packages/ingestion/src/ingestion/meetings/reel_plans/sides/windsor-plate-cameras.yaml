@@ -1,0 +1,143 @@
+# Windsor Town Council, July 6, 2026 (the date is on screen): a motion to turn the license plate cameras back on.
+# The vote is at 11413s: "that motion fails, four five zero".
+# start and end are seconds into the recording; left and top: 0 to 1, where in the picture the crop sits; zoom: 1 is the full height.
+style: sides
+topic: License plate cameras
+place: Windsor, CT
+date: 2026-07-06
+hook:
+- Turn the plate
+- cameras back on?
+- A town council votes
+clips:
+- source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+  start: 3798.2
+  end: 3806.35
+  side: against
+  label: Against the cameras
+  who: Resident
+  left: 0.66
+  top: 0
+  zoom: 1.1
+  captions:
+  - start: 3798.25
+    end: 3802.2
+    words: I find this sort of warrantless surveillance
+  - start: 3802.2
+    end: 3806.3
+    words: absolutely antithetical to a free society.
+- source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+  start: 8277.6
+  end: 8282.95
+  side: for
+  label: For the cameras
+  who: Windsor police chief
+  left: 0.915
+  top: 0
+  zoom: 1.35
+  captions:
+  - start: 8277.65
+    end: 8279.2
+    words: On a weekly basis, the officers asked me
+  - start: 8279.2
+    end: 8280.75
+    words: when are we turning them back on
+  - start: 8280.75
+    end: 8282.9
+    words: because it has been such a valuable tool.
+- source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+  start: 2621.3
+  end: 2630.9
+  side: against
+  label: Against the cameras
+  who: Resident
+  left: 0.69
+  top: 0
+  zoom: 1.35
+  captions:
+  - start: 2621.35
+    end: 2624.0
+    words: I respectfully urge the council to respect
+  - start: 2624.0
+    end: 2626.3
+    words: the will of the people of Windsor
+  - start: 2626.3
+    end: 2630.85
+    words: and reject this proposal to reactivate the ALPR cameras
+- source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+  start: 3405.0
+  end: 3409.85
+  side: for
+  label: For the cameras
+  who: Resident
+  left: 0.71
+  top: 0
+  zoom: 1.35
+  captions:
+  - start: 3405.05
+    end: 3407.3
+    words: So I urge you to pass this.
+  - start: 3407.9
+    end: 3409.8
+    words: Bring the ALPRs back on.
+- source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+  start: 11418.95
+  end: 11422.95
+  side: vote
+  label: The vote
+  who: Town council
+  left: 0.45
+  top: 0
+  zoom: 1.35
+  captions:
+  - start: 11419.0
+    end: 11420.7
+    words: And that motion fails,
+  - start: 11420.7
+    end: 11422.9
+    words: four, five, zero.
+local:
+  title: In Windsor, CT
+  note: Town council · July 6, 2026
+  foot: The motion to turn the cameras back on failed, 4 to 5.
+  for:
+    label: For
+    reason: Helps solve cases
+    quote: …it has been such a valuable tool
+    who: Windsor police chief
+    source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+    second: 8281
+  against:
+    label: Against
+    reason: Watched without a warrant
+    quote: I find this sort of warrantless surveillance absolutely antithetical to a free society
+    who: Resident
+    source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+    second: 3798
+national:
+  title: Across the country
+  note: 1,293 meetings read · 47 states and DC
+  foot: People who spoke at meetings we’ve read, not a poll.
+  for:
+    label: For
+    count: 190 people spoke
+    reason: Helps police solve crime
+    quote: …a very useful tool for our law enforcement to solve crimes
+    who: Resident, Cullman, AL
+    source: tUU8uqfTKzY
+    second: 462
+  against:
+    label: Against
+    count: 1,233 people spoke
+    reason: Records everyone
+    quote: This system already records every car that passes, guilty or innocent
+    who: Resident, Blount County, TN
+    source: Oy_SOzr-bFo
+    second: 1587
+closing:
+  question: What's your town saying about plate cameras?
+sources:
+- https://archive.org/details/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c
+- https://www.youtube.com/watch?v=tUU8uqfTKzY
+- https://www.youtube.com/watch?v=Oy_SOzr-bFo
+- /api/topics/100004/question-readings on 2027-01-01 (license-plate-readers.q-cameras, 1,293 meetings read)

@@ -1,0 +1,146 @@
+# Mandan Planning and Zoning Commission, August 24, 2026 (the date is on screen and said at 12s): the city's data center rules.
+# The commission voted to send the amended rules to the city commission (motion at 10749s, "Motion is passed" at 10837s).
+# start and end are seconds into the recording; left and top: 0 to 1, where in the picture the crop sits; zoom: 1 is the full height.
+style: sides
+topic: Data centers
+place: Mandan, ND
+date: 2026-08-24
+hook:
+- Data centers
+- in Mandan?
+- Two sides of one hearing
+clips:
+- source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
+  start: 8161.9
+  end: 8166.8
+  side: against
+  label: Against data centers here
+  who: Resident
+  left: 0.43
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 8161.95
+    end: 8163.5
+    words: I don't want the lights.
+  - start: 8163.55
+    end: 8165.3
+    words: I don't want the noise.
+  - start: 8165.5
+    end: 8166.75
+    words: I want quiet.
+- source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
+  start: 6688.0
+  end: 6691.75
+  side: for
+  label: Not against data centers
+  who: Construction worker, Mandan
+  left: 0.62
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 6688.05
+    end: 6690.4
+    words: I'm going to go against the grain and say I'm not against data centers.
+  - start: 6690.5
+    end: 6691.7
+    words: I think they're part of progress.
+- source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
+  start: 5668.6
+  end: 5680.05
+  side: against
+  label: Against data centers here
+  who: Resident with a petition
+  left: 0.33
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 5668.65
+    end: 5671.8
+    words: We respectfully ask that you hear our voices
+  - start: 5671.85
+    end: 5675.45
+    words: and take action to protect the future of our community
+  - start: 5675.45
+    end: 5680.0
+    words: by placing a temporary moratorium on all data center development
+- source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
+  start: 6718.25
+  end: 6724.45
+  side: for
+  label: Not against data centers
+  who: Construction worker, Mandan
+  left: 0.647
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 6718.3
+    end: 6720.7
+    words: I don't think we need a one-year moratorium
+  - start: 6720.7
+    end: 6722.6
+    words: to go forward for this community,
+  - start: 6722.65
+    end: 6724.4
+    words: this country, this city, or this county.
+- source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
+  start: 6755.25
+  end: 6758.3
+  side: for
+  label: Not against data centers
+  who: Construction worker, Mandan
+  left: 0.61
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 6755.3
+    end: 6756.85
+    words: We spend money in your community,
+  - start: 6756.9
+    end: 6758.25
+    words: they're going to spend money in your community.
+local:
+  title: In Mandan, ND
+  note: Planning and zoning commission · Aug 24, 2026
+  foot: The commission voted to send its data center rules to the city commission.
+  for:
+    label: Not against
+    reason: Brings jobs and spending
+    quote: I think they’re part of progress
+    who: Construction worker, Mandan
+    source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
+    second: 6690
+  against:
+    label: Against
+    reason: Pause every project first
+    quote: …placing a temporary moratorium on all data center development
+    who: Resident, with 1,460 petition signatures
+    source: https://archive.org/download/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129/cablecast-mandan-nd-12129.mp4
+    second: 5675
+national:
+  title: Across the country
+  note: 1,449 meetings read · 49 states and DC
+  foot: People who spoke at meetings we’ve read, not a poll.
+  for:
+    label: For
+    count: 172 people spoke
+    reason: The economy needs them
+    quote: …data centers are critical infrastructure for the modern economy
+    who: Birmingham Business Alliance, AL
+    source: g6umyGE8XoI
+    second: 8001
+  against:
+    label: Against
+    count: 1,522 people spoke
+    reason: Air, noise and water
+    quote: …significant harmful environmental impacts on the surrounding area
+    who: Sierra Club, Grand Canyon Chapter, AZ
+    source: 02yOBsUu-VA
+    second: 6266
+closing:
+  question: What's your town saying about data centers?
+sources:
+- https://archive.org/details/openpublica-mandan-north_dakota-cablecast-mandan-nd-12129
+- https://www.youtube.com/watch?v=g6umyGE8XoI
+- https://www.youtube.com/watch?v=02yOBsUu-VA
+- /api/topics/100001/question-readings on 2027-01-01 (data-centers.p2-siting, 1,449 meetings read)
