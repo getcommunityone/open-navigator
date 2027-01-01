@@ -1,0 +1,150 @@
+# Windsor Town Council, April 6, 2026 (the date is on screen): the Broad Street traffic calming plan, one lane each way.
+# The vote is at 8672s: "that passes, five four zero", to recommend $2,910,000 in grants to a special town meeting on April 28, 2026.
+# start and end are seconds into the recording; left and top: 0 to 1, where in the picture the crop sits; zoom: 1 is the full height.
+style: sides
+topic: Street changes
+place: Windsor, CT
+date: 2026-04-06
+hook:
+- Fewer lanes on
+- Broad Street?
+- Neighbors on both sides
+clips:
+- source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+  start: 2692.75
+  end: 2696.3
+  side: for
+  label: For the plan
+  who: Resident
+  left: 0.5
+  top: 0
+  zoom: 1.08
+  captions:
+  - start: 2692.8
+    end: 2694.7
+    words: Pedestrians need more than visibility.
+  - start: 2694.75
+    end: 2696.25
+    words: They need physical protection.
+- source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+  start: 4755.55
+  end: 4761.1
+  side: against
+  label: Against the plan
+  who: Neighborhood council chair
+  left: 0.47
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 4755.6
+    end: 4758.0
+    words: We have never had any issues until this road diet
+  - start: 4758.0
+    end: 4761.05
+    words: was thrown on upon us 10 years ago this summer
+- source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+  start: 4819.75
+  end: 4827.75
+  side: for
+  label: For the plan
+  who: Resident
+  left: 0.4
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 4819.8
+    end: 4821.9
+    words: Broad Street is the center of our downtown,
+  - start: 4822.0
+    end: 4824.3
+    words: but too often traffic moves too quickly
+  - start: 4824.3
+    end: 4827.7
+    words: for what should be a safe, welcoming place for people to walk.
+- source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+  start: 4197.25
+  end: 4200.85
+  side: against
+  label: Against the plan
+  who: Resident
+  left: 0.58
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 4197.3
+    end: 4199.3
+    words: Bike paths will be only for a few hundred yards,
+  - start: 4199.4
+    end: 4200.8
+    words: so it doesn't make any sense.
+- source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+  start: 4789.1
+  end: 4792.1
+  side: against
+  label: Against the plan
+  who: Neighborhood council chair
+  left: 0.34
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 4789.15
+    end: 4792.05
+    words: I just hope that you don't let this go through.
+- source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+  start: 8679.45
+  end: 8681.85
+  side: vote
+  label: The vote
+  who: Town council
+  left: 0.45
+  top: 0
+  zoom: 1.25
+  captions:
+  - start: 8679.5
+    end: 8681.8
+    words: And that passes, five, four, zero.
+local:
+  title: In Windsor, CT
+  note: Town council · April 6, 2026
+  foot: Passed 5 to 4, then sent to a town meeting.
+  for:
+    label: For the plan
+    reason: Safer to cross
+    quote: Pedestrians need more than visibility, they need physical protection
+    who: Resident
+    source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+    second: 2693
+  against:
+    label: Against the plan
+    reason: Trouble after an earlier one
+    quote: …we have never had any issues until this road diet
+    who: Chair, Wilson Deerfield Advisory Council
+    source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
+    second: 4755
+national:
+  title: Across the country
+  note: 1,459 meetings read · 49 states and DC
+  foot: People who spoke at meetings we’ve read, not a poll.
+  for:
+    label: Change the street
+    count: 227 people spoke
+    reason: Safer to walk and bike
+    quote: Boston also needs ambitious targets for bike and pedestrian safety infrastructure
+    who: TransitMatters, Boston, MA
+    source: wyR3GRT9ZA0
+    second: 6636
+  against:
+    label: Keep the lanes
+    count: 108 people spoke
+    reason: More traffic
+    quote: I just think bottlenecking all this traffic is going to cause major concern
+    who: Rhythm & Brews, Tuscaloosa, AL
+    source: epWjQZrmIME
+    second: 1336
+closing:
+  question: What's your town saying about its streets?
+sources:
+- https://archive.org/details/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1
+- https://www.youtube.com/watch?v=wyR3GRT9ZA0
+- https://www.youtube.com/watch?v=epWjQZrmIME
+- /api/topics/100010/question-readings on 2027-01-01 (traffic-safety.q-lanes, 1,459 meetings read)

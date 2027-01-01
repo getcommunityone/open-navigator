@@ -1,0 +1,131 @@
+# Tuscaloosa City Council, November 17, 2026 (the city's agenda and minutes): residents, then the police chief, on license plate cameras.
+# The contract: amendment 2 with Flock Group, not to exceed $182,100, approved November 3, 2026 (pre-council briefing and council recording).
+# Speakers say their names and addresses first; the clips start after that.
+# start and end are seconds into the recording; left and top: 0 to 1, where in the picture the crop sits; zoom: 1 is the full height.
+style: sides
+topic: License plate cameras
+place: Tuscaloosa, AL
+date: 2026-11-17
+hook:
+- Plate cameras
+- in Tuscaloosa?
+- Residents and the police chief
+clips:
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
+  start: 1246.8
+  end: 1250.2
+  side: against
+  label: Against the cameras
+  who: Resident
+  left: 0.34
+  top: 0.55
+  zoom: 1.5
+  captions:
+  - start: 1246.85
+    end: 1250.1
+    words: This decision was made without public input or participation.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
+  start: 2001.25
+  end: 2011.05
+  side: against
+  label: Against the cameras
+  who: Resident
+  left: 0.38
+  top: 0.55
+  zoom: 1.5
+  captions:
+  - start: 2001.3
+    end: 2003.3
+    words: I hope that we can bring it back up
+  - start: 2004.9
+    end: 2006.5
+    words: at a place where we can get more
+  - start: 2006.5
+    end: 2007.9
+    words: input from the public
+  - start: 2008.0
+    end: 2011.0
+    words: because we don't want more surveillance in our communities.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
+  start: 2454.55
+  end: 2459.25
+  side: for
+  label: For the cameras
+  who: Tuscaloosa police chief
+  left: 0.37
+  top: 0.33
+  zoom: 1.5
+  captions:
+  - start: 2454.6
+    end: 2457.4
+    words: The fact that we're gonna track you going to Walmart
+  - start: 2457.4
+    end: 2459.2
+    words: or something like that, it just doesn't happen.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
+  start: 2521.1
+  end: 2528.3
+  side: for
+  label: For the cameras
+  who: Tuscaloosa police chief
+  left: 0.37
+  top: 0.33
+  zoom: 1.5
+  captions:
+  - start: 2521.15
+    end: 2522.3
+    words: If it were to be taken away,
+  - start: 2522.3
+    end: 2524.1
+    words: it will handicap law enforcement.
+  - start: 2524.3
+    end: 2526.2
+    words: It will make investigations go longer,
+  - start: 2526.25
+    end: 2528.2
+    words: and some people will not get caught.
+local:
+  title: In Tuscaloosa, AL
+  note: City council · Nov 17, 2026
+  foot: On Nov 3, the council approved up to $182,100 to extend the contract.
+  for:
+    label: For
+    reason: Helps investigations
+    quote: It will make investigations go longer
+    who: Tuscaloosa police chief
+    source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
+    second: 2524
+  against:
+    label: Against
+    reason: More public say first
+    quote: This decision was made without public input or participation
+    who: Resident
+    source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
+    second: 1247
+national:
+  title: Across the country
+  note: 1,293 meetings read · 47 states and DC
+  foot: People who spoke at meetings we’ve read, not a poll.
+  for:
+    label: For
+    count: 190 people spoke
+    reason: Helps police solve crime
+    quote: …a very useful tool for our law enforcement to solve crimes
+    who: Resident, Cullman, AL
+    source: tUU8uqfTKzY
+    second: 462
+  against:
+    label: Against
+    count: 1,233 people spoke
+    reason: Records everyone
+    quote: This system already records every car that passes, guilty or innocent
+    who: Resident, Blount County, TN
+    source: Oy_SOzr-bFo
+    second: 1587
+closing:
+  question: What's your town saying about plate cameras?
+sources:
+- https://archive.org/details/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ
+- https://www.youtube.com/watch?v=tUU8uqfTKzY
+- https://www.youtube.com/watch?v=Oy_SOzr-bFo
+- /api/topics/100004/question-readings on 2027-01-01 (license-plate-readers.q-cameras, 1,293 meetings read)

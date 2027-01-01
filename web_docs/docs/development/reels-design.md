@@ -187,6 +187,14 @@ python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --
   homeowners association isn't named in a case about one house, because its name can point to people's homes.
 - **Numbers** on the country slide come from `GET /api/topics/{topic_id}/question-readings`, the same source as the topic page.
   The plan's `sources` say which question and on what day.
+- **Both sides talk about the same item** ([#6048](https://github.com/getcommunityone/open-navigator/issues/6048)). Our reading
+  can put a "for" and an "against" from two different cases under one question. A Tuscaloosa planning meeting had a speaker for
+  one building site and a commissioner against another, so it wasn't made into a reel.
+- **The date comes from the meeting record** (`public.meeting_openpublica`, the agenda or the date on screen), never from a date
+  said in the room. Tuscaloosa's camera meeting was November 17, 2026; the first date said in it was a 2025 notice on a house.
+- **What was decided is checked in the recording of the vote,** and the slide says only that: "The motion to turn the cameras
+  back on failed, 4 to 5." When we don't know how a later vote ended, the slide says where the item went next.
+- **The label says what the person said.** Someone who is "not against data centers" is labelled that way, not "For".
 - **Only the seconds used are fetched,** one request at a time, as `open-navigator`. archive.org cuts its own files. YouTube goes
   through the VPN guard and the shared lock. A 401, a 403, a 429 or a bot check stops it.
 - **Every check in the section before this one still applies,** and so do the clear margins for the app's buttons. **The person
