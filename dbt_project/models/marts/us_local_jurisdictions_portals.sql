@@ -137,6 +137,14 @@ own_site as materialized (
       -- a village can have the same name as the town around it, and another government's site is not its own
       and not {{ is_surrounding_town_site('j.website_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}
       and not coalesce({{ is_surrounding_town_site('w.final_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}, false)
+      -- a school district listed under its town's front page has no site of its own on record
+      and not (
+          j.jurisdiction_type = 'school_district'
+          and exists (
+              select 1 from place as town
+              where town.jurisdiction_type in ('city', 'town') and town.state_code = j.state_code and town.address = a.address
+          )
+      )
       -- a county's site is not the site of a city or town in it
       and not (j.jurisdiction_type in ('city', 'town') and j.display_name !~* 'county' and a.address ~ '^[^/]*county')
 ),

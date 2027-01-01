@@ -50,6 +50,8 @@ INSERT INTO jurisdictions VALUES
     ('closed_9900028', '9900028', 'Closed', 'city', 'ZZ', 'Testland', 'https://closed.org', true),
     ('archived_9900029', '9900029', 'Archived', 'city', 'ZZ', 'Testland', 'https://archived.org', true),
     ('oldcopy_9900030', '9900030', 'Oldcopy', 'city', 'ZZ', 'Testland', 'https://oldcopy.org', true),
+    ('testville_schools_9900031', '9900031', 'Testville Schools', 'school_district', 'ZZ', 'Testland',
+     'https://testville.gov', true),
     ('first_99001', '99001', 'First County', 'county', 'ZZ', 'Testland', null, true),
     ('second_99002', '99002', 'Second County', 'county', 'ZZ', 'Testland', null, true);
 CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
@@ -84,6 +86,7 @@ ALTER TABLE stg_jurisdiction_url_check ADD COLUMN error text;
 -- both sites turn automated visits away: on a government name that still shows the site is up
 INSERT INTO stg_jurisdiction_url_check VALUES
     ('refuses_9900027', 'https://refuses.gov', '2026-12-21T00:00Z', false, false, null, 'page_read', 403, 'host_blocked'),
+    ('testville_schools_9900031', 'https://testville.gov', '2026-12-21T00:00Z', true, true, 'https://testville.gov/', null, 200, null),
     ('closed_9900028', 'https://closed.org', '2026-12-21T00:00Z', true, false, null, 'page_read', 403, null),
     ('archived_9900029', 'https://archived.org', '2026-12-21T00:00Z', true, false, null, 'home_line', 403, null),
     ('archived_9900029', 'https://archived.org', '2026-12-22T00:00Z', true, false, 'https://archived.org/', 'archive_named', 200, 'archive_copy: 2026-10-17'),
@@ -250,7 +253,7 @@ def _rows(cur, sql):
 def test_only_governments_with_a_working_link(built):
     # Left out: Neighbour, whose check opened another town's site; Signin, which ended on a Google sign-in; Directory, which
     # isn't the town's own page; Chiefton, whose site is the police's; Weakly, one editable list with another name in the
-    # address and on the page; Inside, which has its county's site; both
+    # address and on the page; Inside, which has its county's site; Testville Schools, listed under the city's site; both
     # Twins, who can't share one; Sold, whose address now opens a visitor site;
     # Hamlet, a village with the site of the town around it; Bought, whose page was taken over, whatever an ordinary check said
     # later; Unread; Inner, a page inside another site; Elsewhere, which now leads to a page that isn't its own; the second
