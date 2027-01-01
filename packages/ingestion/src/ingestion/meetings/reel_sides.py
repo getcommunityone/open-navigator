@@ -259,14 +259,6 @@ def check_plan(plan: SidesPlan) -> None:
                     f"Caption out of order or outside its clip: {caption.words!r}"
                 )
             previous = caption.end
-            if caption.at and (
-                len(caption.at) != len(caption.words.split())
-                or list(caption.at) != sorted(caption.at)
-                or not caption.start <= caption.at[0] <= caption.at[-1] < caption.end
-            ):
-                raise PlanError(
-                    f"Every word needs its own second, in order and inside its caption (reel_words writes them): {caption.words!r}"
-                )
     for said in plan.quotes:
         if not said.quote or not said.who or not said.source or said.second is None:
             raise PlanError(
@@ -309,6 +301,16 @@ def check_plan(plan: SidesPlan) -> None:
                 raise PlanError(
                     f"The plan has {what}. The recording can't be redacted, so leave this out"
                 )
+    for line in (line for clip in plan.clips for line in clip.captions):
+        if line.at and (
+            len(line.at) != len(line.words.split())
+            or list(line.at) != sorted(line.at)
+            or not line.start <= line.at[0] <= line.at[-1] < line.end
+        ):
+            # last, and without the words: they could be an address
+            raise PlanError(
+                f"Every word needs its own second, in order and inside its caption (reel_words writes them): the one at {line.start:g}s"
+            )
 
 
 def _check_source(source: str) -> None:
