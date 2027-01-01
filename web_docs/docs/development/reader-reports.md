@@ -21,7 +21,7 @@ mistake" lets them say so where they see it, without an account.
 | Under each quote on [What people are talking about](what-people-say-page.md) (#5567) | `transcript` | the quote's `meeting_reading_side_id`. The form asks about "this quote", and has "The speaker wasn't on this side", kept as `not_in_sources` |
 | In the note under a decision, beside Details | `decision` | `event_decision_id` |
 | Under each chat answer | `chat_answer` | none; the report keeps the answer itself |
-| In the footer of every page | `page` | none |
+| In the footer of every page, on computers (#6028) | `page` | none |
 
 The welcome message and error messages in the chat have no button: there is no answer to report. "I found nothing" has
 one, because that can be wrong too. Answers saved in a

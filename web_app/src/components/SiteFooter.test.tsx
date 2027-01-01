@@ -66,19 +66,30 @@ function phoneMarkup(page: string): string {
   for (const token of page.replace(/<style>[\s\S]*?<\/style>/g, '').match(/<[^>]+>|[^<]+/g) ?? []) {
     const opens = /^<[a-z]/i.test(token) && !/\/>$|^<(br|img|input|hr)\b/i.test(token)
     if (hidden > 0) hidden += opens ? 1 : /^<\//.test(token) ? -1 : 0
-    else if (opens && /class="[^"]*\bsf-wide\b/.test(token)) hidden = 1
+    else if (opens && /\sclass="([^"]* )?sf-wide[ "]/.test(token)) hidden = 1
     else out += token
   }
   return out
 }
 
-it('shows a phone only the legal links, Corrections and the nonprofit line (owner, 2027-01-01, #6028)', () => {
+it('shows a phone only the legal links, Corrections and the nonprofit line (owner, 2027-01-01, #6028)', async () => {
   // The owner asked for this many times and redesigns kept undoing it. Don't add to this list without their yes.
   expect(html).toContain('@media (max-width: 767px) { [data-site-footer] .sf-wide { display: none !important; } }')
-  const phone = phoneMarkup(html)
+  // A released build also has the version link, so draw the footer as one.
+  vi.stubEnv('VITE_APP_VERSION', 'v1.2.3')
+  vi.resetModules()
+  const { default: ReleasedFooter } = await import('./SiteFooter')
+  const released = renderToStaticMarkup(<MemoryRouter><ReleasedFooter /></MemoryRouter>)
+  vi.unstubAllEnvs()
+  expect(released).toContain('footer-release')
+  const phone = phoneMarkup(released)
   const controls = [...phone.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''))
   expect(controls).toEqual(['Corrections', 'Privacy Policy', 'Terms of Service', 'EIN 42-2467803'])
-  expect(phone).not.toMatch(/<(svg|img)\b/)
+  expect(phone).not.toMatch(/<(svg|img|input|select|details)\b/)
+  // Every word on it, so plain text can't come back either.
+  expect(phone.replace(/<[^>]+>/g, '')).toBe(
+    'CorrectionsPrivacy PolicyTerms of ServiceCommunityOne Navigator · a 501(c)(3) nonprofit · EIN 42-2467803 · Tuscaloosa, Alabama',
+  )
 })
 
 it('waits for the page on a phone, so a slow one never shows only a blank box and the footer (#6028)', async () => {

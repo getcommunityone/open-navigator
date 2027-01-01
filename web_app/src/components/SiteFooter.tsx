@@ -210,7 +210,7 @@ export default function SiteFooter() {
             </a>{' '}
             · Tuscaloosa, Alabama
             {RELEASE && (
-              <>
+              <span className="sf-wide">
                 {' · '}
                 <a
                   href={RELEASE.href}
@@ -222,7 +222,7 @@ export default function SiteFooter() {
                 >
                   {RELEASE.label}
                 </a>
-              </>
+              </span>
             )}
           </span>
           {/* #4284: any page, for a number, a list or a map that is wrong. Records have their own beside them. */}
