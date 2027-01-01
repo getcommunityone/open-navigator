@@ -59,7 +59,7 @@ Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school dist
   can have a planning board listed and no council, because we found a record of only one of them.
 - **Don't rank places by row counts.** More bodies usually means we read more records there.
 - **Software matched websites to places, and people have checked only some of them.** A few may be wrong or out of date.
-  `verified_date` is the day we last opened the site, not a promise that it still works.
+  `verified_date` is the day (UTC) our last check of the site got through, not a promise that it still works.
 - `agenda_portal_url`, `platform` and `video_archive_url` are empty in this release. We haven't checked those links yet.
 - `ocd_id` is empty for most rows, where we found no match. `fips` gives one county, though some cities lie in several.
 - Being listed is not an endorsement.

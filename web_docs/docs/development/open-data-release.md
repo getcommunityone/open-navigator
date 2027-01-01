@@ -90,6 +90,10 @@ topic tables are too.
 - **What a review finds wrong goes on a list.** The seed `open_data_left_out` names each website or body that no rule can
   catch, with the reason. It only ever takes rows out. On 2026-12-31 a review of all 2,861 websites outside government
   domains found 17 to leave out, and a review of 1,509 body names found 38.
+- **A government address can be empty too.** `--read-page` doesn't open `.gov`, `.mil` and state `.us` addresses. All 5,333
+  in the release were opened once on 2026-12-31. 79 came out: 75 were parked, empty, hacked, one office's or only a login,
+  three were another government's, and one more was parked. Open them again before each release (#5964). About 1 in 10
+  refuse the connection from our network, so an address that only fails to answer stays when an earlier check got through.
 - **Term dates only when the source gives the day.** Writing January 1 for a bare year would be a made-up day.
 - **Two date columns for data centers.** One `effective_or_expiration_date` column couldn't say which date it held.
 - **`approved` and `denied` stages are for one project's application.** Every other data center stage is about the rules.
@@ -142,9 +146,9 @@ again on the day of the release.
 ## Build and check
 
 ```bash
-python -m hosting.open_data.build_release --source data --out releases/v2026.12 --version v2026.12 \
+python -m hosting.open_data.build_release --source data --out releases/v2027.01 --version v2027.01 \
   --tables us_local_jurisdictions_portals us_local_governing_bodies
-python -m hosting.open_data.validate_release releases/v2026.12
+python -m hosting.open_data.validate_release releases/v2027.01
 ```
 
 `--tables` names what goes in; without it, all six do. Each set of tables has its own card and notebook, so a page never
@@ -237,9 +241,9 @@ Each upload needs the owner's yes (`AGENTS.md`).
    api, repo = HfApi(), "CommunityOne/us-local-government-actions"
    api.create_repo(repo, repo_type="dataset", private=True, exist_ok=True)
    # delete_patterns clears the last version's shards, in case this one has fewer
-   api.upload_folder(repo_id=repo, repo_type="dataset", folder_path="releases/v2026.12/parquet", delete_patterns="*.parquet")
-   api.upload_file(repo_id=repo, repo_type="dataset", path_or_fileobj="releases/v2026.12/huggingface/README.md", path_in_repo="README.md")
-   api.create_tag(repo, tag="v2026.12", repo_type="dataset")
+   api.upload_folder(repo_id=repo, repo_type="dataset", folder_path="releases/v2027.01/parquet", delete_patterns="*.parquet")
+   api.upload_file(repo_id=repo, repo_type="dataset", path_or_fileobj="releases/v2027.01/huggingface/README.md", path_in_repo="README.md")
+   api.create_tag(repo, tag="v2027.01", repo_type="dataset")
    ```
 
 4. Copy the `csv` files and `dataset-metadata.json` into a new folder and run `kaggle datasets create -p <folder>`. It

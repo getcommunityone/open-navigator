@@ -76,7 +76,7 @@
         },
         "verified_date": {
           "type": "date",
-          "description": "Oldest check among the links shown in this row.",
+          "description": "Oldest check among the links shown in this row, as a day in UTC.",
           "required": true
         }
       }

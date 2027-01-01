@@ -90,7 +90,7 @@ models:
     description: Where meeting recordings are posted.
     data_type: text
   - name: verified_date
-    description: "Oldest check among the links shown in this row."
+    description: "Oldest check among the links shown in this row, as a day in UTC."
     data_type: date
     constraints:
     - type: not_null
