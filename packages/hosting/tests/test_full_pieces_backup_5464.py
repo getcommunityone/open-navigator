@@ -603,7 +603,7 @@ def test_a_round_from_before_removed_tables_were_noted_can_be_checked(tmp_path):
     ("linux", "windows", "need", "fits"),
     [
         (400, 21, 6, True),  # C: on 31 December 2026, and the largest piece left out that night (#5866)
-        (400, 17, 6, False),  # the whole dump is counted as new on C:
+        (400, 17, 6, False),  # with no Linux disk file found, the whole dump is counted as new on C:
         (25, 100, 6, False),  # the Linux disk keeps its own, higher floor
         (26, 18, 6, True),
     ],
@@ -619,3 +619,70 @@ def test_each_disk_has_its_own_floor(monkeypatch, tmp_path, linux, windows, need
 def test_with_no_windows_disk_only_the_linux_floor_counts(monkeypatch, tmp_path):
     monkeypatch.setattr(fp.shutil, "disk_usage", lambda d: SimpleNamespace(free=26 * GB))
     assert fp.enough_room(tmp_path, 6 * GB, 20 * GB, windows=tmp_path / "none")
+
+
+def a_c_drive(monkeypatch, tmp_path, *, file_gb: int, used_gb: int, free_gb: int, on_disk_gb: int | None = None) -> Path:
+    """A C: drive whose Linux disk file is ``file_gb`` big, of which Linux uses ``used_gb``."""
+    windows = tmp_path / "c"
+    windows.mkdir()
+    blocks = (file_gb if on_disk_gb is None else on_disk_gb) * GB // 512
+    disk = SimpleNamespace(stat=lambda: SimpleNamespace(st_size=file_gb * GB, st_blocks=blocks))
+    sizes = {tmp_path: SimpleNamespace(free=400 * GB, used=used_gb * GB), windows: SimpleNamespace(free=free_gb * GB)}
+    monkeypatch.setattr(fp.shutil, "disk_usage", lambda d: sizes[d])
+    monkeypatch.setattr(fp, "wsl_disk_file", lambda w: disk)
+    return windows
+
+
+@pytest.mark.parametrize(
+    ("used", "free", "need", "fits"),
+    [
+        (556, 21, 16, True),  # 1 January 2027: 85 GB spare, half is counted, so nothing is new on C: (#6016)
+        (556, 12, 16, True),
+        (556, 11, 16, False),  # C: is under its floor already
+        (621, 21, 19, True),  # 10 GB counted, so 9 of the 19 are new
+        (621, 21, 20, False),
+        (641, 21, 10, False),  # the file has no spare room, so all of it is new
+        (650, 21, 9, True),
+    ],
+)
+def test_room_the_linux_disk_file_already_has_is_not_new_on_c(monkeypatch, tmp_path, used, free, need, fits):
+    windows = a_c_drive(monkeypatch, tmp_path, file_gb=641, used_gb=used, free_gb=free)
+    assert fp.enough_room(tmp_path, need * GB, 20 * GB, windows=windows) is fits
+
+
+def test_only_what_the_disk_file_really_takes_on_c_is_counted(monkeypatch, tmp_path):
+    windows = a_c_drive(monkeypatch, tmp_path, file_gb=641, used_gb=556, free_gb=21, on_disk_gb=560)
+    assert fp.reserved_room(tmp_path, windows) == 2 * GB
+
+
+def test_the_linux_disk_file_is_found_only_when_there_is_one(tmp_path):
+    first = tmp_path / "Users/me/AppData/Local/Packages/Ubuntu/LocalState/ext4.vhdx"
+    second = tmp_path / "Users/me/AppData/Local/wsl/{1}/ext4.vhdx"
+    assert fp.wsl_disk_file(tmp_path) is None and fp.reserved_room(tmp_path, tmp_path) == 0
+    for disk, found in ((first, first), (second, None)):
+        disk.parent.mkdir(parents=True)
+        disk.write_bytes(b"x")
+        fp.wsl_disk_file.cache_clear()
+        assert fp.wsl_disk_file(tmp_path) == found
+    assert fp.reserved_room(tmp_path, tmp_path) == 0
+
+
+def test_a_dump_stops_and_gives_its_room_back_when_a_disk_falls_under_its_floor(tmp_path, pg_bin, lock, monkeypatch):
+    rnd, drive = a_round(tmp_path, "one", "two"), FakeDrive()
+    for piece in rnd.pieces():
+        piece["raw"] = 2 * MB
+    checks = []
+
+    def room(folder, need, floor):
+        if need == 0:  # asked while a dump is written
+            checks.append(sorted(p.name for p in folder.glob("*.dump.*")))
+            return len(checks) != 1
+        return True
+
+    monkeypatch.setattr(fp, "ROOM_CHECK_BYTES", 1)
+    monkeypatch.setattr(fp, "enough_room", room)
+    with pytest.raises(RuntimeError, match="could not be copied: one"):
+        night(rnd, drive, pg_bin)
+    assert len(checks) > 1 and [p["name"] for p in rnd.pieces("done")] == ["two"]
+    assert rnd.pieces("pending")[0]["failed"] == 1
+    assert not list(rnd.folder.glob("one.dump.*")) and all("one.dump" not in f for f in drive.files)
