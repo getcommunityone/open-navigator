@@ -21,18 +21,24 @@ A page that answers normally but holds only scripts (:func:`is_script_shell`) is
 names ``open-navigator`` too (#5904). A page that refused us is never opened that way.
 
 Each page read is one row in ``bronze.bronze_official_page_read``, whether or not it listed anyone, so a stopped run
-carries on and the layouts the rules can't read can be counted. Rows are added or renewed, never deleted.
+carries on and the layouts the rules can't read can be counted. Rows are added or renewed, never deleted. Every complete
+council read is also kept under its date in ``bronze.bronze_official_roster_sighting`` (:mod:`scrapers.officials.history`).
+
+``--due`` is the nightly list (#6065): a council we can read is read again every 7 days where we hold recorded meetings, and
+every 30 elsewhere; a place that gave no council, every 30 or 90.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from bs4 import BeautifulSoup
@@ -169,7 +175,9 @@ async def read_place(place: Place, client: PoliteClient, now: Callable[[], datet
             return False
         members = sum(r["extractor"] == ROSTER_EXTRACTOR for r in rows)
         outcome = "members" if members else "no_members" if heading else "not_governing_body"
-        result.reads.append(_read_row(place, url, outcome, at, heading=heading, members=members))
+        # Where a link forwards to, archive.org keeps the page's copies under that address (#6065).
+        moved = final if final.rstrip("/") != url.rstrip("/") else None
+        result.reads.append(_read_row(place, url, outcome, at, heading=heading, members=members, detail=moved and moved[:300]))
         result.people += rows
         if members and not names_a_mayor([r["title"] or "" for r in rows if r["extractor"] == ROSTER_EXTRACTOR]):
             await read_mayor(at)
@@ -250,6 +258,51 @@ ORDER BY (SELECT max(p.population) FROM public.jurisdictions p WHERE p.jurisdict
 LIMIT %(limit)s
 """
 
+#: The nightly list. ``days``: how long a place's last read stands, from what it gave and whether we hold its meetings.
+DUE_SQL = """
+WITH last_read AS (
+    SELECT jurisdiction_id, max(fetched_at) AS read_at, bool_or(outcome = 'members') AS has_council
+    FROM bronze.bronze_official_page_read GROUP BY 1
+), recorded AS (
+    SELECT DISTINCT jurisdiction_id FROM public.recorded_meeting_year
+    WHERE meeting_year::int >= extract(year FROM now())::int - 1
+), place AS (
+    SELECT j.jurisdiction_id, j.name, j.state_code, w.website_url, r.read_at, m.jurisdiction_id IS NOT NULL AS is_recorded,
+           COALESCE(r.has_council, false) AS has_council,
+           CASE WHEN r.has_council AND m.jurisdiction_id IS NOT NULL THEN 7
+                WHEN r.has_council OR m.jurisdiction_id IS NOT NULL THEN 30 ELSE 90 END AS days
+    FROM intermediate.int_jurisdictions j
+    JOIN intermediate.int_jurisdiction_best_website w ON w.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN last_read r ON r.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN recorded m ON m.jurisdiction_id = j.jurisdiction_id
+    WHERE w.website_url IS NOT NULL
+      AND j.jurisdiction_type = ANY(%(types)s)
+      AND (%(states)s::text[] IS NULL OR j.state_code = ANY(%(states)s))
+      AND NOT EXISTS (SELECT 1 FROM bronze.bronze_jurisdiction_meeting_source s
+                      WHERE s.jurisdiction_id = j.jurisdiction_id
+                        AND s.website_status IN ('blocked', 'robots_disallowed', 'missing'))
+), due AS (
+    SELECT p.*, (SELECT max(q.population) FROM public.jurisdictions q WHERE q.jurisdiction_id = p.jurisdiction_id) AS population
+    FROM place p
+    -- Six hours early, so a place read late one night is not a day late the week after.
+    WHERE p.read_at IS NULL OR p.read_at < now() - make_interval(days => p.days) + interval '6 hours'
+    ORDER BY p.is_recorded DESC, p.has_council DESC, population DESC NULLS LAST, p.jurisdiction_id
+    LIMIT %(limit)s
+)
+SELECT d.jurisdiction_id, d.name, d.state_code, d.website_url,
+       COALESCE((SELECT json_agg(json_build_array(l.url, COALESCE(l.link_text, '')) ORDER BY length(l.url), l.url)
+                 FROM bronze.bronze_jurisdiction_page_link l
+                 WHERE l.jurisdiction_id = d.jurisdiction_id AND l.kind = 'officials'), '[]'::json) AS links
+FROM due d
+ORDER BY d.is_recorded DESC, d.has_council DESC, d.population DESC NULLS LAST, d.jurisdiction_id
+"""
+
+
+def select_due(conn: Any, *, states: Sequence[str] | None, types: Sequence[str], limit: int | None) -> list[Place]:
+    with conn.cursor() as cur:
+        cur.execute(DUE_SQL, {"states": list(states) if states else None, "types": list(types), "limit": limit})
+        return [Place(r[0], r[1], r[2], r[3], [(u, t) for u, t in r[4]]) for r in cur.fetchall()]
+
 
 def select_places(conn: Any, *, ids: Sequence[str] | None, states: Sequence[str] | None, types: Sequence[str],
                   limit: int | None, reread_days: int) -> list[Place]:
@@ -260,11 +313,13 @@ def select_places(conn: Any, *, ids: Sequence[str] | None, states: Sequence[str]
 
 
 def ensure_tables(conn: Any) -> None:
+    from scrapers.officials.history import CREATE_SIGHTING_SQL
     from scrapers.officials.read_pages import CREATE_TABLE_SQL
 
     with conn.cursor() as cur:
         cur.execute(CREATE_TABLE_SQL)
         cur.execute(CREATE_READ_SQL)
+        cur.execute(CREATE_SIGHTING_SQL)
     conn.commit()
 
 
@@ -281,12 +336,14 @@ READ_COLUMNS = ("jurisdiction_id", "source_url", "outcome", "body_heading", "mem
 
 def save(conn: Any, result: PlaceResult) -> None:
     """One place in one transaction."""
+    from scrapers.officials.history import WEBSITE, insert_sightings, sightings
     from scrapers.officials.read_pages import COLUMNS, TABLE
 
     reads = result.reads or [_read_row(result.place, result.place.website_url, "no_page", datetime.now(UTC))]
     with conn.cursor() as cur:
         for row in result.people:
             cur.execute(_upsert_sql(TABLE, COLUMNS, ("jurisdiction_id", "source_url", "full_name")), row)
+        insert_sightings(cur, sightings(result.people, WEBSITE))
         for row in reads:
             cur.execute(_upsert_sql(READ_TABLE, READ_COLUMNS, ("jurisdiction_id", "source_url")), row)
     conn.commit()
@@ -294,7 +351,8 @@ def save(conn: Any, result: PlaceResult) -> None:
 
 # --- The run ---------------------------------------------------------------------------------------------------------
 async def run(places: Sequence[Place], *, concurrency: int, on_result: Callable[[PlaceResult], None],
-              client: PoliteClient | None = None) -> Counter[str]:
+              client: PoliteClient | None = None, max_minutes: float = 0) -> Counter[str]:
+    """Read the places; after ``max_minutes`` no new one is started (0: no limit)."""
     outcomes: Counter[str] = Counter()
     sem = asyncio.Semaphore(concurrency)
     started = time.monotonic()
@@ -303,6 +361,8 @@ async def run(places: Sequence[Place], *, concurrency: int, on_result: Callable[
 
         async def one(place: Place) -> None:
             async with sem:
+                if max_minutes and time.monotonic() - started > max_minutes * 60:
+                    return
                 try:
                     result = await asyncio.wait_for(read_place(place, polite), PLACE_TIMEOUT_SECONDS)
                 except TimeoutError:
@@ -329,6 +389,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--limit", type=int, help="at most this many places, largest first")
     ap.add_argument("--reread-days", type=int, default=90, help="skip a place read in the last N days (default 90)")
     ap.add_argument("--concurrency", type=int, default=16, help="places at once, always one request at a time per host")
+    ap.add_argument("--due", action="store_true", help="the nightly list: every 7, 30 or 90 days, recorded places first")
+    ap.add_argument("--max-minutes", type=float, default=0, help="start no new place after N minutes (default: no limit)")
+    ap.add_argument("--summary-file", type=Path, help="write what the run did to this JSON file")
     ap.add_argument("--apply", action="store_true", help="save to bronze (default: read and count only)")
     ap.add_argument("--show", action="store_true", help="print each member found")
     ap.add_argument("--dsn", help="local Postgres URL (default OPEN_NAVIGATOR_DATABASE_URL)")
@@ -350,10 +413,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     conn = psycopg2.connect(local_dsn(args.dsn))
     try:
         ensure_tables(conn)
-        places = select_places(
-            conn, ids=args.jurisdiction_id, types=types, limit=args.limit, reread_days=args.reread_days,
-            states=[s.strip().upper() for s in args.states.split(",") if s.strip()] if args.states else None,
-        )
+        states = [s.strip().upper() for s in args.states.split(",") if s.strip()] if args.states else None
+        if args.due:
+            places = select_due(conn, states=states, types=types, limit=args.limit)
+        else:
+            places = select_places(
+                conn, ids=args.jurisdiction_id, types=types, limit=args.limit, reread_days=args.reread_days, states=states
+            )
+        conn.commit()  # no transaction stays open while the pages are read
         logger.info("Reading {} places{}", len(places), "" if args.apply else " (dry run: nothing is saved)")
         members = 0
 
@@ -367,8 +434,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.apply:
                 save(conn, result)
 
-        outcomes = asyncio.run(run(places, concurrency=args.concurrency, on_result=on_result))
-        logger.success("{} places read: {}; {} members found", len(places), dict(outcomes), members)
+        outcomes = asyncio.run(run(places, concurrency=args.concurrency, on_result=on_result,
+                                   max_minutes=args.max_minutes))
+        read = sum(outcomes.values())
+        logger.success("{} of {} places read: {}; {} members found", read, len(places), dict(outcomes), members)
+        if args.summary_file:
+            args.summary_file.parent.mkdir(parents=True, exist_ok=True)
+            args.summary_file.write_text(json.dumps({
+                "places_due": len(places), "places_read": read, "places_left": len(places) - read, "members_found": members,
+                "councils_read": outcomes["members"], "refused": outcomes["blocked"], "errors": outcomes["error"],
+            }), encoding="utf-8")
     finally:
         conn.close()
     return 0

@@ -2796,6 +2796,11 @@ sources:
       - name: bronze_official_page_read
         description: >
           What the last read of each government page gave (#3052): members, no_members, blocked, no_page and so on.
+      - name: bronze_official_roster_sighting
+        description: >
+          Every complete council roster we or archive.org read, one row per place, day, source and member (#6065). Added to
+          by `python -m scrapers.officials.read_pages --apply` and `python -m scrapers.officials.archive_history --apply`;
+          never changed or deleted.
       - name: bronze_meeting_roll_call_item
         description: >
           One row per action with a vote in a clerk's meeting record (#5632), written by

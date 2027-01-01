@@ -30,3 +30,30 @@ models:
       - name: fetched_at
         description: "When the page was read."
         tests: [not_null]
+  - name: stg_official_roster__sighting
+    description: >
+      Who each council page listed on each day it was read, by us or by archive.org (#6065). One row per place, day and
+      member. Feeds council_member_term.
+    columns:
+      - name: jurisdiction_id
+        description: "The government (jurisdictions.jurisdiction_id)."
+        tests: [not_null]
+      - name: seen_on
+        description: "The day of the read, or the date of archive.org's copy."
+        tests: [not_null]
+      - name: member_key
+        description: "First and last name, lower case: one member however the page spells the middle."
+        tests: [not_null]
+      - name: full_name
+        description: "The member's name as the page prints it (a public officeholder)."
+      - name: title
+        description: "The seat as the page prints it."
+      - name: source_kind
+        description: "'website' or 'archive.org'."
+        tests:
+          - accepted_values:
+              values: ['website', 'archive.org']
+      - name: source_url
+        description: "The page, or its dated copy."
+      - name: fetched_at
+        description: "When we read it."

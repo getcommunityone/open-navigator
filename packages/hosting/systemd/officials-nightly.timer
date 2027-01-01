@@ -1,0 +1,10 @@
+[Unit]
+Description=Officials nightly at 12:45 a.m. Central (#6065)
+
+# The read needs no dbt lock, so it runs while the warehouse backup ends; the build waits for the backup's lock (1:50).
+[Timer]
+OnCalendar=*-*-* 00:45:00 America/Chicago
+Persistent=true
+
+[Install]
+WantedBy=timers.target

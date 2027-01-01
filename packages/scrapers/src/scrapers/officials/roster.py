@@ -45,7 +45,9 @@ _GOVERNING_WITH_PLACE = re.compile(
 _OTHER_BODY = re.compile(
     r"\b(?:youth|student|teen|junior|arts?|cultural|historic(?:al)?|advisory|planning|zoning|library|park|recreation|school|"
     r"education|health|tourism|senior|aging|former|past|previous|history|agendas?|minutes|meetings?|news|election|candidates?|"
-    r"adjustment|appeals?|housing|safety|regional|governments|chambers?|rules|calendar|vacanc(?:y|ies)|goals|priorities)\b",
+    r"adjustment|appeals?|housing|safety|regional|governments|chambers?|rules|calendar|vacanc(?:y|ies)|goals|priorities|"
+    # A utility's or an authority's board sits on many a city's site, and is not the council (#5944).
+    r"utility|utilities|authority|water (?:and|&|board)|sewer|sanitation|electric|transit|airport|hospital|redevelopment)\b",
     re.IGNORECASE,
 )
 _PAST_HEADING = re.compile(r"^\W*(?:former|past|previous|prior|historical|history of)\b", re.IGNORECASE)
@@ -67,6 +69,7 @@ _TITLE = re.compile(
     rf"^(?:{_SEAT}[\s#.]*[\w]{{1,6}}[\s,:\-\u2013\u2014]+)?(?:{_ROLE})(?:[\s,/&]+(?:and )?(?:{_ROLE}))?{_SEAT_TAIL}$", re.IGNORECASE
 )
 _SEAT_ONLY = re.compile(rf"^{_SEAT}[\s#.]*(?:no\.? ?)?(?:\d{{1,2}}|[IVX]{{1,4}}|[A-H]|one|two|three|four|five|six|seven|at[- ]large)$", re.IGNORECASE)
+_HAS_SEAT = re.compile(rf"\b{_SEAT}\b", re.IGNORECASE)
 _BARE_CHAIR = re.compile(r"^(?:vice[ -])?chair(?:man|woman|person)?$", re.IGNORECASE)
 _BARE_PRESIDENT = re.compile(r"^(?:vice[ -])?president$", re.IGNORECASE)
 _LEADER = re.compile(r"\b(?:mayor|president|supervisor)\b", re.IGNORECASE)
@@ -84,7 +87,7 @@ _HONORIFIC = re.compile(r"^(?:the )?(?:hon(?:orable|\.)?|mr\.?|mrs\.?|ms\.?|dr\.
 _NAME_TOKEN = re.compile(r"^(?:[A-Z][A-Za-z\u00c0-\u024f'\u2019-]*\.?|[\"\u201c(][A-Z][\w'. -]*[\"\u201d)]|de|la|del|van|von|der|di|st\.)$")
 _SUFFIX = re.compile(r"^(?:jr|sr|ii|iii|iv)\.?$", re.IGNORECASE)
 _NOT_A_NAME = frozenset(
-    ["a", "about", "access", "address", "administration", "administrator", "advisory", "agenda", "agendas", "all", "and", "annual", "application", "apply", "archive", "assistant", "at-large", "attorney", "avenue", "ballot", "biography", "bio", "board", "boards", "borough", "budget", "building", "business", "calendar", "call", "center", "chair", "chairman", "charter", "circle", "city", "clerk", "code", "commission", "commissioner", "commissioners", "committee", "committees", "community", "contact", "contacts", "council", "councilman", "councilmember", "councilwoman", "county", "court", "current", "day", "department", "deputy", "director", "directory", "district", "documents", "drive", "east", "elected", "election", "email", "events", "executive", "facebook", "fax", "feedback", "finance", "fire", "first", "form", "former", "forms", "general", "government", "hall", "health", "highway", "history", "home", "hours", "how", "housing", "in", "information", "interim", "job", "jobs", "join", "lane", "learn", "legal", "library", "links", "list", "live", "login", "map", "mayor", "meet", "meeting", "meetings", "member", "members", "menu", "message", "mission", "minutes", "monday", "municipal", "my", "news", "newsletter", "next", "north", "notice", "notices", "of", "office", "officer", "official", "officials", "ordinances", "our", "park", "parks", "pay", "permits", "phone", "place", "planning", "police", "policy", "position", "post", "president", "previous", "pro", "privacy", "program", "programs", "public", "quick", "read", "records", "recreation", "regular", "report", "reports", "request", "residents", "resources", "road", "room", "rules", "schedule", "school", "search", "seat", "second", "secretary", "section", "select", "send", "service", "services", "sheriff", "site", "social", "south", "special", "staff", "state", "street", "submit", "supervisor", "supervisors", "support", "tem", "term", "the", "third", "thursday", "title", "to", "town", "township", "treasurer", "trustee", "trustees", "tuesday", "upcoming", "us", "utilities", "vacant", "vacancy", "vice", "video", "view", "village", "vision", "visit", "volunteer", "ward", "watch", "website", "wednesday", "welcome", "west", "what", "work", "works", "year", "your", "zoning"]
+    ["a", "about", "access", "address", "administration", "administrator", "advisory", "agenda", "agendas", "all", "and", "annual", "application", "apply", "archive", "assistant", "at-large", "attorney", "avenue", "ballot", "biography", "bio", "board", "boards", "borough", "budget", "building", "business", "calendar", "call", "center", "chair", "chairman", "charter", "circle", "city", "clerk", "code", "commission", "commissioner", "commissioners", "committee", "committees", "community", "contact", "contacts", "council", "councilman", "councilmember", "councilwoman", "county", "court", "current", "day", "department", "deputy", "director", "directory", "district", "documents", "drive", "east", "elected", "election", "email", "events", "executive", "facebook", "fax", "feedback", "finance", "fire", "first", "form", "former", "forms", "general", "government", "hall", "health", "highway", "history", "home", "hours", "how", "housing", "in", "info", "information", "interim", "job", "jobs", "join", "lane", "learn", "legal", "library", "links", "list", "live", "login", "map", "mayor", "meet", "meeting", "meetings", "member", "members", "menu", "message", "mission", "minutes", "monday", "more", "municipal", "my", "news", "newsletter", "next", "north", "notice", "notices", "of", "office", "officer", "official", "officials", "ordinances", "our", "park", "parks", "pay", "permits", "phone", "place", "planning", "police", "policy", "position", "post", "president", "previous", "pro", "privacy", "program", "programs", "public", "quick", "read", "records", "recreation", "regular", "report", "reports", "request", "residents", "resources", "road", "room", "rules", "schedule", "school", "search", "seat", "second", "secretary", "section", "select", "send", "service", "services", "sheriff", "site", "social", "south", "special", "staff", "state", "street", "submit", "supervisor", "supervisors", "support", "tem", "term", "the", "third", "thursday", "title", "to", "town", "township", "treasurer", "trustee", "trustees", "tuesday", "upcoming", "us", "utilities", "vacant", "vacancy", "vice", "video", "view", "village", "vision", "visit", "volunteer", "ward", "watch", "website", "wednesday", "welcome", "west", "what", "work", "works", "year", "your", "zoning"]
 )
 
 
@@ -208,6 +211,8 @@ def _inline(line: str) -> tuple[str, str] | None:
 
 def _pairs(lines: list[str], title_first: bool) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
+    first = next((k for k, line in enumerate(lines) if _inline(line)), 0)
+    seat_above = bool(first and _SEAT_ONLY.match(lines[first - 1]))
     i = 0
     while i < len(lines):
         both = _inline(lines[i])
@@ -216,6 +221,10 @@ def _pairs(lines: list[str], title_first: bool) -> list[tuple[str, str]]:
             fuller = seat_title(lines[i + 1]) if i + 1 < len(lines) else None
             if fuller and len(fuller) > len(both[1]) and fuller.lower().startswith(both[1].lower()):
                 both = (both[0], fuller)
+                i += 1
+            # "Councilor Ann Lee" over "District 1" (#6065). Not when the seat stands above each name instead.
+            elif fuller and _SEAT_ONLY.match(fuller) and not _HAS_SEAT.search(both[1]) and not seat_above:
+                both = (both[0], f"{both[1]}, {fuller}")
                 i += 1
             out.append(both)
             i += 1
