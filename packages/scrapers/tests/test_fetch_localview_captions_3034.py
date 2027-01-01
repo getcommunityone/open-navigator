@@ -90,7 +90,7 @@ def test_decision_recordings_asks_only_for_recordings_with_decisions_5989() -> N
     assert fl.load_candidates(conn, decision_recordings=True) == []
     sql, params = conn.executed[0]
     assert params["decision_recordings"] is True
-    assert "NOT %(decision_recordings)s OR EXISTS" in sql and "event_decision" in sql
+    assert "NOT %(decision_recordings)s OR d.video_id IN" in sql and "stg_decision_media_anchor" in sql
 
 
 def test_store_keeps_an_existing_rows_text_and_source() -> None:

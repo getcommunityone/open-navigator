@@ -55,20 +55,20 @@ CANDIDATES_SQL = """
         WHERE d.document_source = 'localview'
           AND trim(d.video_id) ~ '^[A-Za-z0-9_-]{11}$'
           AND (%(state)s = '' OR d.state_code = %(state)s)
+          AND (NOT %(decision_recordings)s OR d.video_id IN (
+              SELECT m.video_id FROM public.event_meeting m
+              JOIN staging.stg_decision_media_anchor a ON a.analysis_id = m.event_meeting_id
+              WHERE a.window_start_seconds IS NOT NULL
+          ))
         ORDER BY trim(d.video_id), d.event_date DESC NULLS LAST
     )
     SELECT lv.video_id, lv.state_code, lv.event_date,
-           EXISTS (SELECT 1 FROM public.topic_transcript_link l WHERE trim(l.video_id) = lv.video_id) AS on_topic
+           EXISTS (SELECT 1 FROM public.topic_transcript_link l WHERE l.video_id = lv.video_id) AS on_topic
     FROM lv
     LEFT JOIN bronze.bronze_event_youtube_transcript t ON trim(t.video_id) = lv.video_id
     LEFT JOIN bronze.bronze_transcript_fetch_attempts a ON a.video_id = lv.video_id
     WHERE (t.video_id IS NULL OR (t.segments IS NULL AND coalesce(t.caption_text_timed, '') = ''))
       AND (a.video_id IS NULL OR a.last_attempt_at < CURRENT_TIMESTAMP - make_interval(days => %(retry_days)s))
-      AND (NOT %(decision_recordings)s OR EXISTS (
-          SELECT 1 FROM public.event_meeting m
-          JOIN public.event_decision d ON d.analysis_id = m.event_meeting_id
-          WHERE m.video_id = lv.video_id
-      ))
 """
 
 #: Fill segments on a row that has none; insert a row when the video has none. An existing row keeps its text and source.
