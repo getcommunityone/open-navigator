@@ -514,6 +514,11 @@ seeds:
         item_type: text
         final_reading: text
         citation: text
+    request_argument:
+      # #6019: a PK so land_use_request_argument can declare a foreign key to it. Rebuilt whole: Postgres won't truncate a
+      # table another one points at.
+      +full_refresh: true
+      +post-hook: "{{ gold_pk_post_hook('argument_slug') }}"
     reason_family:
       # #3566: a PK so topic_question_reason can declare a foreign key to it (gold_pk_post_hook is idempotent).
       +post-hook: "{{ gold_pk_post_hook('family_slug') }}"
@@ -735,6 +740,9 @@ snapshots:
 
 # Variables
 vars:
+  # Places whose land-use requests and arguments are served (#6019; web_docs/docs/development/request-arguments.md). Add
+  # one only after the argument patterns are checked by hand on its decisions.
+  land_use_request_places: ['tuscaloosa_0177256']
   # Trending terms and hot words (#1399; web_docs/docs/development/trending-terms-and-hot-words.md)
   trending_year_a: 2025
   trending_year_b: 2026

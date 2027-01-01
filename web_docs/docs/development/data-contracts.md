@@ -67,6 +67,7 @@ one is left out but isn't listed here.
 | `event_topic.c1_event_id` | `source('civic_core', 'civic_event').id` | the same |
 | `event_decision_place.place_id` | `event_place.place_id` | `event_place` (unserved) is published with a contract |
 | `canonical_argument.frame_id` | `policy_frame.frame_id` | seed `policy_frame` is published with a contract |
+| `land_use_request_argument.argument_slug` | `request_argument.argument_slug` | seed `request_argument` stays in the warehouse; the table carries the label itself (#6019) |
 | `topic_question_reason.family_slug` | `reason_family.family_slug` | seed `reason_family` is published with a contract (#3566) |
 | `topic_question_reason.policy_frame_id` | `policy_frame.frame_id` | seed `policy_frame` is published with a contract (#3595) |
 | `policy_question.topic_code` | `cap_topic.code` | seed `cap_topic` is published with a contract |
