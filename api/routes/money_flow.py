@@ -16,6 +16,7 @@ is a chart magnitude, not a bare number rendered to the user.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote
@@ -273,6 +274,7 @@ _SPENDING_SQL = f"""
         JOIN event_financial_item f
           ON f.analysis_id = d.analysis_id
          AND f.financial_item_id = refs.fin_ref
+         AND f.c1_event_id = d.c1_event_id
         WHERE f.amount IS NOT NULL AND f.amount > 0
           AND lower(trim(coalesce(f.amount_type, ''))) ~ '{_PUBLIC_AMOUNT_TYPE_RE}'
           AND lower(trim(coalesce(f.amount_type, ''))) !~ '{_NOT_SPENDING_AMOUNT_TYPE_RE}'
@@ -747,8 +749,11 @@ async def get_money_flow(
         span.set_attribute("money_flow.q", (q or "").strip())
         span.set_attribute("money_flow.window", window or "")
         pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            if place_id:
+        is_city = False
+        is_county = False
+        nonprofit_city: Optional[str] = None
+        if place_id:
+            async with pool.acquire() as conn:
                 place = await place_by_id(conn, place_id)
                 if place is None:
                     raise HTTPException(status_code=404, detail="No place matches")
@@ -767,30 +772,47 @@ async def get_money_flow(
                         )
                         county = counties[0]["county_name"] if counties and len(counties) == 1 else None
                 location_label = scope_label = ", ".join(v for v in (place["name"], state_code) if v)
-            spending = await _spending(
-                conn,
-                state_code=state_code,
-                city=city,
-                scope_label=scope_label,
-                q=q,
-                window=window,
-                jurisdiction_id=place_id,
-            )
-            # A grant row names a state, never a town: nothing to show for one place (#4204).
-            grants = FlowLens(accent=_ACCENT["grants"]) if place_id else await _grants(conn, state_code=state_code, q=q)
-            economy = await _economy(
-                conn,
-                state_code=state_code,
-                city=nonprofit_city if place_id and is_city else city,
-                scope_label=scope_label,
-                own_grain_only=bool(place_id),
-            )
-            if place_id and not (is_city or is_county):
-                government = FlowLens(accent=_GOV_ACCENT)
-            else:
-                government = await _government(
-                    conn, state_code=state_code, city=city, county=county, own_place_id=place_id
+
+        async def _run_spending() -> FlowLens:
+            async with pool.acquire() as c:
+                return await _spending(
+                    c,
+                    state_code=state_code,
+                    city=city,
+                    scope_label=scope_label,
+                    q=q,
+                    window=window,
+                    jurisdiction_id=place_id,
                 )
+
+        async def _run_grants() -> FlowLens:
+            # A grant row names a state, never a town: nothing to show for one place (#4204).
+            if place_id:
+                return FlowLens(accent=_ACCENT["grants"])
+            async with pool.acquire() as c:
+                return await _grants(c, state_code=state_code, q=q)
+
+        async def _run_economy() -> FlowLens:
+            async with pool.acquire() as c:
+                return await _economy(
+                    c,
+                    state_code=state_code,
+                    city=nonprofit_city if place_id and is_city else city,
+                    scope_label=scope_label,
+                    own_grain_only=bool(place_id),
+                )
+
+        async def _run_government() -> FlowLens:
+            if place_id and not (is_city or is_county):
+                return FlowLens(accent=_GOV_ACCENT)
+            async with pool.acquire() as c:
+                return await _government(
+                    c, state_code=state_code, city=city, county=county, own_place_id=place_id
+                )
+
+        spending, grants, economy, government = await asyncio.gather(
+            _run_spending(), _run_grants(), _run_economy(), _run_government()
+        )
 
     return MoneyFlowResponse(
         location_label=location_label,

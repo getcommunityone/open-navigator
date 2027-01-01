@@ -24,6 +24,8 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   that town's decisions ([Home, decisions first](../development/home-decisions-first.md),
   [#5566](https://github.com/getcommunityone/open-navigator/issues/5566)).
 - The pages `/your-town`, `/stories`, `/search` and `/how-it-works` still exist and are linked from the footer.
+  Every footer link on this page is on computers only: a phone's footer has just Corrections, Privacy Policy and Terms of Service
+  ([#6028](https://github.com/getcommunityone/open-navigator/issues/6028)).
 - **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the anchor keeps its old
   id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics** (`/browse-topics`) and
   **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
@@ -463,7 +465,7 @@ On a phone National's four filters are one line. Swipe the line sideways to reac
 On Home, a pale strip under the header reads "A nonprofit, nonpartisan navigator for your local government." and ends
 with an **Our mission** link ([#5516](https://github.com/getcommunityone/open-navigator/issues/5516)). It scrolls away
 with the page; the header stays. A signed-in reader with a town has an **Our mission** link beside the feed instead (#5532). The link opens the About page at what we aim to do, the same place as **Our mission** in
-the footer. The footer carries the same line and link on every page.
+the footer. On computers, the footer carries the same line and link on every page.
 
 ## Back returns you to your place
 

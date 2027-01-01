@@ -6,6 +6,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
+const fetchDecisionTopicsMock = vi.hoisted(() => vi.fn(async () => []))
+vi.mock('../../api/meetings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/meetings')>()),
+  fetchDecisionTopics: fetchDecisionTopicsMock,
+}))
 // The Reels strip and tile read the reader's town: none here (ReelsStrip.test covers one).
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
 vi.mock('./BlockFeed', () => ({ default: ({ town }: { town: string }) => <p>block feed beside {town}</p> }))
@@ -43,6 +48,7 @@ const NATIONAL_KEY = ['all', null, 'places', { decided: true }]
 
 afterEach(() => {
   reader.value = null
+  fetchDecisionTopicsMock.mockClear()
 })
 
 interface Drawn { from?: FeedSource[]; notice?: string | null; ownTown?: string | null; lists?: [readonly unknown[], FeedPost[]][]; afterFirst?: React.ReactNode; afterSecond?: React.ReactNode; key?: string; limit?: number }
@@ -398,5 +404,25 @@ describe('the topics on a phone (#5863, #5960)', () => {
     expect(row('')).toMatch(/^[^>]*class="[^"]*flex-wrap/)
     expect(row('')).not.toContain('overflow-x')
     for (const c of chips('')) expect(c.classes).toContain('shrink-0')
+  })
+})
+
+describe('My block skips topic queries (#6021)', () => {
+  it('does not fetch decision topics when scope=block is active', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const params = new URLSearchParams('scope=block')
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/?scope=block']}>
+          <Feed scope={feedScope(params, [town])} params={params} sources={[town]} own={{ label: 'My town', list: true, town: 'Testville' }} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('block feed beside Testville')
+    expect(fetchDecisionTopicsMock).not.toHaveBeenCalled()
+    for (const q of qc.getQueryCache().getAll().filter((q) => q.queryKey[0] === 'decision-topics')) {
+      expect(q.state.fetchStatus).toBe('idle')
+      expect(q.state.dataUpdatedAt).toBe(0)
+    }
   })
 })

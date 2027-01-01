@@ -43,7 +43,7 @@ A nonprofit, nonpartisan navigator for your local government.
 On Home it goes **under the header**, in a full-width pale strip: #f0fdfa with #115e59 words, bold, 15px (14px on a
 phone), centred. An **Our mission** link follows it after a thin rule, and opens `/about#impact`. The strip scrolls away
 with the page (#5516). On a narrow phone the words wrap to two lines on the left and the link stays on the right. The
-footer has the same line and link on every page. Nothing goes above the logo.
+footer has the same line and link on every page, on computers only ([#6028](https://github.com/getcommunityone/open-navigator/issues/6028)). Nothing goes above the logo.
 
 ## Browser tab and phone icons (the ring alone)
 Files: `favicon.ico` (16, 32, 48, 64), `communityone_logo.svg`, `communityone_logo_64.png`, and on a white square for
@@ -184,6 +184,9 @@ Reels is a black screen (#0c0a09), so nothing light sits under it. No link foote
 - **Desktop:** the header and top tabs stay light; only the neutrality line under the clip is dark.
 
 ## Footer (every other page)
+
+**On a phone** the footer has only Corrections, Privacy Policy, Terms of Service and the nonprofit line: no social icons and no other
+links (owner, 1 January 2027, [#6028](https://github.com/getcommunityone/open-navigator/issues/6028)). The rest of this section is the computer footer.
 
 The footer always includes:
 

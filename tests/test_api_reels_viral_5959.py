@@ -95,7 +95,7 @@ def test_curated_viral_seed_rows_pass_safety_and_duration_gates() -> None:
     seed_path = Path(__file__).resolve().parents[1] / "dbt_project" / "seeds" / "curated_viral_reel_seed.csv"
     with seed_path.open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) >= 11
+    assert len(rows) >= 13
     ids = [r["reel_id"] for r in rows]
     assert len(ids) == len(set(ids))
     expected = {
@@ -103,6 +103,8 @@ def test_curated_viral_seed_rows_pass_safety_and_duration_gates() -> None:
         "viral-pasadena-2026-12-01",
         "viral-hillsboro-2026-06-16",
         "viral-memphis-2026-10-06",
+        "viral-broken-arrow-2026-01-12",
+        "viral-long-beach-2026-09-01",
     }
     assert expected.issubset(set(ids))
     for r in rows:

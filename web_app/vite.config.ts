@@ -89,8 +89,12 @@ export default defineConfig({
     strictPort: true,
     // WSL2's inotify often misses edits made from the Linux side, so HMR never
     // fires and the browser keeps serving the build from when Vite started.
-    // Polling reliably picks up changes (slightly higher idle CPU is the trade).
-    watch: { usePolling: true, interval: 200 },
+    // Polling reliably picks up changes (relaxed interval + ignored dirs cut idle CPU, #6021).
+    watch: {
+      usePolling: true,
+      interval: 1000,
+      ignored: ['**/node_modules/**', '**/.git/**', '**/dist/**', '../api/static/**'],
+    },
     proxy: {
       '/api': {
         // VITE_API_PROXY points a second dev server at its own API (agents, the a11y checks); 8001 is the default.
@@ -119,6 +123,26 @@ export default defineConfig({
   build: {
     outDir: '../api/static',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          minSize: 20_000,
+          groups: [
+            { name: 'vendor-react', test: /node_modules\/(react|react-dom|react-router|scheduler)\//, priority: 20 },
+            { name: 'vendor-query', test: /node_modules\/@tanstack\//, priority: 15 },
+            { name: 'vendor-maps', test: /node_modules\/(leaflet|react-leaflet|@react-leaflet|d3-geo|topojson-client|react-simple-maps)\//, priority: 12 },
+            { name: 'vendor-charts', test: /node_modules\/(recharts|d3-shape|d3-scale|d3-sankey|d3-interpolate|d3-array|d3-color|d3-format|d3-path|d3-time|d3-time-format|victory-vendor)\//, priority: 12 },
+            { name: 'vendor-icons', test: /node_modules\/(@heroicons|lucide-react)\//, priority: 10 },
+            {
+              name: 'app-shared',
+              test: /web_app\/src\/((api|contexts|hooks|types|data)\/|lib\/(?!dotMatrix)|utils\/(?!heroZoom)|components\/((feed|home|loading|ui|common|layout)\/|(?!(DocumentViewer|MeetingChat|FollowTheMoney|MoneyGameModal|PlaceClusterMap)\b)[^/]+\.(ts|tsx)$))/,
+              minShareCount: 2,
+              priority: 5,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     onUnhandledError: (error) => (isLeafletWithoutWindow(error) ? false : undefined), // #5972

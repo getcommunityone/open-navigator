@@ -70,6 +70,7 @@ one is left out but isn't listed here.
 | `land_use_request_argument.argument_slug` | `request_argument.argument_slug` | seed `request_argument` stays in the warehouse; the table carries the label itself (#6019) |
 | `topic_question_reason.family_slug` | `reason_family.family_slug` | seed `reason_family` is published with a contract (#3566) |
 | `topic_question_reason.policy_frame_id` | `policy_frame.frame_id` | seed `policy_frame` is published with a contract (#3595) |
+| `leader_question_argument.policy_frame_id` | `policy_frame.frame_id` | seed `policy_frame` is published with a contract (#5940) |
 | `policy_question.topic_code` | `cap_topic.code` | seed `cap_topic` is published with a contract |
 | `topic_money_and_talk.canonical_theme` | `policy_theme_cofog.primary_theme` | seed `policy_theme_cofog` is published with a contract |
 | `data_center_public_comment.public_comment_id` | `public_comment.public_comment_id` | `public_comment` (unserved) is published with a contract |

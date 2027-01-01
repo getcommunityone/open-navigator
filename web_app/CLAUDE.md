@@ -2,6 +2,12 @@
 
 Loaded when working under `web_app/`. Moved from the root `CLAUDE.md`; the root rules still apply.
 
+## The Phone Footer Stays Nearly Empty (MANDATORY, owner, 2027-01-01, #6028)
+On a phone (under 768 px) the site footer shows only Privacy Policy, Terms of Service, Corrections and the one nonprofit line. **Never
+show section links, social icons or any other link there, and never bring them back in a redesign**: the owner has asked for this
+many times. Anything new in `web_app/src/components/SiteFooter.tsx` carries the class `sf-wide`, which hides it on phones, and
+`SiteFooter.test.tsx` fails otherwise. Don't change that test without the owner's yes.
+
 ## Frontend UX — Scope Label Must Match the Active Filter (MANDATORY, SITE-WIDE)
 This rule governs every scoped/browse/list/search surface in `web_app/` — not just Browse Causes.
 

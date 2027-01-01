@@ -281,6 +281,7 @@
     'meeting_reading_side_reason':         "_s.state_code in {{states}}",
     'topic_place_reason':                  "(_s.state_code is null or _s.state_code in {{states}})",
     'topic_place_reason_person':           "_s.state_code in {{states}}",
+    'leader_question_argument':            "_s.state_code in {{states}}",
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
         "union select video_id from gold.data_center_meeting_mention where state_code in {{states}})",
@@ -463,6 +464,7 @@
     'topic_question',
     'topic_question_contest',
     'topic_question_reason', 'meeting_reading_side_reason', 'topic_place_reason', 'topic_place_reason_person',
+    'leader_question_argument',
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
