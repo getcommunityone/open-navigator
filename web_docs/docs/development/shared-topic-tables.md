@@ -19,9 +19,9 @@ any other single topic, unless the thing itself exists only for that topic (a da
 | Step | Shared table | Takes over from | Status |
 |---|---|---|---|
 | 1 | `topic_decision` | `data_center_decision` | Done (#6040). `data_center_decision` is now its data center rows |
-| 2 | `topic_hearing` | `data_center_hearing`, `data_center_hearing_verified` | Next |
+| 2 | `topic_upcoming` (exists) | Nothing to build | Hearings on every topic are already here (see below) |
 | 3 | `topic_comment` | `data_center_comment`, `_comment_place`, `_public_comment` | Planned |
-| 4 | `topic_meeting_position` | `data_center_meeting_position` | Planned, after 1 and 3 |
+| 4 | `topic_meeting_position` | `data_center_meeting_position` | Planned, after steps 1 and 3 |
 | 5 | `topic_meeting_lean`, `topic_openpublica_comment`, `topic_transcript_link` and `topic_passage`, `topic_document_link` (all exist) | `data_center_meeting_lean`, `_openpublica_comment`, `_meeting_mention`, `_agenda_item` | Planned: the site reads the shared table, then the repeat is retired |
 | Later | To decide | `data_center_project` and its tables, `_community_action`, `_community_event`, `_public_record` | Other topics could have these too, but nothing loads them yet |
 
@@ -30,6 +30,15 @@ buildings and jobs that only this topic has, as `alpr_camera` and `homeless_reso
 
 Each step keeps the old table's name and columns as a selection from the shared one, so the API and the site don't change. No
 warehouse table is deleted without the owner's yes.
+
+## Hearings are already shared
+
+[`topic_upcoming`](topic-upcoming.md) lists upcoming hearings and meetings for every topic, found in posted agendas. In the
+15 December 2026 build, 23 topics had a hearing. So there is no `topic_hearing` table.
+
+`data_center_hearing` stays separate because it does another job: it checks a list of reported hearings, which only data centers
+have, against each government's own page. The ones that pass go into `topic_upcoming` as `official_notice`. Another topic needs
+this only if someone keeps such a list for it. `data_center_hearing_verified` is its served part.
 
 ## Decisions (`topic_decision`)
 
