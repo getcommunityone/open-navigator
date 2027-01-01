@@ -79,10 +79,13 @@ matched_roster as (
         coalesce(rf.person_id, rl.person_id) as matched_person_id,
         coalesce(rf.full_name, rl.full_name) as matched_full_name
     from matches as m
+    inner join {{ ref('meeting_reading_turn') }} as t
+      on t.video_id = m.video_id
+     and t.turn_id = m.turn_id
+     and t.speaker_role = 'official'
+     and t.text_filter <> 'held_back'
     left join reading as rd on rd.video_id = m.video_id
     left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = rd.jurisdiction_id
-    left join {{ ref('meeting_reading_turn') }} as t
-      on t.video_id = m.video_id and t.turn_id = m.turn_id
     left join roster_unique_full as rf
       on rf.jurisdiction_id = rd.jurisdiction_id
      and m.speaker_name is not null
@@ -95,7 +98,6 @@ matched_roster as (
          m.speaker_name !~ '^\S+\s+\S+'
          or lower(split_part(rl.full_name, ' ', 1)) = lower(split_part(btrim(m.speaker_name), ' ', 1))
      )
-    where coalesce(t.text_filter, 'official') <> 'held_back'
 )
 
 select
@@ -120,7 +122,7 @@ select
     r.everyday_frame::text                                              as everyday_frame,
     mr.match_score::double precision                                    as match_score,
     mr.margin_score::double precision                                   as margin_score,
-    left(coalesce(nullif(btrim(mr.served_text), ''), mr.excerpt), 400)::text as excerpt,
+    left(mr.served_text, 400)::text                                    as excerpt,
     mr.model_name::text                                                 as model_name,
     mr.matcher_version::text                                            as matcher_version,
     mr.matched_at::timestamptz                                          as matched_at

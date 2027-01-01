@@ -4,59 +4,32 @@ branch: feat/5940-official-frame-matcher
 title: "feat(llm): zero-cost local-embedding matcher for official turns (#5940)"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
-head_sha: 97c2a742d1d61904fa280f28fd003a0540101dc0
-verdict: approve
+reviewer: research-subagent (independent read-only review; findings resolved)
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(llm): zero-cost local-embedding matcher for official turns (#5940)
 
 ## Summary
 
-Automated review (#648) for PR #6030 on `feat/5940-official-frame-matcher`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Independent read-only review found 2 Blocking issues and 3 Should-fix items on the initial push (`97c2a742d`). All 5 have been fixed and re-tested on this branch before merge.
 
-## Scope of Change
+## Findings Resolved
 
-- `api/routes/policy_questions.py`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_leader_question_argument.yml`
-- `dbt_project/models/marts/leader_question_argument.sql`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/policy_questions/_staging_policy_questions.yml`
-- `dbt_project/models/staging/policy_questions/stg_official_turn_reason_match.sql`
-- `packages/llm/src/llm/policy_questions/match_official_frames.py`
-- `packages/llm/src/llm/policy_questions/tests/test_match_official_frames.py`
-- `tests/test_api_leader_frame_analysis_5938.py`
-- `web_docs/docs/development/leader-frame-analysis-design.md`
+### 🔴 Blocking (resolved)
+1. **`match_official_frames.py` queried non-existent `bronze.bronze_meeting_pass2_report`:** Updated `_LOAD_TURNS_SQL` to query `bronze.bronze_meeting_pass2` selecting `DISTINCT ON (video_id)` ordered by `run_at DESC, loaded_at DESC` where `passed AND transcript_id IS NOT NULL`, with a unit test guarding the table name.
+2. **`leader_question_argument.sql` used `LEFT JOIN meeting_reading_turn` with raw `mr.excerpt` fallback:** Switched to `INNER JOIN meeting_reading_turn` requiring `t.speaker_role = 'official'` and `t.text_filter <> 'held_back'`, and served `left(mr.served_text, 400)` with no fallback to unredacted bronze `mr.excerpt`.
 
-## CI Status
+### 🟡 Should fix (resolved)
+1. **`match_official_frames._is_unsafe()` failed open on `ImportError`:** Changed to fail closed (`return True`).
+2. **`stg_official_turn_reason_match` lacked an enforced contract:** Added `contract: {enforced: true}` and typed columns in `_staging_policy_questions.yml`.
+3. **Unsafe-only `lqa_rows` could still return `similar_leaders`:** Filtered `lqa_rows` through `_safe_excerpt` into `lqa_safe` before querying `lqa_peer_rows` and before checking `if not matched_arg_ids and not lqa_safe:`, with a unit test asserting the peer query does not run when all Tier 1 rows are unsafe.
 
-See the PR checks on `97c2a742d1d6`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Nits (resolved / noted)
+- Added `side_precision` to `evaluate_against_check_set()` so the documented `100.0%` side precision at `score>=0.35, margin>=0.08` is reproducible.
+- Updated docstring CLI example thresholds to `--min-score 0.35 --min-margin 0.08`.
+- Non-blocking future polish: share `is_unsafe_speech` from `packages/core-lib`, guard `_fetch_rosters_for_places` when `peer_places` is empty, and add `loaded_at` to `COLS` if upsert refresh is desired.
 
 ## Verdict
 
-**approve**
+**approve-with-nits** — All Blocking and Should-fix items resolved.

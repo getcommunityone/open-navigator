@@ -557,3 +557,51 @@ def test_leader_frame_profile_merges_lqa_tier1_and_handles_missing_table(monkeyp
     missing_res = _get("/api/policy-question/leaders/off-kip/frame-profile", missing_table_handler, monkeypatch)
     assert missing_res.status_code == 200
     assert missing_res.json()["arguments"] == []
+
+    # When every Tier 1 row is dropped as unsafe, similar_leaders must stay empty too.
+    def all_unsafe_handler(op, sql, params):
+        if op == "fetchrow" and "FROM public.person_government" in sql:
+            return {
+                "person_id": "off-kip",
+                "full_name": "Kip Tyner",
+                "title": "Council Member",
+                "jurisdiction": "Tuscaloosa Government",
+                "state_code": "AL",
+                "office": "government",
+                "is_current": True,
+            }
+        if op == "fetch" and "FROM public.person_government" in sql:
+            return [
+                {
+                    "person_id": "off-kip",
+                    "full_name": "Kip Tyner",
+                    "title": "Council Member",
+                    "state_code": "AL",
+                    "jurisdiction": "Tuscaloosa Government",
+                }
+            ]
+        if op == "fetch" and "FROM public.leader_question_argument" in sql and "WHERE person_id = $1" in sql:
+            return [
+                {
+                    "video_id": "v2",
+                    "turn_id": "T8",
+                    "proposition_slug": "license-plate-readers.q-cameras",
+                    "question_label": "keep license plate cameras",
+                    "side": "against",
+                    "reason_id": "license-plate-readers.q-cameras:against:records-everyone",
+                    "reason_label": "Records everyone",
+                    "policy_frame_id": "legality_constitutionality_jurisprudence",
+                    "frame_label": "Legality, constitutionality and jurisprudence",
+                    "everyday_frame": "Privacy, rights and the law",
+                    "excerpt": "This is total bullshit and free crypto scam.",
+                    "matched_at": "2027-01-01T00:00:00Z",
+                }
+            ]
+        if op == "fetch" and "FROM public.leader_question_argument" in sql and "reason_id = ANY" in sql:
+            raise AssertionError("peer query must not run when all Tier 1 rows are unsafe")
+        return []
+
+    unsafe_res = _get("/api/policy-question/leaders/off-kip/frame-profile", all_unsafe_handler, monkeypatch)
+    assert unsafe_res.status_code == 200
+    assert unsafe_res.json()["arguments"] == []
+    assert unsafe_res.json()["similar_leaders"] == []

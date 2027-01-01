@@ -177,4 +177,11 @@ def test_load_reasons_from_seeds_and_eval_check_set() -> None:
     report = mof.evaluate_against_check_set(encode_fn=enc, min_score=0.5, min_margin=0.05)
     assert report["total_eval"] > 0
     assert 0.0 <= report["precision"] <= 1.0
+    assert 0.0 <= report["side_precision"] <= 1.0
     assert 0.0 <= report["coverage"] <= 1.0
+
+
+def test_load_turns_sql_uses_bronze_meeting_pass2_latest() -> None:
+    assert "bronze.bronze_meeting_pass2\n" in mof._LOAD_TURNS_SQL
+    assert "bronze_meeting_pass2_report" not in mof._LOAD_TURNS_SQL
+    assert "DISTINCT ON (video_id)" in mof._LOAD_TURNS_SQL

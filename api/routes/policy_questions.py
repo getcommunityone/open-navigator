@@ -1559,7 +1559,7 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
             peer_rosters = await _fetch_rosters_for_places(conn, peer_places)
 
             # Tier 1 (#5940): zero-cost local-embedding matches of sitting official turns onto topic_question_reason.
-            lqa_rows: list[Any] = []
+            lqa_safe: list[tuple[Any, str | None]] = []
             lqa_peer_rows: list[Any] = []
             try:
                 lqa_rows = await conn.fetch(
@@ -1575,7 +1575,12 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                     """,
                     target_pid,
                 )
-                lqa_reason_ids = sorted({r["reason_id"] for r in lqa_rows if r["reason_id"]})
+                for r in lqa_rows:
+                    excerpt = _safe_excerpt(r["excerpt"])
+                    if r["excerpt"] and excerpt is None:
+                        continue
+                    lqa_safe.append((r, excerpt))
+                lqa_reason_ids = sorted({r["reason_id"] for r, _ in lqa_safe if r["reason_id"]})
                 if lqa_reason_ids:
                     lqa_peer_rows = await conn.fetch(
                         """
@@ -1604,14 +1609,11 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
             except asyncpg.exceptions.UndefinedTableError:
                 logger.debug("leader_question_argument not published yet; serving Tier 0 only")
 
-            if not matched_arg_ids and not lqa_rows:
+            if not matched_arg_ids and not lqa_safe:
                 return await redact_response(empty, _FRAME_REDACT_FIELDS)
 
             seen_lqa: set[tuple[str, str, str]] = set()
-            for r in lqa_rows:
-                excerpt = _safe_excerpt(r["excerpt"])
-                if r["excerpt"] and excerpt is None:
-                    continue
+            for r, excerpt in lqa_safe:
                 dedup_lqa = (r["video_id"], r["turn_id"], r["reason_id"])
                 if dedup_lqa in seen_lqa:
                     continue

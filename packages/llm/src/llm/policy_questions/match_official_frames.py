@@ -18,7 +18,7 @@ Usage::
 
     python -m llm.policy_questions.match_official_frames --eval-check-set
     python -m llm.policy_questions.match_official_frames --dry-run --limit 200
-    python -m llm.policy_questions.match_official_frames --min-score 0.52 --min-margin 0.04
+    python -m llm.policy_questions.match_official_frames --min-score 0.35 --min-margin 0.08
 """
 
 from __future__ import annotations
@@ -135,12 +135,13 @@ class OfficialTurn:
 
 
 def _is_unsafe(text: str) -> bool:
+    """Exclude unsafe/explicit third-party text (#4997). Fails closed if safety module is unavailable."""
     try:
         from api.content_safety import is_unsafe_speech
 
         return bool(is_unsafe_speech(text))
     except ImportError:
-        return False
+        return True
 
 
 def scrub_contact_details(text: str, max_chars: int = EXCERPT_MAX_CHARS) -> str:
@@ -375,15 +376,22 @@ def evaluate_against_check_set(
         top_k=1,
     )
     hits = sum(1 for p in preds if p["reason_id"] in gold_by_id[p["turn_id"]][1])
+    side_hits = sum(
+        1
+        for p in preds
+        if any(g.split(":")[1] == p["side"] for g in gold_by_id[p["turn_id"]][1])
+    )
     total_eval = len(turns)
     matched = len(preds)
     precision = (hits / matched) if matched else 0.0
+    side_precision = (side_hits / matched) if matched else 0.0
     coverage = (matched / total_eval) if total_eval else 0.0
     return {
         "total_eval": total_eval,
         "matched": matched,
         "hits": hits,
         "precision": round(precision, 4),
+        "side_precision": round(side_precision, 4),
         "coverage": round(coverage, 4),
         "min_score": min_score,
         "min_margin": min_margin,
@@ -393,10 +401,10 @@ def evaluate_against_check_set(
 
 _LOAD_TURNS_SQL = """
     WITH latest AS (
-        SELECT video_id, transcript_id
-        FROM bronze.bronze_meeting_pass2_report
-        WHERE passed
-        GROUP BY video_id, transcript_id
+        SELECT DISTINCT ON (video_id) video_id, transcript_id
+        FROM bronze.bronze_meeting_pass2
+        WHERE passed AND transcript_id IS NOT NULL
+        ORDER BY video_id, run_at DESC, loaded_at DESC
     ),
     video_props AS (
         SELECT l.video_id, array_agg(DISTINCT q.proposition_slug) AS props

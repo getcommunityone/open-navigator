@@ -129,19 +129,54 @@ models:
         description: "How the link was found: the similarity score, any matched keyword and a snippet of the local question."
   - name: stg_official_turn_reason_match
     description: "Typed zero-cost local-embedding matches of sitting official turns onto topic_question_reason (#5940)."
+    config:
+      materialized: view
+      contract:
+        enforced: true
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [video_id, transcript_id, turn_id, reason_id]
     columns:
       - name: video_id
+        data_type: text
         tests: [not_null]
       - name: transcript_id
+        data_type: text
         tests: [not_null]
       - name: turn_id
+        data_type: text
         tests: [not_null]
-      - name: reason_id
-        tests: [not_null]
+      - name: speaker_label
+        data_type: text
+      - name: speaker_name
+        data_type: text
+      - name: start_seconds
+        data_type: integer
+      - name: proposition_slug
+        data_type: text
       - name: side
+        data_type: text
         tests:
           - accepted_values:
               values: ['for', 'against']
+      - name: reason_id
+        data_type: text
+        tests: [not_null]
+      - name: policy_frame_id
+        data_type: text
+      - name: everyday_frame
+        data_type: text
+      - name: match_score
+        data_type: double precision
+      - name: margin_score
+        data_type: double precision
+      - name: excerpt
+        data_type: text
+      - name: model_name
+        data_type: text
+      - name: matcher_version
+        data_type: text
+      - name: matched_at
+        data_type: timestamptz
+      - name: loaded_at
+        data_type: timestamptz
