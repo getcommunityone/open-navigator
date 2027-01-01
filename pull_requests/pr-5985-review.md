@@ -5,7 +5,7 @@ title: "fix(places): 92 governments get their current .gov address"
 author: jcbowyer
 reviewed_at: 2027-01-01
 reviewer: github-actions
-head_sha: ed25213212ee368f5d3891c9d82db3a89f97d5c6
+head_sha: 0cc6dc46a29f440a719c6fd7fbf5e6733392956c
 verdict: approve
 ---
 
@@ -19,11 +19,12 @@ Automated review (#648) for PR #5985 on `fix/5984-gov-website-overrides`. Heuris
 ## Scope of Change
 
 - `dbt_project/seeds/jurisdiction_website_url_overrides.csv`
+- `pull_requests/pr-5985-review.md`
 - `tests/test_jurisdiction_website_url_overrides_seed.py`
 
 ## CI Status
 
-See the PR checks on `ed25213212ee`.
+See the PR checks on `0cc6dc46a29f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
