@@ -69,10 +69,12 @@ _DEFAULT_UNITS: tuple[str, ...] = (
     "news-nightly.service",
     "archive-meetings-nightly.service",
     "platform-nightly.service",
+    "officials-nightly.service",
 )
 #: The local news job runs once a night (#5673): with no good run for this long, a night was missed or failed.
 NEWS_OVERDUE_HOURS = 26
 PLATFORMS_OVERDUE_HOURS = 26
+OFFICIALS_OVERDUE_HOURS = 26
 #: The meeting platforms as a reader knows them (#5725).
 _PLATFORM_NAMES: dict[str, str] = {
     "boardbook": "BoardBook", "civicclerk": "CivicClerk", "civicplus_agenda_center": "CivicPlus", "civicweb": "CivicWeb",
@@ -399,6 +401,46 @@ def platforms_overdue(cache_root: Path, now: datetime) -> bool:
     return age is None or age > PLATFORMS_OVERDUE_HOURS
 
 
+def _officials_runs(cache_root: Path) -> list[dict]:
+    return _read_recent_jsonl(cache_root / "officials_nightly" / "runs.jsonl", since=datetime.min.replace(tzinfo=UTC))
+
+
+def officials_overdue(cache_root: Path, now: datetime) -> bool:
+    """True when the council lists job has run, but not well in the last ``OFFICIALS_OVERDUE_HOURS`` (#6065)."""
+    rows = _officials_runs(cache_root)
+    if not rows:
+        return False
+    good = [r for r in rows if r.get("status") == "ok"]
+    age = _age_hours(good[-1].get("finished_at"), now) if good else None
+    return age is None or age > OFFICIALS_OVERDUE_HOURS
+
+
+def _officials_line(cache_root: Path, now: datetime, *, active_units: set[str] | None = None) -> str:
+    """When council lists were last read and how many (#6065)."""
+    rows = _officials_runs(cache_root)
+    running = bool(active_units and "officials-nightly.service" in active_units)
+    if not rows:
+        return "Council lists: running now." if running else "Council lists: no run recorded yet."
+    last = rows[-1]
+    status = str(last.get("status") or "unknown")
+    how = f" and {status} at the {last.get('failed_step')} step" if status != "ok" else ""
+    what = "no count of what was read"
+    if last.get("places_read") is not None:
+        what = f"read {last.get('councils_read') or 0:,} councils on {last['places_read']:,} websites"
+    parts = [f"Council lists: last ran {_fmt_age(last.get('finished_at'), now)}{how}, {what}."]
+    if last.get("councils_changed"):
+        n = last["councils_changed"]
+        parts.append(f"{n:,} council{'s' if n != 1 else ''} changed: rebuild the officials tables.")
+    if last.get("refused"):
+        n = last["refused"]
+        parts.append(f"{n:,} website{'s' if n != 1 else ''} refused us.")
+    if running:
+        parts.append("Running now.")
+    if officials_overdue(cache_root, now):
+        parts.append(f"No good run in over {OFFICIALS_OVERDUE_HOURS} hours.")
+    return " ".join(parts)
+
+
 def _platform_names(keys: list[str]) -> str:
     return ", ".join(_PLATFORM_NAMES.get(k, k) for k in keys)
 
@@ -638,6 +680,7 @@ def build_message(
     topic_line = _topic_nightly_line(cache_root, since, active_units=active_units)
     news_line = _news_line(cache_root, now, active_units=active_units)
     platform_line = _platform_line(cache_root, now, active_units=active_units)
+    officials_line = _officials_line(cache_root, now, active_units=active_units)
     jobs_line = _jobs_line(cache_root)
     pipeline_line = _pipeline_line(pipeline, now=now, active_units=active_units)
 
@@ -668,11 +711,15 @@ def build_message(
         detail_parts.append(meaning)
         meaning = f"Meeting sites: no good run in over {PLATFORMS_OVERDUE_HOURS} hours."
         need = "ask Claude why, and to fix it"
+    elif officials_overdue(cache_root, now):
+        detail_parts.append(meaning)
+        meaning = f"Council lists: no good run in over {OFFICIALS_OVERDUE_HOURS} hours."
+        need = "ask Claude why, and to fix it"
     if pipeline_line:
         detail_parts.append(pipeline_line)
     if batch_rows or not pipeline_line:
         detail_parts.append(city_line)
-    detail_parts.extend([topic_line, news_line, platform_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
+    detail_parts.extend([topic_line, news_line, platform_line, officials_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
     return ntfy.plain_body(meaning, detail=" ".join(detail_parts), need=need)
 
 
@@ -747,13 +794,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         low = too_low(pipeline)
         news_missed = news_overdue(args.root, now)
-        if (low or news_missed or platforms_overdue(args.root, now)) and urgent_is_due(args.root, now):
+        sites_missed = platforms_overdue(args.root, now)
+        if (low or news_missed or sites_missed or officials_overdue(args.root, now)) and urgent_is_due(args.root, now):
             if low:
                 title = "Pipeline: too little done"
             elif news_missed:
                 title = "Local news: a night was missed"
-            else:
+            elif sites_missed:
                 title = "Meeting sites: a night was missed"
+            else:
+                title = "Council lists: a night was missed"
             sent = ntfy.needs_you(title, message, screenshot=attach, env=os.environ)
             if sent:
                 note_urgent_sent(args.root, now)

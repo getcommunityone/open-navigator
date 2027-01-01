@@ -66,6 +66,7 @@ installed copies differ from the repo (#4897).
 | Timer | When | What it does | Docs |
 |---|---|---|---|
 | `warehouse-backup` | 10:00 p.m. to 1:50 a.m. Central | Copies every warehouse table dbt can't make again whole to the private Google Drive folder, a part each night until the copy is whole; it only reads the database (#5464) | `web_docs/docs/deployment/backups.md` |
+| `officials-nightly` | 12:45 a.m. Central | Reads the council lists that are due on governments' own websites, and archive.org's old copies of them, and keeps every read with its date (#6065) | `official-directory-pages.md`, "Every night, with history" |
 | `platform-nightly` | 1:55 a.m. Central | Reads new agendas, minutes and upcoming meetings from the meeting platforms that are due, reads the files' text and picks the agenda items, then rebuilds the meeting lists (#5725) | `meeting-platform-readers.md`, "The nightly read" |
 | `archive-meetings-nightly` | 2:00 a.m. Central | Lists new town meetings on archive.org, gives each its town, and loads their transcripts (#5699) | `internet-archive-community-media.md` |
 | `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze, then rebuilds their serving models (`openpublica-nightly-dbt`, #4231) | `web_docs/docs/data-sources/openpublica.md` |

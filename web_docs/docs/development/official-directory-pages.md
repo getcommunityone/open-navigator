@@ -74,7 +74,7 @@ python -m scrapers.officials.read_pages --concurrency 30 --apply                
 ```
 
 - **Which page:** the council links the site survey saved, then the home page and its "Government" page. At most 5
-  requests a place.
+  requests a place. A utility, water, airport, hospital or transit board is not the council (#5944).
 - **The mayor (#5907):** when the council page names no mayor, the job opens the site's own "Mayor" page, if a page it has
   read or the "Government" page links one. The heading must be "Mayor" or "Office of the Mayor", and the name must stand
   with the title. A vacant seat, a former mayor, a mayor pro tem or two different names give nobody. This stays inside
@@ -89,6 +89,40 @@ python -m scrapers.officials.read_pages --concurrency 30 --apply                
   carries on. Sites that refused us or no longer exist are skipped.
 - **What it found:** in a random sample of 120 places (2026-12-30), 23 gave council members, 38 had a council page the
   rules can't read yet, and 45 had no council page we could find.
+
+## Every night, with history (#6065)
+
+Until 1 January 2027 no scheduled job read these pages. Tuscaloosa, AL elected a new District 5 councilor in December 2026
+and our list missed her (#6063). `officials-nightly.timer` now runs `hosting.officials_nightly` at 12:45 a.m. Central:
+
+1. **The pages due** (`scrapers.officials.read_pages --due --max-minutes 35`). Places we hold recorded meetings for come
+   first. A council the rules can read is read again every 7 days there and every 30 days elsewhere. A place that gave no
+   council waits 30 or 90 days.
+2. **The past** (`scrapers.officials.archive_history --max-minutes 15`). archive.org keeps dated copies of many council
+   pages. Each page is looked up once: at most one copy a month since 2024, one request at a time, at least 2 seconds apart.
+   A 403 or 429 from archive.org stops the step.
+3. **The build** of `council_member_term`. If it loses more than 10% of its rows, the night counts as failed.
+
+A failed or skipped night sends a phone alert. The morning brief's "Council lists:" line says when it last ran and how many
+councils it read ([Job alerts](job-alerts.md)).
+
+**Not rebuilt at night:** `contact_official`, `person_government` and `body_membership`, which the town pages read. They are
+tagged `protected_after_drop` ([Nightly rebuild guard](nightly-rebuild-guard.md)). The run counts the councils where a member
+came or went (`councils_changed`), and the morning brief says when they need a rebuild by hand.
+
+**The history.** `bronze.bronze_official_roster_sighting` has one row per place, day, source and member. Rows are added and
+never changed. `council_member_term` turns them into terms, one row per place, member and unbroken run of reads:
+
+| Column | Meaning |
+| --- | --- |
+| `first_seen_on`, `last_seen_on` | The page listed the member on these days, so they were serving on any day between |
+| `possible_from` | The last read before that, without the member. They joined after it |
+| `gone_by` | The first read after it, without the member. They had left by then |
+
+To name the council of a past meeting, take the members whose `first_seen_on` and `last_seen_on` stand on either side of
+its date. Between an inner and an outer date we can't tell, so a label says nothing. One read that misses a member never
+ends a term, because a page can fail to load whole. Two in a row do. Dates a city states itself (sworn in, resigned) are in
+the `official_term` seed.
 
 ## Into `contact_official`
 

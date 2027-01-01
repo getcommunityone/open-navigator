@@ -268,7 +268,8 @@ def page_people(
 
     # The governing body's own members: the seat next to the name beats whatever the general rules made of the page.
     for m in governing_body_members(html):
-        if not (_shown(m.name, page_text) and _shown(m.title, page_text)):
+        # "Councilor, District 1" joins two lines of the page, so each part is looked for on its own.
+        if not (_shown(m.name, page_text) and all(_shown(part, page_text) for part in m.title.split(", "))):
             continue
         email = m.email if m.email in emails and is_official_email(m.email, source_url) else None
         out[_squash(m.name)] = {

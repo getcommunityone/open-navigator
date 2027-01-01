@@ -1,0 +1,18 @@
+# Reads the council lists due tonight and archive.org's old copies, then rebuilds the officials tables (#6065).
+# Install, check and turn off: web_docs/docs/development/start-all.md ("Nightly timers").
+[Unit]
+Description=Officials nightly: council lists and their history (#6065)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+# The job-alert topic (JOB_WATCH_NTFY_TOPIC) lives outside the repo; the run still works without it.
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m hosting.officials_nightly
+Nice=10
+# At most 60 minutes of reading and 90 waiting for another dbt build, then the build.
+TimeoutStartSec=3h
+# A stop sends SIGINT: dbt cancels its queries, and the run writes its line and sends the alert.
+KillSignal=SIGINT
+TimeoutStopSec=90s

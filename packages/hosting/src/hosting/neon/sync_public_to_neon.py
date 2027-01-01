@@ -435,6 +435,7 @@ CIVIC_SERVING = frozenset(
         "business_mention",
         # office terms: who held which seat, when, and why they left (#1068); small
         "person_government_term",
+        "council_member_term",  # who sat on a council, and when (#6065)
         # Jev's reading of each data center meeting: public lean, official lean, the two map flags (#1117); small
         "data_center_meeting_lean",
         # Jev's reading of each topic meeting: public / official lean and the map flags (#1126); small, one row per
