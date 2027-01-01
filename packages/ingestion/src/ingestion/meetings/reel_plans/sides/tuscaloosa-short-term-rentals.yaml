@@ -7,6 +7,7 @@ place: Tuscaloosa, AL
 date: 2026-09-28
 decision:
   date: 2026-09-28
+  outcome: Rental approved
   result: The zoning board approved the rental.
   source: https://archive.org/details/openpublica-tuscaloosa-alabama-2Y7oV2BovVs
 hook:
@@ -25,6 +26,7 @@ clips:
   - start: 4306.85
     end: 4310.9
     words: I'm here to oppose short-term rentals.
+    at: [4306.85, 4307.62, 4307.86, 4308.18, 4308.91, 4309.99]
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
   start: 4650.55
   end: 4658.95
@@ -36,12 +38,15 @@ clips:
   - start: 4650.6
     end: 4653.25
     words: A complaint does not go to a voicemail in Nashville.
+    at: [4650.6, 4650.83, 4651.13, 4651.51, 4651.69, 4651.89, 4652.01, 4652.09, 4652.57, 4652.71]
   - start: 4653.55
     end: 4656.05
     words: It goes to someone who can walk over in two minutes.
+    at: [4653.63, 4653.69, 4653.87, 4654.07, 4654.35, 4654.57, 4654.71, 4654.93, 4655.19, 4655.37, 4655.55]
   - start: 4656.5
     end: 4658.85
     words: I'm making that commitment on record tonight.
+    at: [4656.57, 4656.77, 4656.95, 4657.23, 4657.61, 4657.89, 4658.15]
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
   start: 4312.95
   end: 4323.55
@@ -53,12 +58,15 @@ clips:
   - start: 4313.0
     end: 4317.4
     words: Basically, our neighborhood is one of
+    at: [4313, 4314.21, 4314.67, 4315.09, 4315.89, 4316.83]
   - start: 4317.4
     end: 4320.85
     words: mostly seniors and families.
+    at: [4317.4, 4317.43, 4318.07, 4319.53]
   - start: 4321.15
     end: 4323.55
     words: It's a quiet neighborhood.
+    at: [4321.39, 4321.93, 4322.01, 4322.41]
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
   start: 4687.25
   end: 4692.05
@@ -70,9 +78,11 @@ clips:
   - start: 4687.3
     end: 4689.7
     words: As one of the residents affected by this decision,
+    at: [4687.3, 4687.53, 4687.75, 4687.85, 4687.93, 4688.17, 4688.71, 4688.99, 4689.17]
   - start: 4689.75
     end: 4692.0
     words: I'm asking the board to approve this application.
+    at: [4689.77, 4689.95, 4690.19, 4690.35, 4690.55, 4690.79, 4691.03, 4691.27]
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
   start: 5354.65
   end: 5358.3
@@ -84,9 +94,11 @@ clips:
   - start: 5354.75
     end: 5356.65
     words: Yes. Yes. Yes.
+    at: [5354.75, 5355.63, 5356.11]
   - start: 5356.65
     end: 5358.25
     words: Petition pass.
+    at: [5356.73, 5357.62]
 local:
   title: In Tuscaloosa, AL
   note: One zoning hearing · Sept 28, 2026

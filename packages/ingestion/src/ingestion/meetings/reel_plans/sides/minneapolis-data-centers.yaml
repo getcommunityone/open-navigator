@@ -9,6 +9,7 @@ place: Minneapolis, MN
 date: 2026-11-09
 decision:
   date: 2026-12-17
+  outcome: Rules passed 12–0
   result: The council adopted rules for data centers, 12 to 0. A full ban had failed in November.
   source: https://archive.org/details/openpublica-minneapolis-minnesota-XuvFg7DFhgc
 hook:
@@ -29,9 +30,11 @@ clips:
   - start: 3550.6
     end: 3552.7
     words: I have consistently stated
+    at: [3550.6, 3551.05, 3551.27, 3551.75]
   - start: 3552.7
     end: 3554.55
     words: that data centers have no place in Minneapolis.
+    at: [3552.7, 3552.7, 3552.7, 3552.95, 3553.23, 3553.39, 3553.65, 3553.85]
 - source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
   start: 5086.35
   end: 5096.1
@@ -45,12 +48,15 @@ clips:
   - start: 5086.4
     end: 5090.6
     words: City staff have done all their work to give us something very appropriate,
+    at: [5086.4, 5086.75, 5087.09, 5087.33, 5087.53, 5087.77, 5087.93, 5088.21, 5088.47, 5088.65, 5088.81, 5089.13, 5089.47]
   - start: 5090.6
     end: 5093.4
     words: and I'm willing to entertain thoughtful amendments to that,
+    at: [5090.6, 5090.6, 5090.6, 5090.77, 5091.25, 5091.73, 5092.29, 5092.67, 5093.07]
   - start: 5093.5
     end: 5096.05
     words: but not a ban on data centers.
+    at: [5093.5, 5093.99, 5094.35, 5094.63, 5094.93, 5095.33, 5095.53]
 - source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
   start: 5957.9
   end: 5959.8
@@ -64,6 +70,7 @@ clips:
   - start: 5957.95
     end: 5959.75
     words: There's six ayes and six nays.
+    at: [5957.95, 5958.28, 5958.47, 5958.7, 5958.96, 5959.29]
 - source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
   start: 5964.25
   end: 5966.6
@@ -77,6 +84,7 @@ clips:
   - start: 5964.3
     end: 5966.5
     words: That does not carry. That motion fails.
+    at: [5964.3, 5964.91, 5965.11, 5965.31, 5965.73, 5965.79, 5966.01]
 local:
   title: In Minneapolis, MN
   note: City council committee · Nov 9, 2026

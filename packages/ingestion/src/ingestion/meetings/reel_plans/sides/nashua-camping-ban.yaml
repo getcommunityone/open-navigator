@@ -7,6 +7,7 @@ place: Nashua, NH
 date: 2026-07-14
 decision:
   date: 2025-10-28
+  outcome: Ban adopted
   result: The aldermen adopted the ban. In July 2026, residents asked them to repeal it.
   source: https://ecode360.com/50076063
 hook:
@@ -27,12 +28,15 @@ clips:
   - start: 2298.5
     end: 2301.8
     words: We're asking for the camping ban to be repealed
+    at: [2298.5, 2299.19, 2299.57, 2299.81, 2299.91, 2300.32, 2300.55, 2300.71, 2300.97]
   - start: 2301.8
     end: 2303.9
     words: and to solve the actual problem
+    at: [2301.8, 2301.91, 2302.03, 2302.33, 2302.53, 2302.99]
   - start: 2303.9
     end: 2307.9
     words: of why these people don't have a place to live in the first place.
+    at: [2303.9, 2304.17, 2304.49, 2304.73, 2305.09, 2305.47, 2305.65, 2305.73, 2305.99, 2306.23, 2306.55, 2306.99, 2307.11, 2307.37]
 - source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
   start: 6233.0
   end: 6244.75
@@ -46,15 +50,19 @@ clips:
   - start: 6233.05
     end: 6237.1
     words: I voted for the camping ban when it came up.
+    at: [6233.05, 6233.56, 6233.8, 6234.2, 6234.5, 6234.94, 6235.4, 6236.52, 6236.66, 6236.84]
   - start: 6237.6
     end: 6240.8
     words: The reason I voted for it was because, in my opinion,
+    at: [6237.72, 6237.78, 6238.04, 6238.24, 6238.48, 6238.8, 6238.94, 6239.1, 6239.74, 6240.24, 6240.44]
   - start: 6240.8
     end: 6242.6
     words: I felt that it was a
+    at: [6240.88, 6240.98, 6241.16, 6241.34, 6241.44, 6241.66]
   - start: 6242.6
     end: 6244.7
     words: public health crisis.
+    at: [6242.6, 6242.6, 6243.92]
 - source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
   start: 3019.45
   end: 3026.05
@@ -68,9 +76,11 @@ clips:
   - start: 3019.5
     end: 3022.9
     words: Obviously, I am here with the Democratic Socialists as well,
+    at: [3019.5, 3020.29, 3020.45, 3020.59, 3020.81, 3021.03, 3021.13, 3021.57, 3022.39, 3022.55]
   - start: 3023.1
     end: 3026.0
     words: and I will ask you to repeal the camping ban.
+    at: [3023.13, 3023.47, 3023.69, 3023.83, 3024.13, 3024.35, 3024.53, 3025.03, 3025.15, 3025.49]
 - source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
   start: 5135.45
   end: 5139.75
@@ -84,9 +94,11 @@ clips:
   - start: 5135.5
     end: 5137.4
     words: It was at a point where there was over 100 people
+    at: [5135.5, 5135.63, 5135.78, 5135.91, 5135.97, 5136.27, 5136.45, 5136.64, 5136.77, 5136.91, 5137.13]
   - start: 5137.4
     end: 5139.7
     words: and it was dangerous to everybody, including homeless.
+    at: [5137.43, 5137.59, 5137.63, 5137.73, 5138.01, 5138.23, 5138.53, 5138.93]
 local:
   title: In Nashua, NH
   note: Board of aldermen · July 14, 2026
