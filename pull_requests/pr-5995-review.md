@@ -1,42 +1,30 @@
 ---
 pr: 5995
+issue: 5911
 branch: fix/5911-open-publica-single-redaction
 title: "fix(privacy): an Open Publica transcript is filtered once with all we know of its place"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
+reviewer: claude-code (self-review)
 head_sha: ee0e937ece28a0ff474061f4b67dbf5e24b98de4
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(privacy): an Open Publica transcript is filtered once with all we know of its place
+# PR Review: an Open Publica transcript is filtered once with all we know of its place
 
 ## Summary
 
-Automated review (#648) for PR #5995 on `fix/5911-open-publica-single-redaction`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The Open Publica transcript on the meeting page is filtered once, in a thread, with the place and type both sources know.
 
-## Scope of Change
+## Checked
 
-- `api/routes/meetings.py`
-- `api/routes/openpublica_meetings.py`
-- `packages/core-lib/src/core_lib/privacy/served.py`
-- `tests/test_api_openpublica_meeting_transcript_5801.py`
-- `tests/test_api_openpublica_transcript_once_5911.py`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
-
-## CI Status
-
-See the PR checks on `ee0e937ece28`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Six of seven new tests failed on `main` and pass now: a school district known only by its type, an official kept by the
+  place `event_documents` knows, one pass off the event loop, and a name split over two lines.
+- Whole suite: 15,638 passed, 120 skipped. One test fails in this container on `main` too (its background shell ignores the interrupt the test sends); it passes run normally.
+- Every caller of `unredacted_transcript` was checked: the fallback and Open Publica's own route, and both filter.
+- The #5801 tests keep all their assertions.
+- `redact_text` gives the same answers: a test compares it with `redact_cues` line by line.
+- Scans: no secrets, no served made-up data (test data is invented), no personal data.
 
 ## Findings
 
@@ -46,12 +34,8 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None here. #5993: our own transcripts of school meetings don't get the first-name rule yet.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- A line that loses a name can now be left out whole in a school's meeting, when it also names a faith. That is the #2021 rule.
