@@ -66,6 +66,7 @@ SAFE = {
     "openpublica:opmsm01",
     "openpublica:opmir01",
     "openpublica:opdup01",
+    "openpublica:oporig1",  # the clip model drops it later, for the city portal's own copy (#5988)
 }
 AROUND = "my name is pat and i live at oak street"  # said just outside the clip: neither read nor sent
 
