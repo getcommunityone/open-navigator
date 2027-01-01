@@ -394,7 +394,7 @@ confusing."):
 | Who spoke (`positions`) | The public's position in the meetings the AI read, one bar per position in the topic's words (against, for, both sides spoke, didn't speak on it), with the headline's conclusion (majority, split, or too few). Meetings, never counted speakers. | No AI reading served for the scope. |
 | Companies (`companies`) | The platforms named in the record (topics with a companies list, today short-term rentals). | No company named in scope; topics without a list never have it. |
 | What was said (`said`) | Meeting passages quoted from the transcript with the matched words marked, each with who spoke and the meeting's position (see "People and position on What was said" below); meetings where the public took a position first, then a vote or a named speaker, then **Mentioned in passing**; **Show more meetings**. | No meetings in scope. |
-| Decisions (`decided`) | Decisions whose record mentions the topic, split into **Decisions on [topic]** and **Mentioned in passing** (see "Decisions: on the topic or in passing" below), each linking its meeting and its page, with **See all**. | None in scope. |
+| Decisions (`decided`) | Decisions whose record mentions the topic, split into **Decisions on [topic]** and **Mentioned in passing** (see "Decisions: on the topic or in passing" below), each opening its own page or its meeting's, with **Show more decisions**. | None in scope. |
 | Recap (`recap`) | The scope's counts and small text links on (every decision, Browse topics, all stories); Next becomes **Done**. | Never. |
 
 A screen left out is not a step, a segment or a Next target. That includes Coming up, Nonprofits and What happened when
@@ -474,26 +474,27 @@ The Data Center Story's Meetings screen does the same in its recording popup: th
 Owner, 27 Nov 2026, on `/stories/guns?state=AL`: "This looks suspicious on all of these. We need drill-downs to the
 meetings." The list showed "Capital Improvement Plan Funds Reallocated from Firearms Training Project" (a budget move) and
 "Firearms Sale Permit Granted to Dunham's Athleisure Corporation" as decisions on gun control. A keyword hit is not a
-decision on the topic, so `GET /api/topics/{topic_id}/decisions?state=&city=&limit=` splits the decisions whose headline
-or statement matched the topic's keywords, with deterministic rules and no model call (`api/routes/topic_relevance.py`):
+decision on the topic, so `GET /api/topics/{topic_id}/decisions?state=&city=&limit=&offset=` splits them, with fixed rules and
+no model call.
 
-0. **A headline that settles it** (#5615): "Pickleball Membership Structure Approved" is about pickleball, whatever its
-   statement says about fees.
-1. **Off-topic wording first**: a budget move, a purchase, training, an award, a crime report, ShotSpotter, a tool called a
-   gun. Always **Mentioned in passing**.
-2. **Wording that names the policy** the topic's question asks about (`llm.typesafe.topic_lean.TOPICS`, its subject,
-   excludes and outcomes; `utils/topicPositions.ts`): "prohibiting felons from possessing firearms", an assault-weapons
-   resolution, a shooting-range rezoning, "fluoridation", "short-term rental". **Decisions on [topic]**.
-3. **Wording that can be either** (a gun store's sale permit, a licence, a special use): on the topic only when the
-   meeting's reading says the public took a side there. The body approving a store's permit is not enough.
-4. **Anything else**, and every decision of a topic without rules: on the topic only when the meeting's reading says the
-   body acted on the topic. If it can't be classified, it is in passing.
+**Decisions on [topic]** (#6071) are the rows of the shared table [`topic_decision`](../development/shared-topic-tables.md) for
+the topic and place: the headline names the topic. It holds debated decisions, items approved without debate, and votes Open
+Publica records, so the total is the same number wherever it is shown.
 
-Each panel takes its form from the shared display rule (`pickDisplay`, [#1289](https://github.com/getcommunityone/open-navigator/issues/1289)): the cards for a handful, otherwise a count sentence with the newest cards under a fold, so the matched passage is never dropped. The screen's line gives the real totals ("3 decisions on gun control; 6 more mention guns in passing."). Each card's title
-opens the decision page (`/decisions/:id`) and its meeting name and date open the recording (decisions carry no timestamp)
-or the meeting page; **Meeting page** and **Decision details** are separate links and the whole card is the tap target.
-Alabama guns on the local warehouse: 9 decisions, 3 on gun control (the Tuscaloosa legislative proposals on firearm
-possession), 6 in passing (the Shelby County reallocation and the Wetumpka sale permit among them).
+**Mentioned in passing** is everything else:
+
+- A row that the topic's own **off-topic wording** sets aside (`api/routes/topic_relevance.py`, `classify_recorded`): for guns, a
+  budget move, a purchase, training, an award, a crime report, ShotSpotter or a tool called a gun. A headline that settles it
+  wins (#5615): "Pickleball Membership Structure Approved" is about pickleball. Seven topics have such rules; the others keep
+  every row.
+- A debated decision whose headline or statement matches the topic's keywords but isn't in the table.
+
+**Data centers** use the full rules on the headline (`classify_decision`), as `GET /api/data-centers/decisions` does, because
+that topic's rows also hold votes tied to a data center comment whose headline names no data center.
+
+Each panel takes its form from the shared display rule (`pickDisplay`, [#1289](https://github.com/getcommunityone/open-navigator/issues/1289)): the cards for a handful, otherwise a count sentence with the newest cards under a fold, so the matched passage is never dropped. Decisions on the topic are the exception: the newest 6 always show, and **Show more decisions** adds the rest in place. The screen's line gives the real totals ("3 decisions on gun control; 6 more mention guns in passing."). Each card's title
+opens the decision's page (`/decisions/:id`), or our page for its meeting when it has none of its own, and the whole card is the
+tap target. An Open Publica vote also links its Open Publica record, as their terms ask. The neutral line is on the screen.
 
 The Data Center Story's Decisions screen uses the same rules on `data_center_decision` headlines: its squares group into
 **On a data center** and **Mentioned in passing** (`counts.on_topic`, `counts.in_passing` on

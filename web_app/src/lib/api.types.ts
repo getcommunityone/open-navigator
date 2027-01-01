@@ -7237,9 +7237,10 @@ export interface paths {
         };
         /**
          * List Topic Decisions
-         * @description Decisions whose headline or statement matched the topic's keywords, split into decisions on the topic and ones
-         *     that only mention it (api/routes/topic_relevance.py: deterministic rules and the meeting's AI reading; no model
-         *     call). An unclassifiable decision is "in passing", never on the topic. Each links its meeting and its page.
+         * @description Decisions on the topic, and ones that only mention it. On the topic: every decision in ``topic_decision``, whose
+         *     headline names the topic, debated or not, from our own readings and Open Publica's votes, less the ones the topic's own
+         *     rules set aside (api/routes/topic_relevance.py). In passing: those, and debated decisions whose words match the topic's
+         *     keywords but whose headline doesn't name it. Rules only; no model call. Each links its own page or its meeting's.
          */
         get: operations["list_topic_decisions_api_topics__topic_id__decisions_get"];
         put?: never;
@@ -25477,14 +25478,18 @@ export interface components {
         };
         /**
          * TopicDecision
-         * @description One decision whose headline or statement matched the topic's keywords, with where it was taken and why it is (or
-         *     isn't) counted as a decision on the topic.
+         * @description One decision on the topic, or one that mentions it, with where it was taken and why it is (or isn't) counted as a
+         *     decision on the topic.
          */
         TopicDecision: {
+            /** Contested */
+            contested: boolean;
+            /** Decision Id */
+            decision_id: string;
             /** Decision Url */
-            decision_url: string;
+            decision_url?: string | null;
             /** Event Decision Id */
-            event_decision_id: string;
+            event_decision_id?: string | null;
             /** Excerpt */
             excerpt?: string | null;
             /** Jurisdiction Name */
@@ -25511,6 +25516,13 @@ export interface components {
             relevance: "on_topic" | "in_passing";
             /** Relevance Basis */
             relevance_basis: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "youtube" | "openpublica";
+            /** Source Url */
+            source_url?: string | null;
             /**
              * Spoke On It
              * @default []
@@ -36298,7 +36310,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -40492,8 +40504,10 @@ export interface operations {
                 state?: string | null;
                 /** @description Optional city; matches the government's whole name, ignoring case and a 'City of' style word. */
                 city?: string | null;
-                /** @description Decisions listed per group (1..60); the totals are the scope's. */
+                /** @description Decisions listed per group (1..300); the totals are the scope's. */
                 limit?: number;
+                /** @description Decisions on the topic to skip, newest first. 'In passing' always starts at its newest. */
+                offset?: number;
             };
             header?: never;
             path: {

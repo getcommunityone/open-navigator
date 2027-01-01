@@ -105,8 +105,9 @@ export default function MeetingsBehindMap({ topic, topicId, state, place, county
     retry: 1,
   })
   const decisions = useQuery({
-    queryKey: ['map-decisions', topicId, state],
-    queryFn: () => fetchTopicDecisions(topicId!, { state: state!, limit: 60 }),
+    // #6071: a county's own decisions can sit far down its state's list, so an open county reads more of it.
+    queryKey: ['map-decisions', topicId, state, county ? 300 : 60],
+    queryFn: () => fetchTopicDecisions(topicId!, { state: state!, limit: county ? 300 : 60 }),
     enabled: topicId != null && Boolean(state),
     staleTime: stale,
     retry: 1,
@@ -130,8 +131,8 @@ export default function MeetingsBehindMap({ topic, topicId, state, place, county
           <ul className={ROWS}>
             {decided.map((d) => (
               <Row
-                key={d.event_decision_id}
-                href={`/decisions/${encodeURIComponent(d.event_decision_id)}`}
+                key={d.decision_id}
+                href={d.decision_url ?? d.meeting_url ?? undefined}
                 title={plainHeadline(d.title)}
                 where={townOf(d)}
                 date={d.meeting_date}

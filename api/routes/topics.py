@@ -2574,6 +2574,8 @@ class TopicDecision(DecisionPeople):
     decision_url: Optional[str] = None
     # The meeting's page in the app (/meetings/{event_meeting_id} or /meetings/openpublica/{meeting_id}), or None.
     meeting_url: Optional[str] = None
+    # Open Publica's page for a vote it records: its terms ask every use to cite it with a link (#2725). Else None.
+    source_url: Optional[str] = None
     # The recording (YouTube). Decisions carry no timestamp, so it opens at the start.
     video_url: Optional[str] = None
     video_id: Optional[str] = None
@@ -2615,8 +2617,10 @@ _DECISION_DETAIL_SQL = """
     WHERE d.event_decision_id = ANY($1::text[])
 """
 
-_MEETING_BODY_SQL = "SELECT event_meeting_id::text AS id, body_name, NULL::text AS jurisdiction_type FROM event_meeting WHERE event_meeting_id = ANY($1::int[])"
-_OPENPUBLICA_BODY_SQL = "SELECT meeting_id AS id, body_name, jurisdiction_type FROM meeting_openpublica WHERE meeting_id = ANY($1::text[])"
+_MEETING_BODY_SQL = "SELECT event_meeting_id::text AS id, body_name, NULL::text AS jurisdiction_type, NULL::text AS source_url FROM event_meeting WHERE event_meeting_id = ANY($1::int[])"
+#: Names Open Publica takes from a video portal's page, not from the body that met. Shown as plain "Meeting".
+_PORTAL_NAMES = frozenset({"default view", "meeting portal", "public meetings"})
+_OPENPUBLICA_BODY_SQL = "SELECT meeting_id AS id, body_name, jurisdiction_type, openpublica_url AS source_url FROM meeting_openpublica WHERE meeting_id = ANY($1::text[])"
 
 # "In passing": debated decisions whose headline or statement matched the topic's keywords and that aren't in the table.
 _DECISIONS_IN_PASSING_SQL = """
@@ -2702,6 +2706,7 @@ def topic_decision_card(r: dict[str, Any], officials: Any = None) -> TopicDecisi
         meeting_date=r.get("meeting_date"),
         decision_url=f"/decisions/{decision_id}" if debated else None,
         meeting_url=None if meeting is None else f"/meetings/{'openpublica/' if openpublica else ''}{quote(str(meeting), safe='')}",
+        source_url=r.get("source_url"),
         video_url=youtube_url(r.get("video_id")),
         video_id=r.get("video_id") if youtube_url(r.get("video_id")) else None,
         relevance=r["relevance"],
@@ -2725,7 +2730,9 @@ async def _add_decision_details(conn: Any, rows: List[dict[str, Any]], tsq: str)
     for r in table:
         key = r["meeting_id"] if r["source"] == "openpublica" else r["event_meeting_id"]
         body = bodies.get(f"{r['source']}:{key}") or {}
-        r.update({"body_name": body.get("body_name"), "jurisdiction_type": body.get("jurisdiction_type")})
+        r.update({k: body.get(k) for k in ("body_name", "jurisdiction_type", "source_url")})
+        if (r["body_name"] or "").strip().lower() in _PORTAL_NAMES:
+            r["body_name"] = None
         if r["source"] == "youtube" and r["contested"]:
             r.update(details.get(r["decision_id"]) or {})
 

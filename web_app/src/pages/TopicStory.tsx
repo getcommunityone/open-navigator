@@ -4,6 +4,7 @@ import { resolveSectionTown, sectionOfScreen, siteHref, type ActiveSite } from '
 import { useSavedLocation } from '../contexts/LocationContext'
 import { placeToScope } from '../utils/placeScope'
 import HowCalculated from '../components/stance/HowCalculated'
+import NeutralLineNote from '../components/NeutralLineNote'
 import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
 import { busyProps } from '../components/loading/words'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -159,6 +160,11 @@ interface PlatformCompany {
 }
 
 const PAGE = 8
+/** Decisions shown before "Show more decisions". useStoryQualityReport reads the same page under the same key. */
+const DECISIONS_FIRST = 6
+/** Behind the "i" on the Decisions screen (#6071): what is counted, and what isn't. */
+const DECISIONS_BASIS =
+  "A decision counts as on the topic when its headline names the topic. We count debated decisions and items approved without debate from the recordings we have read, and votes recorded by Open Publica. Purchases, training and other matters that only share the topic's words are in passing, as is a decision that mentions the topic only in its details. School board recordings, and meetings we have not read, are not counted."
 const COUNTED_FROM = /Counted from local meeting recordings/
 const COUNTED_LINE = 'Counted from local meeting recordings and transcripts that mention the topic.'
 
@@ -423,7 +429,18 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
   // Decisions on the topic and ones that only mention it (#1293): a keyword hit is not a decision on the topic.
   const decisions = useQuery({
     queryKey: ['topic-story', def.topicId, 'decisions', stateCode ?? '', city ?? '', 'split'],
-    queryFn: () => fetchTopicDecisions(def.topicId, { state: stateCode ?? undefined, city: city ?? undefined, limit: 6 }),
+    queryFn: () => fetchTopicDecisions(def.topicId, { state: stateCode ?? undefined, city: city ?? undefined, limit: DECISIONS_FIRST }),
+  })
+  // "Show more decisions" (#6071): the rest of the decisions on the topic, read only when asked for.
+  const moreDecisions = useInfiniteQuery({
+    queryKey: ['topic-story', def.topicId, 'decisions-more', stateCode ?? '', city ?? ''],
+    queryFn: ({ pageParam }) => fetchTopicDecisions(def.topicId, { state: stateCode ?? undefined, city: city ?? undefined, limit: 12, offset: pageParam }),
+    initialPageParam: DECISIONS_FIRST,
+    getNextPageParam: (last, pages) => {
+      const seen = DECISIONS_FIRST + pages.reduce((a, p) => a + p.on_topic.length, 0)
+      return last.on_topic.length > 0 && seen < last.on_topic_total ? seen : undefined
+    },
+    enabled: false,
   })
   // The platform companies named in this scope's meetings and decisions (#1015).
   const companies = useQuery({
@@ -562,7 +579,16 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
   const verdict = counts ? positionVerdict(counts, HATES_MIN_MEETINGS[city ? 'city' : stateCode ? 'state' : 'national']) : null
   const where = city && stateName ? `in ${cityName}, ${stateName}` : stateName ? `in ${stateName}` : 'nationally'
   const whereHeading = city && stateName ? `in ${cityName}, ${stateName}` : stateName ? `in ${stateName}` : 'across America'
-  const decisionsSearch = `/search?types=decisions&topic_id=${def.topicId}&sort=date_desc${stateCode ? `&state=${stateCode}` : ''}${stateCode && city ? `&city=${encodeURIComponent(city)}` : ''}`
+  const openScreen = (id: string) => {
+    if (site) {
+      const to = sectionOfScreen(site.site, id)
+      const at = { stateCode: askedState, city: askedCity }
+      navigate(to ? siteHref(def.slug, to.id, at) : storyHref(def.slug, askedState, new URLSearchParams({ ...(askedCity ? { city: askedCity } : {}), screen: id })))
+      return
+    }
+    const i = screens.findIndex((x) => x.id === id)
+    if (i >= 0) goTo(i)
+  }
 
   // The map drills on its own (#2332, as #2304 on the home cards): `map_state` is the state the map shows, the story keeps its
   // scope, and that state's story is a separate link (MapDrillBar). No map click opens or narrows the story.
@@ -814,16 +840,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
               dataCenterStory={false}
               meetingsPending={captionQ.isPending}
               countedMeetings={chainMeetings}
-              onOpenScreen={(id) => {
-                if (site) {
-                  const to = sectionOfScreen(site.site, id)
-                  const at = { stateCode: askedState, city: askedCity }
-                  navigate(to ? siteHref(def.slug, to.id, at) : storyHref(def.slug, askedState, new URLSearchParams({ ...(askedCity ? { city: askedCity } : {}), screen: id })))
-                  return
-                }
-                const i = screens.findIndex((x) => x.id === id)
-                if (i >= 0) goTo(i)
-              }}
+              onOpenScreen={openScreen}
             />
           ),
         }
@@ -1018,20 +1035,28 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
       }
       case 'decided': {
         const d = decisions.data
+        const onTopic = [...(d?.on_topic ?? []), ...(moreDecisions.data?.pages.flatMap((p) => p.on_topic) ?? [])]
         return {
           headline: loadingOr(decisions, 'decisions', () => `What was decided on ${topicWord} ${whereHeading}.`),
           context: d
-            ? `${decisionsSummary(d.on_topic_total, d.in_passing_total, topicWord, 'it')} A decision counts as on ${topicWord} only when its wording names the policy, or the meeting's reading backs it; anything unsure is in passing.`
-            : 'Decisions whose record mentions the topic, newest first.',
+            ? decisionsSummary(d.on_topic_total, d.in_passing_total, topicWord, 'it')
+            : 'Decisions on the topic, newest first.',
           right: d ? (
             <>
               <DecisionPanel
                 heading={`Decisions on ${topicWord}`}
                 total={d.on_topic_total}
-                items={d.on_topic}
+                items={onTopic}
                 testId="decisions-on-topic"
-                lead={`${fmt(d.on_topic_total)} ${d.on_topic_total === 1 ? 'decision names' : 'decisions name'} the policy ${where}.`}
+                lead={`${fmt(d.on_topic_total)} ${d.on_topic_total === 1 ? 'decision' : 'decisions'} ${where}.`}
+                open
               />
+              {onTopic.length < d.on_topic_total && (
+                <button type="button" onClick={() => moreDecisions.fetchNextPage()} {...busyProps(moreDecisions.isFetching, 'folio-btn')}>
+                  Show more decisions
+                </button>
+              )}
+              {moreDecisions.isError && !moreDecisions.isFetching && <p className="topic-story-item-meta" role="alert">More decisions could not be loaded right now.</p>}
               <DecisionPanel
                 heading={`Mentioned in passing · ${fmt(d.in_passing_total)}`}
                 total={d.in_passing_total}
@@ -1039,11 +1064,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
                 testId="decisions-in-passing"
                 lead={`${fmt(d.in_passing_total)} ${d.in_passing_total === 1 ? 'decision only mentions' : 'decisions only mention'} it in passing ${where}.`}
               />
-              {d.total > d.on_topic.length + d.in_passing.length && (
-                <Link to={decisionsSearch} className="topic-story-link">
-                  See all {fmt(d.total)} decisions →
-                </Link>
-              )}
+              <p className="topic-story-item-meta">
+                How we count these <HowCalculated caption={{ basis: DECISIONS_BASIS }} />
+              </p>
+              <NeutralLineNote className="topic-story-item-meta" />
             </>
           ) : null,
         }
@@ -1077,7 +1101,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
             <ul className="topic-story-onward">
               {(decisions.data?.total ?? 0) > 0 && (
                 <li>
-                  <Link to={decisionsSearch}>Every decision on {topicWord} →</Link>
+                  <button type="button" className="topic-story-link" onClick={() => openScreen('decided')}>
+                    Every decision on {topicWord} →
+                  </button>
                 </li>
               )}
               <li>

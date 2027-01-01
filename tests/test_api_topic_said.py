@@ -18,7 +18,7 @@ from fastapi import FastAPI
 
 from api.routes import search, topics
 from api.topic_readings import TopicSide
-from api.routes.topic_relevance import TOPIC_RULES, classify_decision
+from api.routes.topic_relevance import TOPIC_RULES, classify_decision, classify_recorded
 
 
 def _row(**kw: Any) -> dict[str, Any]:
@@ -282,51 +282,128 @@ def test_every_rule_compiles():
             rules.match(kind, "x")
 
 
-def test_decisions_endpoint_splits_and_links(get, monkeypatch):
+class _DecisionConn(_Conn):
+    """Answers each query of the decisions route (#6071) from its own rows."""
+
+    def __init__(self, slug: str, table: list[dict[str, Any]], mentions: list[dict[str, Any]], details: list[dict[str, Any]] | None = None):
+        super().__init__([])
+        self.slug, self.table, self.mentions, self.details = slug, table, mentions, details or []
+
+    async def fetchval(self, sql: str, *params: Any):
+        return self.slug
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if sql == topics._TOPIC_DECISION_ROWS_SQL:
+            return self.table
+        if sql == topics._DECISIONS_IN_PASSING_SQL:
+            return self.mentions
+        if sql == topics._DECISION_DETAIL_SQL:
+            return [d for d in self.details if d["event_decision_id"] in params[0]]
+        if sql == topics._MEETING_BODY_SQL:
+            return [{"id": str(i), "body_name": "Test County Commission", "jurisdiction_type": None, "source_url": None} for i in params[0]]
+        if sql == topics._OPENPUBLICA_BODY_SQL:
+            return [
+                {"id": i, "body_name": "Default View" if i == "op2" else "City Council", "jurisdiction_type": "city", "source_url": f"https://example.org/m/{i}"}
+                for i in params[0]
+            ]
+        return []
+
+
+def _decided(decision_id: str, headline: str, **over: Any) -> dict[str, Any]:
+    """A topic_decision row (test stand-in, not a warehouse figure)."""
+    return {
+        "decision_id": decision_id, "source": "youtube", "contested": True, "headline": headline, "outcome": "Approved",
+        "votes_for": None, "votes_against": None, "jurisdiction_name": "Testville", "state_code": "AL", "state": "Alabama",
+        "event_meeting_id": 7, "meeting_id": None, "video_id": "abcdefghijk", "meeting_date": "2026-04-08", **over,
+    }
+
+
+def _decisions(get, monkeypatch, conn: _DecisionConn, params: dict[str, Any] | None = None) -> dict[str, Any]:
     async def tsq(_topic_id: int) -> str:
         return "firearm | firearms"
 
     monkeypatch.setattr(search, "resolve_topic_tsquery", tsq)
-    rows = [
-        {"event_decision_id": "d1", "headline": SHELBY[0], "decision_statement": SHELBY[1], "outcome": "Sent down",
-         "jurisdiction_name": "Shelby County", "state_code": "AL", "state": "Alabama", "event_meeting_id": 7,
-         "body_name": "Shelby County Commission", "video_id": "abcdefghijk", "meeting_date": "2026-04-08",
-         "excerpt": "from the <mark>firearms</mark> training unit"},
-        {"event_decision_id": "d2", "headline": "Prohibiting felons from possessing firearms", "decision_statement": None,
-         "competing_views": '{"dominant_view": {"held_by": ["lee_busby_councilor_tuscaloosa", "scott_holmes_unknown_tuscaloosa"]}, "counter_views": []}',
-         "vote_tally": '{"yes": 7, "no": 0}', "speaker_ids": None, "jurisdiction_type": "city",
-         "outcome": "Supported", "jurisdiction_name": "Tuscaloosa", "state_code": "AL", "state": "Alabama",
-         "event_meeting_id": None, "body_name": None, "video_id": None, "meeting_date": None, "excerpt": None},
-    ]
-
-    class _DConn(_Conn):
-        async def fetchval(self, sql: str, *params: Any):
-            return "guns"
-
-        async def fetch(self, sql: str, *params: Any):
-            self.calls.append((sql, params))
-            return [] if "topic_meeting_lean" in sql or "SELECT DISTINCT proposition_slug" in sql else self.rows
-
-    conn = _DConn(rows)
-    r = get(conn, "/api/topics/100005/decisions", {"state": "al"})
+    r = get(conn, "/api/topics/100005/decisions", params or {"state": "al"})
     assert r.status_code == 200, r.text
-    body = r.json()
-    assert (body["total"], body["on_topic_total"], body["in_passing_total"]) == (2, 1, 1)
-    on, = body["on_topic"]
-    off, = body["in_passing"]
-    assert on["event_decision_id"] == "d2" and on["decision_url"] == "/decisions/d2" and on["meeting_url"] is None
-    # #1320: who supported it (an official by name and title, a resident First L.), no opposition recorded, the vote.
-    assert [{k: p[k] for k in ("name", "role", "kind")} for p in on["supported_by"]] == [
+    return r.json()
+
+
+def test_decisions_come_from_the_shared_table_and_open_our_own_pages(get, monkeypatch):
+    table = [
+        _decided("d2", "Prohibiting felons from possessing firearms", votes_for=7, votes_against=0),
+        _decided("u1", "Firearms ordinance, second reading", contested=False, outcome="approved"),
+        _decided("p1", "Resolution on firearms storage passed.", source="openpublica", contested=False, outcome="approved",
+                 votes_for=5, votes_against=1, event_meeting_id=None, meeting_id="op1", video_id="zzzzzzzzzzz"),
+        _decided("p2", "Firearms discharge ordinance (contested).", source="openpublica", outcome="failed",
+                 votes_for=2, votes_against=3, event_meeting_id=None, meeting_id="op2", video_id="zzzzzzzzzzz"),
+    ]
+    details = [{
+        "event_decision_id": "d2", "decision_statement": "Firearms rule adopted.", "jurisdiction_type": "city", "excerpt": "<mark>Firearms</mark> rule",
+        "competing_views": '{"dominant_view": {"held_by": ["lee_busby_councilor_tuscaloosa", "scott_holmes_unknown_tuscaloosa"]}, "counter_views": []}',
+        "speaker_ids": None,
+    }]
+    conn = _DecisionConn("guns", table, [], details)
+    body = _decisions(get, monkeypatch, conn)
+    assert (body["total"], body["on_topic_total"], body["in_passing_total"]) == (4, 4, 0)
+    debated, routine, vote, contested_vote = body["on_topic"]
+    assert (debated["decision_url"], debated["meeting_url"]) == ("/decisions/d2", "/meetings/7")
+    assert debated["event_decision_id"] == debated["decision_id"] == "d2" and debated["excerpt"] == "<mark>Firearms</mark> rule"
+    assert debated["meeting_name"] == "Test County Commission"
+    # An item with no debate has no page of its own: it opens its meeting.
+    assert (routine["decision_url"], routine["event_decision_id"], routine["meeting_url"]) == (None, None, "/meetings/7")
+    # An Open Publica vote opens our page for that meeting, debated or not, and credits Open Publica.
+    assert (vote["decision_url"], vote["meeting_url"]) == (None, "/meetings/openpublica/op1")
+    assert vote["source_url"] == "https://example.org/m/op1" and vote["meeting_name"] == "City Council"
+    assert (contested_vote["decision_url"], contested_vote["event_decision_id"]) == (None, None)
+    assert contested_vote["meeting_name"] is None  # "Default View" is a portal's page, not a body
+    assert [d["outcome"] for d in body["on_topic"]] == ["Approved", "Approved", "Approved", "Failed"]
+    # A vote only when both counts are on record.
+    assert [(d["vote_yes"], d["vote_no"]) for d in body["on_topic"]] == [(7, 0), (None, None), (5, 1), (2, 3)]
+    # #1320: who supported it (an official by name and title, a resident First L.), no opposition recorded.
+    assert [{k: p[k] for k in ("name", "role", "kind")} for p in debated["supported_by"]] == [
         {"name": "Lee Busby", "role": "Councilor", "kind": "official"},
         {"name": "Scott H.", "role": None, "kind": "resident"},
     ]
     # #1386: each person says how we know (AI held_by slugs: never high without a roster match).
-    assert [p["attribution_method"] for p in on["supported_by"]] == ["ai_extraction_held_by", "ai_extraction_held_by"]
-    assert on["opposition_recorded"] is False and (on["vote_yes"], on["vote_no"]) == (7, 0)
-    assert off["supported_by"] == [] and off["opposition_recorded"] is None
-    assert off["meeting_url"] == "/meetings/7" and off["video_url"] == "https://www.youtube.com/watch?v=abcdefghijk"
+    assert [p["attribution_method"] for p in debated["supported_by"]] == ["ai_extraction_held_by", "ai_extraction_held_by"]
+    assert debated["opposition_recorded"] is False
+    assert conn.calls[0][1] == (100005, "AL", None)
+
+
+def test_a_topics_own_off_rules_move_a_decision_to_in_passing(get, monkeypatch):
+    table = [_decided("d2", "Prohibiting felons from possessing firearms"), _decided("d3", "Firearms training range repair", meeting_date="2026-05-01")]
+    mention = {
+        "decision_id": "d1", "source": "youtube", "contested": True, "headline": SHELBY[0], "decision_statement": SHELBY[1], "outcome": "Sent down",
+        "jurisdiction_name": "Shelby County", "state_code": "AL", "state": "Alabama", "event_meeting_id": 8,
+        "body_name": "Shelby County Commission", "video_id": "abcdefghijk", "meeting_date": "2026-04-08", "vote_tally": '{"yes": 4}',
+        "excerpt": "from the <mark>firearms</mark> training unit",
+    }
+    body = _decisions(get, monkeypatch, _DecisionConn("guns", table, [mention]))
+    assert (body["total"], body["on_topic_total"], body["in_passing_total"]) == (3, 1, 2)
+    assert [d["decision_id"] for d in body["on_topic"]] == ["d2"]
+    assert [d["decision_id"] for d in body["in_passing"]] == ["d3", "d1"]  # newest first, both kinds together
+    off = body["in_passing"][1]
+    assert off["meeting_url"] == "/meetings/8" and off["video_url"] == "https://www.youtube.com/watch?v=abcdefghijk"
     assert off["meeting_name"] == "Shelby County Commission" and off["meeting_date"] == "2026-04-08"
-    assert conn.calls[0][1] == ("firearm | firearms", "AL", None)
+    assert (off["vote_yes"], off["vote_no"]) == (None, None)  # one count alone is not a vote
+    # A topic with no rules of its own keeps every row of the table.
+    assert _decisions(get, monkeypatch, _DecisionConn("solar-farms", table, []))["on_topic_total"] == 2
+
+
+def test_decisions_page_keeps_the_totals_and_an_empty_place_is_empty(get, monkeypatch):
+    table = [_decided(f"d{i}", "Firearms ordinance") for i in range(5)]
+    body = _decisions(get, monkeypatch, _DecisionConn("guns", table, []), {"limit": 2, "offset": 4})
+    assert [d["decision_id"] for d in body["on_topic"]] == ["d4"] and body["on_topic_total"] == 5
+    empty = _decisions(get, monkeypatch, _DecisionConn("guns", [], []), {"state": "al", "city": "Nowhere"})
+    assert (empty["total"], empty["on_topic"], empty["in_passing"]) == (0, [], [])
+
+
+def test_data_centers_count_as_their_own_page_counts_them():
+    """That table also holds votes tied to a data center comment; /api/data-centers/decisions calls those in passing."""
+    assert classify_recorded("data-centers", "Approved Item 4B")[0] == "in_passing"
+    assert classify_recorded("data-centers", "Data center moratorium adopted")[0] == "on_topic"
+    assert classify_recorded("pickleball", "Pickleball membership fees approved")[0] == "on_topic"
 
 
 # --- two people with the same "First L." (#3002) -------------------------------------------------------------------------

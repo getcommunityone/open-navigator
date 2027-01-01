@@ -1205,6 +1205,11 @@ outputPorts:
   contractId: open-navigator-public-topic_place_comment
   type: table
   description: 'Public comment on a topic per government (#2961): one row per (topic_id, jurisdiction_id), counting adult public commenters whose own words name the topic, split into for, against, asked a question and no side.'
+- name: topic_decision
+  version: 1.0.0
+  contractId: open-navigator-public-topic_decision
+  type: table
+  description: 'One row per (topic, decision) a local meeting took on a curated topic (#6040): debated decisions (event_decision), items taken up without debate (event_uncontested_item) and votes Open Publica records (openpublica_meeting_vote) whose headline names the topic.'
 - name: survey_measure
   version: 1.0.0
   contractId: open-navigator-public-survey_measure

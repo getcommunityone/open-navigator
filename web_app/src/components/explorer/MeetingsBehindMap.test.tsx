@@ -13,7 +13,7 @@ const plain = (html: string) => html.split(/<[^>]*>/).join('')
 const meetings = (n: number, from = 0) =>
   Array.from({ length: n }, (_, i) => ({ video_id: `vid${String(from + i).padStart(8, '0')}`, title: `Testville City Council Meeting ${from + i}`, date: '2026-12-03', jurisdiction_name: 'Testville', state_code: 'AL' }))
 const decision = (over: Partial<TopicDecision>): TopicDecision =>
-  ({ event_decision_id: 'd1', title: 'Rules for data centers adopted', outcome: 'Approved', jurisdiction_name: 'Testville', state_code: 'AL', meeting_date: '2026-05-11', decision_url: '/decisions/d1', relevance: 'on_topic', relevance_basis: 'test', ...over }) as TopicDecision
+  ({ decision_id: 'd1', source: 'youtube', contested: true, event_decision_id: 'd1', title: 'Rules for data centers adopted', outcome: 'Approved', jurisdiction_name: 'Testville', state_code: 'AL', meeting_date: '2026-05-11', decision_url: '/decisions/d1', relevance: 'on_topic', relevance_basis: 'test', ...over }) as TopicDecision
 
 function draw(o: {
   items?: unknown[]
@@ -30,7 +30,7 @@ function draw(o: {
   const scope = o.county ? o.county.ids.join(',') : ''
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (o.items) qc.setQueryData(['counted-meetings', topic.slug, state ?? '', scope], { pages: [{ available: o.available ?? true, topic_id: 1, state_code: state, total: o.total ?? null, items: o.items }], pageParams: [0] })
-  if (o.decisions) qc.setQueryData(['map-decisions', 1, state], { topic_id: 1, total: 0, on_topic_total: 0, in_passing_total: 0, on_topic: o.decisions, in_passing: [decision({ event_decision_id: 'passing', title: 'Budget approved', relevance: 'in_passing' })] })
+  if (o.decisions) qc.setQueryData(['map-decisions', 1, state, o.county ? 300 : 60], { topic_id: 1, total: 0, on_topic_total: 0, in_passing_total: 0, on_topic: o.decisions, in_passing: [decision({ decision_id: 'passing', event_decision_id: 'passing', title: 'Budget approved', relevance: 'in_passing' })] })
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -113,14 +113,14 @@ describe('what was decided on the topic itself', () => {
   })
 
   it('is at most three, newest first', () => {
-    const many = ['2026-01-01', '2026-05-01', '2026-03-01', '2026-04-01'].map((meeting_date, i) => decision({ event_decision_id: `d${i}`, meeting_date }))
+    const many = ['2026-01-01', '2026-05-01', '2026-03-01', '2026-04-01'].map((meeting_date, i) => decision({ decision_id: `d${i}`, event_decision_id: `d${i}`, meeting_date }))
     expect(decidedHere(many, null).map((d) => d.meeting_date)).toEqual(['2026-05-01', '2026-04-01', '2026-03-01'])
     expect(decidedHere(many, null)).toHaveLength(DECIDED_SHOWN)
   })
 
   it('keeps to the open county’s own governments', () => {
     const county = { ids: ['testville_1'], names: new Set(['testville']) }
-    const both = [decision({}), decision({ event_decision_id: 'far', jurisdiction_name: 'Otherton' })]
+    const both = [decision({}), decision({ decision_id: 'far', event_decision_id: 'far', jurisdiction_name: 'Otherton' })]
     expect(decidedHere(both, county).map((d) => d.event_decision_id)).toEqual(['d1'])
   })
 })

@@ -22,8 +22,8 @@ any other single topic, unless the thing itself exists only for that topic (a da
 | 1 | `topic_decision` | `data_center_decision` | Done (#6040). `data_center_decision` is now its data center rows |
 | 2 | `topic_upcoming` (exists) | Nothing to build | Hearings on every topic are already here (see below) |
 | 3 | `topic_comment` | `data_center_comment` | Done (#6053). `data_center_comment` is now its data center rows |
-| 3b | To decide | `data_center_comment_place`, `data_center_public_comment` | Places named in a comment could cover every topic; `data_center_public_comment` moves with step 4 |
-| 4 | `topic_meeting_position` | `data_center_meeting_position` | Planned, after steps 1 and 3 |
+| 3b | To decide | `data_center_comment_place`, `data_center_public_comment` | Places named in a comment could cover every topic; `data_center_public_comment` stays until then |
+| 4 | `meeting_reading_side` and `openpublica_comment_question_side` (both exist) | Nothing to build | Sides are kept per question, not per topic (see below) |
 | 5 | `topic_meeting_lean`, `topic_openpublica_comment`, `topic_transcript_link` and `topic_passage`, `topic_document_link` (all exist) | `data_center_meeting_lean`, `_openpublica_comment`, `_meeting_mention`, `_agenda_item` | Planned: the site reads the shared table, then the repeat is retired |
 | Later | To decide | `data_center_project` and its tables, `_community_action`, `_community_event`, `_public_record` | Other topics could have these too, but nothing loads them yet |
 
@@ -41,6 +41,13 @@ warehouse table is deleted without the owner's yes.
 `data_center_hearing` stays separate because it does another job: it checks a list of reported hearings, which only data centers
 have, against each government's own page. The ones that pass go into `topic_upcoming` as `official_notice`. Another topic needs
 this only if someone keeps such a list for it. `data_center_hearing_verified` is its served part.
+
+## Who was for and against
+
+There is no `topic_meeting_position` table, and none is planned (#6071). A side needs a question. "For" or "against" means
+something for "Should the town limit short-term rentals?", and nothing for a broad topic such as Budget. So sides are kept per
+question, for every topic that has one: `meeting_reading_side` from the meetings we read, and
+`openpublica_comment_question_side` from Open Publica's comments. `data_center_meeting_position` stays as it is.
 
 ## Decisions (`topic_decision`)
 
@@ -65,8 +72,11 @@ rows, with no column different.
 **These are counts of what we have read, not trends.** To say a topic is rising, or to compare places, use the share of
 recorded meetings ([Trend measures](trend-measures.md)).
 
-**Not on the site yet.** The topic page's own decision list (`/api/topics/{topic}/decisions`) still searches `event_decision`
-directly and also lists passing mentions, so its totals differ. It moves to this table before any count from here is shown.
+**On the site (#6071).** The topic page's Decisions screen and the map's "Decided in" list read this table through
+`GET /api/topics/{topic_id}/decisions`. The total "on the topic" is this table's count for the same topic and place, less the
+rows a topic's own rules set aside, which are listed as "in passing" instead
+([Decisions: on the topic or in passing](../guides/data-stories.md)). A debated decision opens its own page. Any other row opens
+our page for its meeting. The site needs `public.topic_decision`, so publish the data before the code that reads it.
 
 ## Comments (`topic_comment`)
 

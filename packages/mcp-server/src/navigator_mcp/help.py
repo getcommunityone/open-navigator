@@ -274,7 +274,8 @@ def _decisions(body: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
             "government": d.get("jurisdiction_name"),
             "meeting": d.get("meeting_name"),
             "excerpt": d.get("excerpt"),
-            "url": d.get("decision_url"),
+            # An item with no debate, or an Open Publica vote, has no page of its own: open its meeting (#6071).
+            "url": d.get("decision_url") or d.get("meeting_url"),
         }
         for d in body.get("on_topic") or []
     ]
