@@ -4,7 +4,7 @@ branch: fix/6064-matcher-open-transaction
 title: "fix(llm): the officials' matcher ends its transaction before it computes (#6064)"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
+reviewer: claude-code
 head_sha: f62e9c4cc51217679e1d8b2b23e9acc23d3e07b6
 verdict: approve
 ---
@@ -13,8 +13,8 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #6066 on `fix/6064-matcher-open-transaction`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The officials' matcher commits right after it reads its rows, so its hour of computing no longer holds a read lock on
+`topic_question`. Reviewed by the agent that wrote it.
 
 ## Scope of Change
 
@@ -23,31 +23,26 @@ Automated review (#648) for PR #6066 on `fix/6064-matcher-open-transaction`. Heu
 
 ## CI Status
 
-See the PR checks on `f62e9c4cc512`.
+See the PR checks on the latest commit.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+Clean. No query, row, option or output changes.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- A test fails if the commit ever moves after the matching.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The write at the end is one batch: a run that is stopped early keeps nothing. Not changed here.
