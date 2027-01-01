@@ -52,6 +52,7 @@ INSERT INTO jurisdictions VALUES
     ('oldcopy_9900030', '9900030', 'Oldcopy', 'city', 'ZZ', 'Testland', 'https://oldcopy.org', true),
     ('testville_schools_9900031', '9900031', 'Testville Schools', 'school_district', 'ZZ', 'Testland',
      'https://testville.gov', true),
+    ('dayschool_9900032', '9900032', 'Day School', 'school_district', 'BI', null, 'https://dayschool.gov', false),
     ('first_99001', '99001', 'First County', 'county', 'ZZ', 'Testland', null, true),
     ('second_99002', '99002', 'Second County', 'county', 'ZZ', 'Testland', null, true);
 CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
@@ -87,6 +88,7 @@ ALTER TABLE stg_jurisdiction_url_check ADD COLUMN error text;
 INSERT INTO stg_jurisdiction_url_check VALUES
     ('refuses_9900027', 'https://refuses.gov', '2026-12-21T00:00Z', false, false, null, 'page_read', 403, 'host_blocked'),
     ('testville_schools_9900031', 'https://testville.gov', '2026-12-21T00:00Z', true, true, 'https://testville.gov/', null, 200, null),
+    ('dayschool_9900032', 'https://dayschool.gov', '2026-12-21T00:00Z', true, true, 'https://dayschool.gov/', null, 200, null),
     ('closed_9900028', 'https://closed.org', '2026-12-21T00:00Z', true, false, null, 'page_read', 403, null),
     ('archived_9900029', 'https://archived.org', '2026-12-21T00:00Z', true, false, null, 'home_line', 403, null),
     ('archived_9900029', 'https://archived.org', '2026-12-22T00:00Z', true, false, 'https://archived.org/', 'archive_named', 200, 'archive_copy: 2026-10-17'),
@@ -118,6 +120,8 @@ INSERT INTO jurisdiction_meeting_source VALUES
     ('testville_9900001', 'zoom_recording', 'https://zoom.us/rec/share/x', '2026-12-15T00:00Z', 'ok'),
     ('testville_9900001', 'swagit', 'https://testville.swagit.com', '2026-12-16T00:00Z', 'ok'),
     ('testville_9900001', 'youtube', 'https://www.youtube.com/@testville', '2026-12-15T00:00Z', 'blocked');
+CREATE TEMP TABLE public_school (nces_district_id text, state_code text, state text);
+INSERT INTO public_school VALUES ('9900032', 'NM', 'New Mexico'), ('9900031', 'NM', 'New Mexico');
 CREATE TEMP TABLE int_jurisdictions (jurisdiction_id text, open_states_jurisdiction_id text);
 INSERT INTO int_jurisdictions VALUES
     ('testville_9900001', 'ocd-jurisdiction/country:us/state:zz/place:testville/government');
@@ -265,6 +269,7 @@ def test_only_governments_with_a_working_link(built):
                         "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals ORDER BY 1") == [
         ("agreed_9900013", None, None, "https://agr.org", None, None, None, "2026-12-20"),
         ("archived_9900029", None, None, "https://archived.org", None, None, None, "2026-10-17"),
+        ("dayschool_9900032", None, None, "https://dayschool.gov", None, None, None, "2026-12-21"),
         ("encyclopedia_9900009", None, None, "https://encyclopedia.org", None, None, None, "2026-12-20"),
         ("league_9900008", None, None, "https://league.example.org", None, None, None, "2026-12-20"),
         ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),
@@ -273,6 +278,9 @@ def test_only_governments_with_a_working_link(built):
         ("same_9900100023", None, "99001", "https://samename-firstzz.gov", None, None, None, "2026-12-20"),
         ("testville_9900001", "ocd-division/country:us/state:zz/place:testville", "99001", "https://testville.gov",
          "https://testville.legistar.com", "legistar", "https://testville.swagit.com", "2026-12-10")]
+    # a Bureau of Indian Education school is filed under "BI"; the row shows the state it stands in, and no other row changes
+    assert _rows(built, "SELECT jurisdiction_id, state_code, state FROM us_local_jurisdictions_portals "
+                        "WHERE state_code <> 'ZZ'") == [("dayschool_9900032", "NM", "New Mexico")]
 
 
 @pytest.mark.db

@@ -158,6 +158,15 @@ contested_address as materialized (
     having count(*) > 1
 ),
 
+-- the federal list files Bureau of Indian Education schools under BI, which isn't a state: take the state the school stands in
+school_state as (
+    select nces_district_id, min(state_code) as state_code, min(state) as state_name
+    from {{ ref('public_school') }}
+    where state_code <> 'BI' and state is not null
+    group by 1
+    having count(distinct state_code) = 1
+),
+
 linked as (
     select
         j.*,
@@ -184,8 +193,8 @@ select
     regexp_replace(i.open_states_jurisdiction_id, '^ocd-jurisdiction/(.+)/[^/]+$', 'ocd-division/\1')::text as ocd_id,
     l.geoid::text                                                                       as geoid,
     c.county_geoid::text                                                                as fips,
-    l.state_code::text                                                                  as state_code,
-    l.state_name::text                                                                  as state,
+    coalesce(s.state_code, l.state_code)::text                                          as state_code,
+    coalesce(s.state_name, l.state_name)::text                                                                  as state,
     l.display_name::text                                                                as display_name,
     l.jurisdiction_type::text                                                           as jurisdiction_type,
     l.working_website_url::text                                                         as website_url,
@@ -194,6 +203,8 @@ select
     l.video_archive_url::text                                                           as video_archive_url,
     (least(l.website_day, l.agenda_day, l.video_day) at time zone 'UTC')::date          as verified_date
 from linked as l
+left join school_state as s on l.state_code = 'BI' and s.nces_district_id = l.geoid
 left join {{ ref('int_jurisdictions') }} as i on i.jurisdiction_id = l.jurisdiction_id
 left join {{ ref('jurisdiction_county') }} as c on c.jurisdiction_id = l.jurisdiction_id
 where least(l.website_day, l.agenda_day, l.video_day) is not null
+  and (l.state_code <> 'BI' or s.state_code is not null)
