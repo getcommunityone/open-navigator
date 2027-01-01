@@ -28,6 +28,17 @@
     published to public.
 */
 
+{#- #6014: one set of government ids each (CTE and measure share the name). Each is counted for a kind only when its source
+    holds at least one government of that kind; otherwise it is unavailable, never 0. -#}
+{%- set seat_and_reading_measures = {
+    'with_mayor': 'person_government (is_mayor_title), body_membership (role mayor)',
+    'with_council_members': 'person_government (holds_council_seat), body_membership (main body)',
+    'with_speaker_labels': 'meeting_reading_turn, bronze_openpublica_transcript (diarization), platform_meeting_speaker',
+    'with_topics': 'topic_meeting',
+    'with_decisions': 'int_civic__decision_place, meeting_decision_item, openpublica_meeting_vote',
+    'with_policy_frames': 'meeting_reading_side_reason, topic_question_reason (policy_frame_id)'
+} %}
+
 with governments_kind as (
     select
         jurisdiction_id,
@@ -145,6 +156,68 @@ council_map as (
     select distinct jurisdiction_id from {{ ref('council_district') }} where geometry is not null
 ),
 
+-- who holds a seat, and how far each government's meetings have been read (#6014)
+seat as (
+    select p.jurisdiction_id, g.jurisdiction_kind, p.title, {{ is_mayor_title('p.title') }} as is_mayor
+    from {{ ref('person_government') }} as p
+    join governments_kind as g on g.jurisdiction_id = p.jurisdiction_id
+    where p.is_current
+),
+main_body_seat as (
+    select m.jurisdiction_id, m.role
+    from {{ ref('body_membership') }} as m
+    join {{ ref('governing_body') }} as b on b.governing_body_id = m.governing_body_id
+    where m.is_current and b.is_primary and b.body_group = 'governing'
+),
+with_mayor as (
+    -- a county or a school district has no mayor's seat
+    select jurisdiction_id from seat where is_mayor and jurisdiction_kind in ('city', 'town')
+    union
+    select m.jurisdiction_id from main_body_seat as m
+    join governments_kind as g on g.jurisdiction_id = m.jurisdiction_id
+    where m.role = 'mayor' and g.jurisdiction_kind in ('city', 'town')
+),
+with_council_members as (
+    select jurisdiction_id from seat
+    where not is_mayor and {{ holds_council_seat('title', 'jurisdiction_kind') }}
+    union
+    select jurisdiction_id from main_body_seat where role not in ('mayor', 'clerk', 'staff')
+),
+openpublica_place as (
+    select substring(source_id from length('openpublica:') + 1) as meeting_id, jurisdiction_id
+    from {{ ref('meeting_source_map') }}
+    where source = 'openpublica' and jurisdiction_id is not null
+),
+with_speaker_labels as (
+    -- the recording's voices are told apart, named or not
+    select jurisdiction_id from {{ ref('meeting_reading_turn') }} where speaker_label is not null
+    union
+    select o.jurisdiction_id from openpublica_place as o
+    join {{ source('bronze', 'bronze_openpublica_transcript') }} as t on t.meeting_id = o.meeting_id
+    where t.metadata ? 'diarization'
+    union
+    select p.jurisdiction_id from {{ ref('platform_meeting_speaker') }} as s
+    join {{ ref('platform_meeting') }} as p on p.platform_meeting_id = s.platform_meeting_id
+),
+with_topics as (
+    select distinct m.jurisdiction_id from {{ ref('meeting_source_map') }} as m
+    join (select distinct meeting_key from {{ ref('topic_meeting') }}) as t on t.meeting_key = m.meeting_key
+),
+with_decisions as (
+    select jurisdiction_id from {{ ref('int_civic__decision_place') }}
+    union
+    select jurisdiction_id from {{ ref('meeting_decision_item') }}
+    union
+    select o.jurisdiction_id from openpublica_place as o
+    join {{ ref('openpublica_meeting_vote') }} as v on v.meeting_id = o.meeting_id
+),
+with_policy_frames as (
+    -- a speaker's reason on one of our topic questions, sorted into a policy frame (money, fairness, safety...)
+    select m.jurisdiction_id from {{ ref('meeting_reading_side_reason') }} as r
+    join {{ ref('topic_question_reason') }} as q on q.reason_id = r.reason_id and q.policy_frame_id is not null
+    join {{ ref('meeting_source_map') }} as m on m.source_id = r.video_id
+),
+
 -- ids a source holds at all, whatever their kind: they say whether a source can carry school and special districts
 platform_ids as (
     select distinct jurisdiction_id from {{ ref('platform_meeting') }}
@@ -194,6 +267,9 @@ flags as (
         z_current_members.jurisdiction_id is not null as has_current_members,
         z_members_district.jurisdiction_id is not null as has_members_by_district,
         z_council_map.jurisdiction_id is not null as has_council_district_map,
+        {% for m in seat_and_reading_measures -%}
+        z_{{ m }}.jurisdiction_id is not null as has_{{ m }},
+        {% endfor -%}
         pi.jurisdiction_id is not null as in_platform,
         oi.jurisdiction_id is not null as in_officials,
         ei.jurisdiction_id is not null as in_events
@@ -215,6 +291,9 @@ flags as (
     left join current_members as z_current_members using (jurisdiction_id)
     left join members_district as z_members_district using (jurisdiction_id)
     left join council_map as z_council_map using (jurisdiction_id)
+    {% for m in seat_and_reading_measures -%}
+    left join (select distinct jurisdiction_id from {{ m }} where jurisdiction_id is not null) as z_{{ m }} using (jurisdiction_id)
+    {% endfor -%}
     left join platform_ids as pi using (jurisdiction_id)
     left join officials_ids as oi using (jurisdiction_id)
     left join events_ids as ei using (jurisdiction_id)
@@ -239,6 +318,9 @@ presence as (
         bool_or(has_governing_body) as governing_body,
         bool_or(has_current_members) as current_members,
         bool_or(has_members_by_district) as members_by_district,
+        {% for m in seat_and_reading_measures -%}
+        bool_or(has_{{ m }}) as {{ m }},
+        {% endfor -%}
         bool_or(has_council_district_map) as council_district_map
     from flags
     group by jurisdiction_kind
@@ -267,7 +349,14 @@ grouped as (
         count(*) filter (where has_current_members) as with_current_members,
         count(*) filter (where has_members_by_district) as with_members_by_district,
         count(*) filter (where has_council_district_map) as with_council_district_map,
+        {% for m in seat_and_reading_measures -%}
+        count(*) filter (where has_{{ m }}) as {{ m }},
+        {% endfor -%}
         -- people living in a government of the kind that has the thing; NULL when no population is known
+        {% for m in seat_and_reading_measures -%}
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_{{ m }}), 0) end as {{ m }}_pop,
+        {% endfor -%}
         sum(population) as governments_pop,
         case when sum(population) is null then null
             else coalesce(sum(population) filter (where has_website), 0) end as with_website_pop,
@@ -355,6 +444,10 @@ government_rows as (
             ('with_current_members', g.with_current_members, p.current_members, 'body_membership (is_current)'),
             ('with_members_by_district', g.with_members_by_district, p.members_by_district, 'body_membership (is_current, district not empty)'),
             ('with_council_district_map', g.with_council_district_map, p.council_district_map, 'council_district (with a geometry)'),
+            {% for m, from_tables in seat_and_reading_measures.items() -%}
+            ('{{ m }}', g.{{ m }}, p.{{ m }}, '{{ from_tables }}'),
+            ('{{ m }}_pop', g.{{ m }}_pop, p.{{ m }}, '{{ from_tables }}'),
+            {% endfor -%}
             ('governments_pop', g.governments_pop, a.governments, 'jurisdictions.population (is_government)'),
             ('with_website_pop', g.with_website_pop, a.website, 'jurisdictions.website_url, special_districts.website_url'),
             ('with_meeting_page_pop', g.with_meeting_page_pop,

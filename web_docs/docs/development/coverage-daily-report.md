@@ -23,6 +23,7 @@ nationally and for each state, with the change since the last snapshot. It also 
 |---|---|
 | (none) | Builds today's snapshot and prints the text of the email. |
 | `--send` | Mails it to `COVERAGE_REPORT_TO` instead of printing it. |
+| `--summary` | Prints the short form the owner reads: for each kind, a line per measure with the share of people, the number of governments, their share and the change. |
 | `--date YYYY-MM-DD` | Reports on that stored day (it builds nothing for a day other than today); its history is the days before it. |
 | `--no-build` | Reads the stored snapshot without building. |
 
@@ -85,6 +86,23 @@ A **government** is as above. Each measure is the number of governments of that 
 | `upcoming_meeting` | a meeting from today to a year ahead | `platform_meeting` |
 | `with_officials` | a current official | `person_government` (`is_current`) |
 | `with_local_events` | a local-events calendar | `city_event` (`on_calendar`) |
+
+### Mayor, council, and how far the meetings have been read
+
+The owner asked for these in each kind's section (2027-01-01, #6014). Each has a count and a `_pop` measure. A kind is
+counted only when its source holds at least one government of that kind; otherwise the line says "not available".
+
+| Measure | Counts governments with | Source |
+|---|---|---|
+| `with_mayor` | a current mayor (not a vice mayor or mayor pro tem). Cities and towns only: most counties and all school districts have no mayor, so those two sections have no mayor line | `person_government` by `is_mayor_title`, `body_membership` (role mayor) |
+| `with_council_members` | a current member of its council or board: council members and aldermen, county commissioners and supervisors, select boards, school boards. Staff and other boards are left out | `person_government` by `holds_council_seat`, `body_membership` (main governing body) |
+| `with_speaker_labels` | a meeting whose voices are told apart (speaker diarization), named or not | `meeting_reading_turn` (`speaker_label`), `bronze_openpublica_transcript` (diarization), `platform_meeting_speaker` |
+| `with_topics` | a meeting tagged with one of our topics | `topic_meeting` |
+| `with_decisions` | a decision or vote on record | `int_civic__decision_place`, `meeting_decision_item`, `openpublica_meeting_vote` |
+| `with_policy_frames` | a speaker's reason on one of our topic questions sorted into a policy frame (money, fairness, safety and so on) | `meeting_reading_side_reason`, `topic_question_reason` (`policy_frame_id`) |
+
+`with_council_members` can be larger than `with_current_members` (under Leaders and bodies): that one counts only people
+already tied to a body in `body_membership`, which holds few counties and school boards.
 
 ### Documents, bodies and leaders
 
