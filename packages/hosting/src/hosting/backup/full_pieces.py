@@ -98,9 +98,12 @@ UPLOAD_TIMEOUT_S = 60 * 60
 #: Seconds before each try to upload a part.
 UPLOAD_WAITS = (0, 30, 120, 300)
 WINDOWS_DISK = Path("/mnt/c")
-#: Left free on it (#5866). Lower than the Linux disk's: a dump is counted as all new on C:, though most of it takes room the WSL
-#: disk file already has there.
+#: Left free on it (#5866).
 WINDOWS_MIN_FREE = 12 * 1024**3
+#: Where WSL keeps the file that holds the Linux disk: a store install, and one made by a newer WSL.
+WSL_DISK_FILES = ("Users/*/AppData/Local/Packages/*/LocalState/ext4.vhdx", "Users/*/AppData/Local/wsl/*/ext4.vhdx")
+#: How often a running dump looks at the room that is left.
+ROOM_CHECK_BYTES = 64 * 1024**2
 #: Macros a model calls when its table can be the only copy of its rows.
 OWN_SOURCE = re.compile(r"bootstrap_loader_bronze|guard_no_shrink")
 JOB = "warehouse-backup"
@@ -492,9 +495,18 @@ def to_disk(out: BinaryIO) -> None:
 
 
 def dump_parts(
-    command: Sequence[str], env: dict[str, str], folder: Path, name: str, part_bytes: int, deadline: float
+    command: Sequence[str],
+    env: dict[str, str],
+    folder: Path,
+    name: str,
+    part_bytes: int,
+    deadline: float,
+    room: Callable[[], bool] = lambda: True,
 ) -> tuple[list[dict], str]:
-    """Run ``pg_dump`` and cut what it writes into part files. ``([{name, bytes, sha256}], sha256 of the whole)``."""
+    """Run ``pg_dump`` and cut what it writes into part files. ``([{name, bytes, sha256}], sha256 of the whole)``.
+
+    When ``room`` says a disk is under its floor, the dump stops and its parts are removed.
+    """
     for old in folder.glob(f"{name}.dump.*"):
         old.unlink()
     parts: list[dict] = []
@@ -504,9 +516,16 @@ def dump_parts(
     timer = threading.Timer(max(0.0, deadline - time.time()), proc.kill)
     timer.start()
     out, sha = None, None
+    unchecked, full = 0, False
     try:
         assert proc.stdout is not None
         while block := proc.stdout.read(1 << 20):
+            unchecked += len(block)
+            if unchecked >= ROOM_CHECK_BYTES:
+                unchecked = 0
+                if full := not room():
+                    proc.kill()
+                    break
             whole.update(block)
             while block:
                 if out is None:
@@ -529,9 +548,11 @@ def dump_parts(
         if out is not None:
             to_disk(out)
             parts[-1]["sha256"] = sha.hexdigest()
-    if code != 0:
+    if full or code != 0:
         for part in parts:
             (folder / part["name"]).unlink(missing_ok=True)
+        if full:
+            raise RuntimeError("a disk fell under its floor while it was written")
         if time.time() >= deadline:
             raise OutOfTime
         raise RuntimeError(f"pg_dump of {name} ended with exit code {code}")
@@ -595,10 +616,39 @@ def room_for(piece: dict) -> int:
     return piece["raw"] // 2
 
 
+@functools.cache
+def wsl_disk_file(windows: Path) -> Path | None:
+    """The file on C: that holds the Linux disk. None when there isn't exactly one, as we can't tell which is ours."""
+    try:
+        found = [p for pattern in WSL_DISK_FILES for p in windows.glob(pattern)]
+    except OSError:
+        return None
+    return found[0] if len(found) == 1 else None
+
+
+def reserved_room(folder: Path, windows: Path) -> int:
+    """Room the Linux disk's file already has on C: that Linux doesn't use. Writing there doesn't make C: any fuller (#6016).
+
+    Only half is counted: some of it is the file system's own, and Linux may pick a new place on its disk instead.
+    """
+    try:
+        disk = wsl_disk_file(windows)
+        if disk is None:
+            return 0
+        info = disk.stat()
+        return max(0, min(info.st_size, info.st_blocks * 512) - shutil.disk_usage(folder).used) // 2
+    except OSError:
+        return 0
+
+
 def enough_room(folder: Path, need: int, min_free: int, windows: Path = WINDOWS_DISK) -> bool:
     """Room for one more piece on the Linux disk, and on the Windows disk its file grows on, each beside its own floor."""
-    floors = {folder: min_free, **({windows: min(min_free, WINDOWS_MIN_FREE)} if windows.is_dir() else {})}
-    return all(shutil.disk_usage(d).free - need >= floor for d, floor in floors.items())
+    if shutil.disk_usage(folder).free - need < min_free:
+        return False
+    if not windows.is_dir():
+        return True
+    grows = max(0, need - reserved_room(folder, windows))
+    return shutil.disk_usage(windows).free - grows >= min(min_free, WINDOWS_MIN_FREE)
 
 
 def run_night(
@@ -718,7 +768,7 @@ def run_night(
                         "nice", "-n", "10", pg_dump, "-Fc", "--compress=zstd:level=6", "--no-owner", "--no-privileges",
                         "--lock-wait-timeout=300s", *(["--strict-names"] if piece["tables"] else []), *piece["args"], clean_url,
                     ]  # fmt: skip
-                    parts, sha = dump_parts(command, env, rnd.folder, piece["name"], part_bytes, deadline)
+                    parts, sha = dump_parts(command, env, rnd.folder, piece["name"], part_bytes, deadline, lambda: enough_room(rnd.folder, 0, min_free))
                     os.close(held)
                     held = None
                     rows = read_back(pg_restore, [rnd.folder / p["name"] for p in parts])

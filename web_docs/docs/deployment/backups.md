@@ -42,6 +42,11 @@ backup before it is from 2 December 2026** (31.6 GB on Drive).
   night also adds the tables made since the copy began.
 - **Disk room:** a piece is copied only when 20 GB stays free on the Linux disk and 12 GB on C:. The rest of the round goes on
   without it, and the night ends with an alert that names the pieces left out.
+  - The Linux disk is one big file on C:. Room that file already has, and Linux doesn't use, is not new on C:. Measured on
+    January 1, 2027 (#6016): the file was 641 GB with 556 GB in use, and writing a 4 GB file in Linux grew it by 0 MB and took
+    0 MB from C:. So half of that spare room is counted as free. If the file can't be found, or there are two, none is.
+  - While a piece is written, the room is checked every 64 MB. If either disk falls under its floor, the piece stops, its
+    files are removed and the next night tries again.
 - **It never blocks a rebuild for long:** it holds the dbt build lock while it reads a piece, and lets go while it uploads.
 - **It tells you.** One [job alert](../development/job-alerts.md) when a run fails or is stopped, when a copy finishes, and
   when a copy is still unfinished after ten nights.
