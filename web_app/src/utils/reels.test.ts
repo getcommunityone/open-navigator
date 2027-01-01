@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, landingAt, myReelSources, nextMeetingAt, nextOffset, previousMeetingAt, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, voteTally, withPicked } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, formatViralViews, interleave, landingAt, myReelSources, nextMeetingAt, nextOffset, previousMeetingAt, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, viralBadgeLabel, voteTally, withPicked } from './reels'
 
 const clip: ReelClip = {
   reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10.7, end_seconds: 70.7,
@@ -257,5 +257,28 @@ describe('the reader’s own tab (#5520)', () => {
       { target_type: 'place', target_id: 'a_1' }, { target_type: 'place', target_id: 'c_1' }, { target_type: 'place', target_id: 'b_1' }, { target_type: 'topic', target_id: 'a_1' },
     ])
     expect(myReelSources([], [])).toEqual([])
+  })
+})
+
+describe('viral view formatting (#6008)', () => {
+  it('floors verified counts into compact view labels and drops missing or small counts', () => {
+    expect(formatViralViews(null)).toBeNull()
+    expect(formatViralViews(undefined)).toBeNull()
+    expect(formatViralViews(0)).toBeNull()
+    expect(formatViralViews(999)).toBeNull()
+    expect(formatViralViews(1083)).toBe('1K+ views')
+    expect(formatViralViews(100000)).toBe('100K+ views')
+    expect(formatViralViews(366643)).toBe('366K+ views')
+    expect(formatViralViews(402000)).toBe('402K+ views')
+    expect(formatViralViews(1000000)).toBe('1M+ views')
+    expect(formatViralViews(1300000)).toBe('1.3M+ views')
+    expect(formatViralViews(2600105)).toBe('2.6M+ views')
+  })
+  it('builds the badge label with views or falls back to Viral', () => {
+    expect(viralBadgeLabel(null)).toBe('Viral')
+    expect(viralBadgeLabel(999)).toBe('Viral')
+    expect(viralBadgeLabel(1083)).toBe('Viral · 1K+ views')
+    expect(viralBadgeLabel(100000)).toBe('Viral · 100K+ views')
+    expect(viralBadgeLabel(1300000)).toBe('Viral · 1.3M+ views')
   })
 })

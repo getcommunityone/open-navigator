@@ -9,7 +9,7 @@ import { themeLabel } from '../../../lib/themeLabel'
 import { formatTimestamp } from '../../../lib/timestamp'
 import { archiveStill, INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad } from '../../../lib/youtubeThumbnail'
 import { markWords } from '../../../utils/reelChoice'
-import { CLIP_DATE, reelFromClip, topicSaid, type Reel } from '../../../utils/reels'
+import { CLIP_DATE, reelFromClip, topicSaid, viralBadgeLabel, type Reel } from '../../../utils/reels'
 
 export interface RowProps {
   /** The clip the reader was on when they opened the map. */
@@ -64,7 +64,11 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
           </span>
         )}
         <span className={`min-w-0 flex-1 ${card ? 'lg:px-3' : ''}`}>
-          {over && <span className="block text-[13px] font-semibold leading-snug text-stone-300">{over}</span>}
+          {reel.kind === 'viral' ? (
+            <span className="mb-0.5 inline-block rounded bg-amber-300 px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900" data-testid="moment-viral-badge">
+              {viralBadgeLabel(reel.viralViewCount)}
+            </span>
+          ) : over && <span className="block text-[13px] font-semibold leading-snug text-stone-300">{over}</span>}
           <span className="block text-[15px] font-semibold leading-snug text-white">{placeLeads ? reel.place : mark(reel.headline)}</span>
           {said && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{said}</span>}
           {sentence && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{highlightSnippet(excerptAroundMark(sentence, 130))}</span>}

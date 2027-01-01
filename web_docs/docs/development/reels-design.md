@@ -638,5 +638,5 @@ and `player` in `('youtube', 'file', 'vimeo')`:
   Discovery priority weights stay strictly internal and are never displayed as measured ratings.
 - **API & UI:** `GET /api/reels?kinds=viral` orders viral clips by reported `viral_view_count DESC`, supports `viral_category`,
   and returns `viral_view_count`, `viral_source_url`, and `viral_checked_date`. `/reels?kinds=viral` plays them with Vimeo
-  embed support (`vimeoEmbedUrl`), neutral **Widely shared** badges, and no `"Summary:"` prefix. Home's `ReelsStrip` surfaces
+  embed support (`vimeoEmbedUrl`), solid amber **`Viral · <views>`** badges (falling back to **`Viral`** when uncounted), **`Viral clips`** navigation/filter labels, and no `"Summary:"` prefix. Home's `ReelsStrip` surfaces
   eligible viral clips first on National/Everywhere while keeping the strip total and the `HomeTiles` count equal.
