@@ -200,3 +200,19 @@ def classify_decision(
     if acted:
         return "on_topic", "the meeting's reading says the body acted on the topic"
     return "in_passing", "keyword only; not enough evidence it is about the topic"
+
+
+def classify_recorded(slug: str | None, headline: str | None) -> tuple[Relevance, str]:
+    """("on_topic" | "in_passing", basis) for one ``topic_decision`` row, whose headline already names the topic (#6071).
+
+    A topic's own ``off`` wording still sends it to "in passing" (a police training range is not gun policy). Data centers
+    keep the full rules on the headline, as ``/api/data-centers/decisions`` counts them: that topic's rows also hold votes
+    tied to a data center comment whose headline names no data center, so both routes give one number."""
+    if slug == "data-centers":
+        return classify_decision(slug, headline, None)
+    rules = TOPIC_RULES.get(slug or "")
+    if rules and not rules.match("headline", headline or ""):
+        hit = rules.match("off", headline or "")
+        if hit:
+            return "in_passing", f"off-topic wording: {hit.lower()}"
+    return "on_topic", "the decision's headline names the topic"
