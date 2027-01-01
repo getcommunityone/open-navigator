@@ -51,6 +51,58 @@ def test_a_slide_with_one_side_is_refused(raw, part, side):
         parse(raw)
 
 
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"date": "May 2026"}, "decision.date"),
+        ({"result": ""}, "its result"),
+        ({"source": "the clerk said so"}, "public record"),
+    ],
+)
+def test_a_decision_needs_its_date_result_and_record(raw, change, message):
+    raw["decision"].update(change)
+    with pytest.raises(base.PlanError, match=message):
+        parse(raw)
+
+
+def test_a_plan_without_a_decision_is_refused(raw):
+    del raw["decision"]
+    with pytest.raises(base.PlanError, match="decision"):
+        parse(raw)
+
+
+def test_the_stamp_gives_the_day_or_says_no_vote_was_found(raw):
+    raw["decision"]["date"] = date(2026, 5, 12)
+    assert parse(raw).decision.stamp == "Decided May 12, 2026"
+    raw["decision"]["date"] = None
+    assert parse(raw).decision.stamp == "No vote found"
+
+
+def test_the_places_slide_and_every_clip_change_with_the_decision_date(raw):
+    before = reel.draw_all(parse(raw))
+    raw["decision"]["date"] = date(2025, 1, 2)
+    after = reel.draw_all(parse(raw))
+    changed = {name for name in before if before[name].tobytes() != after[name].tobytes()}  # fmt: skip
+    assert changed == {"local", *(f"frame{i}" for i in range(len(raw["clips"])))}
+
+
+def test_the_second_voice_is_from_the_other_side(raw):
+    raw["clips"][1], raw["clips"][2] = raw["clips"][2], raw["clips"][1]
+    with pytest.raises(base.PlanError, match="opposite sides"):
+        parse(raw)
+    raw["clips"] = raw["clips"][:1]
+    with pytest.raises(base.PlanError, match="opposite sides"):
+        parse(raw)
+
+
+def test_a_clip_from_another_meeting_shows_its_own_day(raw):
+    before = reel.draw_all(parse(raw))
+    raw["clips"][0]["day"] = date(2026, 1, 5)
+    after = reel.draw_all(parse(raw))
+    assert before["frame0"].tobytes() != after["frame0"].tobytes()
+    assert before["frame1"].tobytes() == after["frame1"].tobytes()
+
+
 @pytest.mark.parametrize("field", ["quote", "who", "source", "second"])
 def test_a_quote_needs_its_proof(raw, field):
     raw["national"]["for"][field] = None
@@ -168,9 +220,9 @@ def test_render_plays_music_under_the_slides_and_not_the_clip(raw, tmp_path):
     base._run(["ffmpeg", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4", "-f", "lavfi", "-i", "sine=300:d=4", "-shortest",
                "-preset", "ultrafast", str(recording)])  # fmt: skip
     base._run(["ffmpeg", "-f", "lavfi", "-i", "sine=900:d=6", str(music)])
-    raw["clips"] = [{**raw["clips"][0], "start": 0.0, "end": 4.0, "captions": [{"start": 0.1, "end": 2.0, "words": "Hello."}]}]  # fmt: skip
+    raw["clips"] = [{**c, "start": 0.0, "end": 2.0, "captions": [{"start": 0.1, "end": 1.5, "words": "Hello."}]} for c in raw["clips"][:2]]  # fmt: skip
     plan = parse(raw)
-    out = reel.render(plan, [recording], music, tmp_path / "reel.mp4", preset="ultrafast")  # fmt: skip
+    out = reel.render(plan, [recording, recording], music, tmp_path / "reel.mp4", preset="ultrafast")  # fmt: skip
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(out)],
         capture_output=True, check=True,

@@ -6,6 +6,10 @@ style: sides
 topic: License plate cameras
 place: Tuscaloosa, AL
 date: 2026-11-17
+decision:
+  date: 2026-11-03
+  result: The council approved up to $182,100 to extend the camera contract.
+  source: https://archive.org/details/openpublica-tuscaloosa-alabama-CADbXzsh6fI
 hook:
 - Plate cameras
 - in Tuscaloosa?
@@ -24,6 +28,22 @@ clips:
   - start: 1246.85
     end: 1250.1
     words: This decision was made without public input or participation.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
+  start: 2454.55
+  end: 2459.25
+  side: for
+  label: For the cameras
+  who: Tuscaloosa police chief
+  left: 0.37
+  top: 0.33
+  zoom: 1.5
+  captions:
+  - start: 2454.6
+    end: 2457.4
+    words: The fact that we're gonna track you going to Walmart
+  - start: 2457.4
+    end: 2459.2
+    words: or something like that, it just doesn't happen.
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
   start: 2001.25
   end: 2011.05
@@ -46,22 +66,6 @@ clips:
   - start: 2008.0
     end: 2011.0
     words: because we don't want more surveillance in our communities.
-- source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
-  start: 2454.55
-  end: 2459.25
-  side: for
-  label: For the cameras
-  who: Tuscaloosa police chief
-  left: 0.37
-  top: 0.33
-  zoom: 1.5
-  captions:
-  - start: 2454.6
-    end: 2457.4
-    words: The fact that we're gonna track you going to Walmart
-  - start: 2457.4
-    end: 2459.2
-    words: or something like that, it just doesn't happen.
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
   start: 2521.1
   end: 2528.3
@@ -87,14 +91,13 @@ clips:
 local:
   title: In Tuscaloosa, AL
   note: City council · Nov 17, 2026
-  foot: On Nov 3, the council approved up to $182,100 to extend the contract.
   for:
     label: For
     reason: Helps investigations
-    quote: It will make investigations go longer
+    quote: If it were to be taken away, it will handicap law enforcement
     who: Tuscaloosa police chief
     source: https://archive.org/download/openpublica-tuscaloosa-alabama-u9ip5bJeEaQ/u9ip5bJeEaQ.mp4
-    second: 2524
+    second: 2521
   against:
     label: Against
     reason: More public say first

@@ -5,6 +5,10 @@ style: sides
 topic: License plate cameras
 place: Windsor, CT
 date: 2026-07-06
+decision:
+  date: 2026-07-06
+  result: The cameras stayed off. The motion to turn them back on failed, 4 to 5.
+  source: https://archive.org/details/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c
 hook:
 - Turn the plate
 - cameras back on?
@@ -99,7 +103,6 @@ clips:
 local:
   title: In Windsor, CT
   note: Town council · July 6, 2026
-  foot: The motion to turn the cameras back on failed, 4 to 5.
   for:
     label: For
     reason: Helps solve cases

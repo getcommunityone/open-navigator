@@ -5,6 +5,10 @@ style: sides
 topic: Short-term rentals
 place: Tuscaloosa, AL
 date: 2026-09-28
+decision:
+  date: 2026-09-28
+  result: The zoning board approved the rental.
+  source: https://archive.org/details/openpublica-tuscaloosa-alabama-2Y7oV2BovVs
 hook:
 - A short-term rental
 - next door?
@@ -22,23 +26,6 @@ clips:
     end: 4310.9
     words: I'm here to oppose short-term rentals.
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
-  start: 4312.95
-  end: 4323.55
-  side: against
-  label: Against this rental
-  who: Homeowners association member
-  left: 0.33
-  captions:
-  - start: 4313.0
-    end: 4317.4
-    words: Basically, our neighborhood is one of
-  - start: 4317.4
-    end: 4320.85
-    words: mostly seniors and families.
-  - start: 4321.15
-    end: 4323.55
-    words: It's a quiet neighborhood.
-- source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
   start: 4650.55
   end: 4658.95
   side: for
@@ -55,6 +42,23 @@ clips:
   - start: 4656.5
     end: 4658.85
     words: I'm making that commitment on record tonight.
+- source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
+  start: 4312.95
+  end: 4323.55
+  side: against
+  label: Against this rental
+  who: Homeowners association member
+  left: 0.33
+  captions:
+  - start: 4313.0
+    end: 4317.4
+    words: Basically, our neighborhood is one of
+  - start: 4317.4
+    end: 4320.85
+    words: mostly seniors and families.
+  - start: 4321.15
+    end: 4323.55
+    words: It's a quiet neighborhood.
 - source: https://archive.org/download/openpublica-tuscaloosa-alabama-2Y7oV2BovVs/2Y7oV2BovVs.mp4
   start: 4687.25
   end: 4692.05
@@ -86,7 +90,6 @@ clips:
 local:
   title: In Tuscaloosa, AL
   note: One zoning hearing · Sept 28, 2026
-  foot: The zoning board approved the rental.
   for:
     label: For this rental
     reason: A neighbor is on call
