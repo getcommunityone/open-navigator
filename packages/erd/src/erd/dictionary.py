@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 import re
+from concurrent.futures import ProcessPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -246,11 +247,15 @@ def _legend(d, x, y, entity=False, kinds=("fact", "dimension"), profiled=True, l
     return 34 + 22 * len(_legend_items(False, kinds, profiled, labels, phi, questions, note))
 
 
+#: The height of an area's title and the line of counts under it.
+TITLE_BAND = 62
+
+
 def _layout(tables, sizes, per_row=2):
     """Tables packed `per_row` across: the rows, and the subject area's width and height."""
     rows = [tables[i:i + per_row] for i in range(0, len(tables), per_row)] or [[]]
     gw = max((sum(sizes[n][0] for n in row) + PAD * (len(row) + 1) for row in rows), default=PAD * 2)
-    gh = 46 + sum(max(sizes[n][1] for n in row) + PAD for row in rows)
+    gh = TITLE_BAND + sum(max(sizes[n][1] for n in row) + PAD for row in rows)
     return rows, gw, gh
 
 
@@ -283,12 +288,14 @@ class Router:
     Inside a subject area each px costs INSIDE, so lines between areas travel in the gaps between them; an area's
     title band is blocked, and running along an area's border (within 9 px of it) costs EDGE per px, so lines don't
     trace the borders. Above or below every area costs OUTER per px, so no line loops round the whole diagram."""
-    STEP, CLEAR, STUB, BEND, SHARE, CROSS, INSIDE, TITLE, EDGE, OUTER = 8, 9, 16, 40, 6, 25, 1.6, 40, 6, 4
+    TALL = 6000
+    STEP, CLEAR, STUB, BEND, SHARE, CROSS, INSIDE, TITLE, EDGE, OUTER = 8, 9, 16, 40, 6, 25, 1.6, 54, 6, 4
 
     def __init__(self, rects, areas=(), rows=()):
         import numpy as np
         self.rects = rects
-        s = self.STEP
+        # twice the step on a very tall diagram, or the grid is too big to search
+        s = self.STEP * (2 if max(y + h for _, y, _, h in rects) > self.TALL else 1)
         x0 = min(x for x, _, _, _ in rects) - 12 * s
         y0 = min(y for _, y, _, _ in rects) - 4 * s
         x1 = max(x + w for x, _, w, _ in rects) + 12 * s
@@ -298,7 +305,7 @@ class Router:
         for x, y, w, h in rects:                       # the stub ends beside each table, on the grid exactly
             xs |= {round(x - self.STUB, 1), round(x + w + self.STUB, 1)}
         ys |= {round(y + h / 2, 1) for _, y, _, h in rows}   # and each row's centre line
-        self.xs, self.ys = sorted(xs), sorted(ys)
+        self.xs, self.ys = sorted(map(float, xs)), sorted(map(float, ys))
         self.blocked = np.zeros((len(self.xs), len(self.ys)), bool)
         ax, ay = np.array(self.xs), np.array(self.ys)
         c = self.CLEAR
@@ -319,6 +326,8 @@ class Router:
             near_x, near_y = (ax > x - 9) & (ax < x + w + 9), (ay > y - 9) & (ay < y + h + 9)
             self.weight[np.ix_((abs(ax - x) < 9) | (abs(ax - x - w) < 9), near_y)] = self.EDGE
             self.weight[np.ix_(near_x, (abs(ay - y) < 9) | (abs(ay - y - h) < 9))] = self.EDGE
+        # plain lists: the search reads single cells millions of times, several times faster than from an array
+        self.blocked, self.weight = self.blocked.tolist(), self.weight.tolist()
         self.used = {}                                   # (node, node) -> the key rows of the lines through it
         self.dirs = {}                                   # node -> set of 'h'/'v' already through it
 
@@ -329,7 +338,8 @@ class Router:
         goal_set = set(goals)
 
         def h(i, j):
-            return min(abs(xs[i] - xs[a]) + abs(ys[j] - ys[b]) for a, b in goals)
+            # weighted by INSIDE, what most of a path costs per px: far fewer nodes to look at, near-identical lines
+            return self.INSIDE * min(abs(xs[i] - xs[a]) + abs(ys[j] - ys[b]) for a, b in goals)
         best = {(start, None): 0}
         heap = [(h(*start), 0, start, None)]
         prev = {}
@@ -346,11 +356,11 @@ class Router:
             i, j = node
             for di, dj, nd in ((1, 0, "h"), (-1, 0, "h"), (0, 1, "v"), (0, -1, "v")):
                 ni, nj = i + di, j + dj
-                if not (0 <= ni < len(xs) and 0 <= nj < len(ys)) or self.blocked[ni, nj]:
+                if not (0 <= ni < len(xs) and 0 <= nj < len(ys)) or self.blocked[ni][nj]:
                     continue
                 a, b = (xs[i], ys[j]), (xs[ni], ys[nj])
                 length = abs(a[0] - b[0]) + abs(a[1] - b[1])
-                cost = length * (self.weight[i, j] + self.weight[ni, nj]) / 2 * (1 + self.SHARE * len(self.used.get((a, b) if a < b else (b, a), set()) - {key}))
+                cost = length * (self.weight[i][j] + self.weight[ni][nj]) / 2 * (1 + self.SHARE * len(self.used.get((a, b) if a < b else (b, a), set()) - {key}))
                 if d and d != nd:
                     cost += self.BEND
                 if b in self.dirs and (("v" if nd == "h" else "h") in self.dirs[b]):
@@ -371,12 +381,12 @@ class Router:
         best = None
         for ex, s_x in ((0, sx - self.STUB), (1, sx + sw + self.STUB)):
             i0 = self.xs.index(round(s_x, 1))
-            if self.blocked[i0, js]:
+            if self.blocked[i0][js]:
                 continue
             goals = {}
             for en, t_x in ((0, tx - self.STUB), (1, tx + tw + self.STUB)):
                 it = self.xs.index(round(t_x, 1))
-                if not self.blocked[it, jt]:
+                if not self.blocked[it][jt]:
                     goals[(it, jt)] = en
             if not goals:
                 continue
@@ -437,7 +447,7 @@ def build(m, stats=None, entity=False):
         d.v(area_title(m, stats, title, tables), gx, gy, col_w[c], gh,
             f"rounded=1;arcSize=1;absoluteArcSize=1;fillColor={AREA};strokeColor={INK};fontSize=20;fontColor={INK};verticalAlign=top;spacingTop=6;")
         areas.append((gx, gy, col_w[c], gh))
-        ty = gy + 46
+        ty = gy + TITLE_BAND
         for i, row in enumerate(rows):
             tx = gx + PAD
             for n in row:
@@ -450,7 +460,10 @@ def build(m, stats=None, entity=False):
                 d.tables[n] = (tx, ty, w, h)
                 tx += w + PAD
             ty += max(sizes[n][1] for n in row) + PAD
-    router = Router(tables_drawn + [(10, 10, 500, legend_h)], areas, [a[1:] for a in anchors.values()])
+    # only the rows a line meets need a grid line of their own; a full view has thousands of others
+    met = [anchors.get((t, c[0] if c else None)) or anchors[(t, None)]
+           for r in m.RELATIONSHIPS for t, c in ((r.child, r.child_cols), (r.parent, r.parent_cols))]
+    router = Router(tables_drawn + [(10, 10, 500, legend_h)], areas, [a[1:] for a in met])
     for r in m.RELATIONSHIPS:
         src = anchors.get((r.child, r.child_cols[0] if r.child_cols else None)) or anchors[(r.child, None)]
         tgt = anchors.get((r.parent, r.parent_cols[0] if r.parent_cols else None)) or anchors[(r.parent, None)]
@@ -477,16 +490,34 @@ def area_slug(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")
 
 
+#: The group that holds the tables an area points at but doesn't own (#6025).
+LINKED = "Linked tables, drawn in full in another diagram"
+
+
 def for_area(m, title: str):
-    """A model with only one subject area's tables and the relationships whose both ends are in it."""
+    """A model with one subject area's tables, every relationship whose child is in it, and the tables in other areas
+    those point at, each cut to the key columns the lines meet. Without them a diagram showed a linked table as
+    unlinked (#6025)."""
     group = next(g for g in m.GROUPS if g[0] == title)
     names = set(group[2])
+    rels = [r for r in m.RELATIONSHIPS if r.child in names]
+    area_of = {n: g[0] for g in m.GROUPS for n in g[2]}
+    met: dict[str, set] = {}
+    for r in rels:
+        if r.parent not in names:
+            met.setdefault(r.parent, set()).update(r.parent_cols)
+    outside = {
+        n: SimpleNamespace(description=f"Drawn in full in: {area_of[n]}",
+                           columns=[c for c in m.TABLES[n].columns if c.name in met[n]])
+        for n in sorted(met)
+    }
+    kept = names | set(outside)
     return SimpleNamespace(
-        TABLES={n: m.TABLES[n] for n in group[2]},
-        RELATIONSHIPS=[r for r in m.RELATIONSHIPS if r.parent in names and r.child in names],
-        GROUPS=[(title, 0, list(group[2]))],
-        KINDS={n: m.KINDS[n] for n in names},
-        PHI={p for p in getattr(m, "PHI", set()) if (p[0] if isinstance(p, tuple) else p) in names},
+        TABLES={n: m.TABLES[n] for n in group[2]} | outside,
+        RELATIONSHIPS=rels,
+        GROUPS=[(title, 0, list(group[2]))] + ([(LINKED, 1, list(outside))] if outside else []),
+        KINDS={n: m.KINDS[n] for n in kept},
+        PHI={p for p in getattr(m, "PHI", set()) if (p[0] if isinstance(p, tuple) else p) in kept},
         QUESTIONS={k: v for k, v in getattr(m, "QUESTIONS", {}).items() if k in names},
         PROFILE=getattr(m, "PROFILE", True),
         KIND_LABELS=getattr(m, "KIND_LABELS", None),
@@ -495,16 +526,21 @@ def for_area(m, title: str):
     )
 
 
-def write(prefix, m, stats=None, src: Path = Path("."), *, per_area: bool = True):
+def _write_one(job) -> Path:
+    path, model, stats, entity = job
+    path.write_text(build(model, stats, entity).xml(path.stem))
+    return path
+
+
+def write(prefix, m, stats=None, src: Path = Path("."), *, per_area: bool = True, jobs: int = 1):
     """Write draw.io files under src. With per_area (the default), one entity and one full file per subject area
     (`<prefix>_<area-slug>_{entity,full}.drawio`), each a normal-sized diagram. With per_area=False, the single
-    mega pair `<prefix>_{entity,full}.drawio` (every area on one canvas)."""
+    mega pair `<prefix>_{entity,full}.drawio` (every area on one canvas). jobs: how many files to draw at once."""
     src.mkdir(parents=True, exist_ok=True)
-    out = []
     models = [(area_slug(title), for_area(m, title)) for title, _, _ in m.GROUPS] if per_area else [("", m)]
-    for slug, model in models:
-        for view, entity in (("full", False), ("entity", True)):
-            stem = f"{prefix}_{slug}_{view}" if slug else f"{prefix}_{view}"
-            (src / f"{stem}.drawio").write_text(build(model, stats, entity).xml(stem))
-            out.append(src / f"{stem}.drawio")
-    return out
+    todo = [(src / f"{prefix}_{slug + '_' if slug else ''}{view}.drawio", model, stats, entity)
+            for slug, model in models for view, entity in (("full", False), ("entity", True))]
+    if jobs <= 1:
+        return [_write_one(job) for job in todo]
+    with ProcessPoolExecutor(jobs) as pool:
+        return list(pool.map(_write_one, todo))

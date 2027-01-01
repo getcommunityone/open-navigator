@@ -8,30 +8,41 @@ sidebar_position: 2
 The dbt marts, the tables the API reads from the `public` schema, drawn as data-dictionary ERDs — **one
 diagram per subject area**, so each file is a normal size you can open in the IDE or in draw.io. Generated from
 the marts' `schema.yml` files: every column, its `data_type` and description, the primary key, and each foreign
-key constraint (within the area).
+key, in both forms we declare them.
 
 - **Entity view**: the area's tables with headers (name, row count, grain) and key columns only, plus a line for
-  every in-area foreign key.
+  every foreign key.
 - **Full view**: the same layout with every column's type and meaning.
 
-| Subject area | Entity | Full |
-|---|---|---|
-| Jurisdictions | [png](pathname:///img/erd/marts_jurisdictions_entity.png) · [drawio](/img/erd/marts_jurisdictions_entity.drawio) | [png](pathname:///img/erd/marts_jurisdictions_full.png) · [drawio](/img/erd/marts_jurisdictions_full.drawio) |
-| Events and meetings | [png](pathname:///img/erd/marts_events_and_meetings_entity.png) · [drawio](/img/erd/marts_events_and_meetings_entity.drawio) | [png](pathname:///img/erd/marts_events_and_meetings_full.png) · [drawio](/img/erd/marts_events_and_meetings_full.drawio) |
-| Bills and policy | [png](pathname:///img/erd/marts_bills_and_policy_entity.png) · [drawio](/img/erd/marts_bills_and_policy_entity.drawio) | [png](pathname:///img/erd/marts_bills_and_policy_full.png) · [drawio](/img/erd/marts_bills_and_policy_full.drawio) |
-| People and organizations (MDM) | [png](pathname:///img/erd/marts_people_and_organizations_mdm_entity.png) · [drawio](/img/erd/marts_people_and_organizations_mdm_entity.drawio) | [png](pathname:///img/erd/marts_people_and_organizations_mdm_full.png) · [drawio](/img/erd/marts_people_and_organizations_mdm_full.drawio) |
-| Elections | [png](pathname:///img/erd/marts_elections_entity.png) · [drawio](/img/erd/marts_elections_entity.drawio) | [png](pathname:///img/erd/marts_elections_full.png) · [drawio](/img/erd/marts_elections_full.drawio) |
-| Nonprofits and grants | [png](pathname:///img/erd/marts_nonprofits_and_grants_entity.png) · [drawio](/img/erd/marts_nonprofits_and_grants_entity.drawio) | [png](pathname:///img/erd/marts_nonprofits_and_grants_full.png) · [drawio](/img/erd/marts_nonprofits_and_grants_full.drawio) |
-| Topics and tags | [png](pathname:///img/erd/marts_topics_and_tags_entity.png) · [drawio](/img/erd/marts_topics_and_tags_entity.drawio) | [png](pathname:///img/erd/marts_topics_and_tags_full.png) · [drawio](/img/erd/marts_topics_and_tags_full.drawio) |
-| Browse and reports | [png](pathname:///img/erd/marts_browse_and_reports_entity.png) · [drawio](/img/erd/marts_browse_and_reports_entity.drawio) | [png](pathname:///img/erd/marts_browse_and_reports_full.png) · [drawio](/img/erd/marts_browse_and_reports_full.drawio) |
-| Other | [png](pathname:///img/erd/marts_other_entity.png) · [drawio](/img/erd/marts_other_entity.drawio) | [png](pathname:///img/erd/marts_other_full.png) · [drawio](/img/erd/marts_other_full.drawio) |
+"Governments" are the rows of the `jurisdictions` table. A "place" is a spot on the map, such as a park, a venue or an
+address discussed in a meeting. (A few older table names, such as `place_nickname`, use "place" for a government.)
+
+| Subject area | What's in it | Entity | Full |
+|---|---|---|---|
+| Governments | States, counties, cities, towns, school and special districts, and their councils and boards | [png](pathname:///img/erd/marts_governments_entity.png) · [drawio](/img/erd/marts_governments_entity.drawio) | [png](pathname:///img/erd/marts_governments_full.png) · [drawio](/img/erd/marts_governments_full.drawio) |
+| Data centers | Data center sites, projects, hearings and what was said about them | [png](pathname:///img/erd/marts_data_centers_entity.png) · [drawio](/img/erd/marts_data_centers_entity.drawio) | [png](pathname:///img/erd/marts_data_centers_full.png) · [drawio](/img/erd/marts_data_centers_full.drawio) |
+| Meetings | Recorded and upcoming meetings, their videos, transcripts and documents | [png](pathname:///img/erd/marts_meetings_entity.png) · [drawio](/img/erd/marts_meetings_entity.drawio) | [png](pathname:///img/erd/marts_meetings_full.png) · [drawio](/img/erd/marts_meetings_full.drawio) |
+| Decisions and what was said | Votes, public comments, policy questions and clips | [png](pathname:///img/erd/marts_decisions_and_what_was_said_entity.png) · [drawio](/img/erd/marts_decisions_and_what_was_said_entity.drawio) | [png](pathname:///img/erd/marts_decisions_and_what_was_said_full.png) · [drawio](/img/erd/marts_decisions_and_what_was_said_full.drawio) |
+| Topics and tags | Topics and how often they come up | [png](pathname:///img/erd/marts_topics_and_tags_entity.png) · [drawio](/img/erd/marts_topics_and_tags_entity.drawio) | [png](pathname:///img/erd/marts_topics_and_tags_full.png) · [drawio](/img/erd/marts_topics_and_tags_full.drawio) |
+| Bills and elections | State bills, local laws, ballot measures and elections | [png](pathname:///img/erd/marts_bills_and_elections_entity.png) · [drawio](/img/erd/marts_bills_and_elections_entity.drawio) | [png](pathname:///img/erd/marts_bills_and_elections_full.png) · [drawio](/img/erd/marts_bills_and_elections_full.drawio) |
+| People and organizations | Officials, companies, nonprofits and the matching between records | [png](pathname:///img/erd/marts_people_and_organizations_entity.png) · [drawio](/img/erd/marts_people_and_organizations_entity.drawio) | [png](pathname:///img/erd/marts_people_and_organizations_full.png) · [drawio](/img/erd/marts_people_and_organizations_full.drawio) |
+| Grants and public money | Grants, federal funds, local budgets and tax rates | [png](pathname:///img/erd/marts_grants_and_public_money_entity.png) · [drawio](/img/erd/marts_grants_and_public_money_entity.drawio) | [png](pathname:///img/erd/marts_grants_and_public_money_full.png) · [drawio](/img/erd/marts_grants_and_public_money_full.drawio) |
+| News and newsletters | News stories and the weekly edition | [png](pathname:///img/erd/marts_news_and_newsletters_entity.png) · [drawio](/img/erd/marts_news_and_newsletters_entity.drawio) | [png](pathname:///img/erd/marts_news_and_newsletters_full.png) · [drawio](/img/erd/marts_news_and_newsletters_full.drawio) |
+| Health, help and safety | Hospitals, shelters, jobs, cameras and public safety | [png](pathname:///img/erd/marts_health_help_and_safety_entity.png) · [drawio](/img/erd/marts_health_help_and_safety_entity.drawio) | [png](pathname:///img/erd/marts_health_help_and_safety_full.png) · [drawio](/img/erd/marts_health_help_and_safety_full.drawio) |
+| Places on the map | Parks, venues, Census areas and ZIP codes | [png](pathname:///img/erd/marts_places_on_the_map_entity.png) · [drawio](/img/erd/marts_places_on_the_map_entity.drawio) | [png](pathname:///img/erd/marts_places_on_the_map_full.png) · [drawio](/img/erd/marts_places_on_the_map_full.drawio) |
+| Browse and reports | Counts behind the browse pages and our coverage reports | [png](pathname:///img/erd/marts_browse_and_reports_entity.png) · [drawio](/img/erd/marts_browse_and_reports_entity.drawio) | [png](pathname:///img/erd/marts_browse_and_reports_full.png) · [drawio](/img/erd/marts_browse_and_reports_full.drawio) |
+| Other | Tables that fit no area yet | [png](pathname:///img/erd/marts_other_entity.png) · [drawio](/img/erd/marts_other_entity.drawio) | [png](pathname:///img/erd/marts_other_full.png) · [drawio](/img/erd/marts_other_full.drawio) |
 
 The PNGs carry the diagram inside them, so draw.io (or diagrams.net) can open a PNG and edit it. They are stored
 as normal git blobs (not LFS), so a checkout can preview them.
 
-A foreign key that points at a table in another subject area is omitted from the area diagram (both ends must be
-in the same file). Pass `--one-canvas` only when you need every area on one canvas for tooling; that output is too
-large to open in most viewers.
+When a table points at one in another subject area, that other table is drawn as a small box with only its key, under
+"Linked tables, drawn in full in another diagram", and the line goes to it. The other table's own diagram doesn't list
+who points at it. Some real links have no line because they can't be a foreign key:
+[why, and which](../development/dbt-foreign-keys-cascade-drop.md#real-links-that-cant-be-a-key).
+
+Pass `--one-canvas` only when you need every area on one canvas for tooling; that output is too large to open in most
+viewers.
 
 ## How to read it
 
@@ -57,13 +68,13 @@ The drawer is the `erd` workspace package (`packages/erd`):
 
 ```bash
 PYTHONPATH=packages/erd/src python -m erd --models dbt_project/models/marts --out web_docs/static/img/erd --name marts \
-  --dsn postgresql://postgres:password@localhost:5433/open_navigator --schema gold
+  --dsn "$OPEN_NAVIGATOR_DATABASE_URL" --schema gold --jobs 3
 node packages/erd/src/erd/drawio_render.js web_docs/static/img/erd/marts_*_entity.drawio web_docs/static/img/erd/marts_*_full.drawio
 ```
 
 Leave out `--dsn` to draw from the dbt declarations alone (no counts). `--dsn` needs `psycopg2`
-(`pip install 'communityone-erd[db]'`). Per-area routing is seconds, not minutes; row counts still take a couple of
-minutes on a large warehouse.
+(`pip install 'communityone-erd[db]'`). Row counts take a few minutes on a large warehouse, and so does
+drawing the lines; `--jobs 3` draws three files at once.
 
 The second command needs Node 20.15 or later and `playwright` (`npm install playwright`). It loads draw.io's viewer
 from viewer.diagrams.net. Where that site is blocked, set `VIEWER=` to a local copy of `viewer-static.min.js` from the

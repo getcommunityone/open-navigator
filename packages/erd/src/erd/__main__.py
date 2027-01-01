@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--dsn", help="Postgres URL: show each table's exact row count and the area totals "
                                       "(needs `pip install 'communityone-erd[db]'`)")
     parser.add_argument("--schema", default="gold", help="schema the models are built in (with --dsn)")
+    parser.add_argument("--jobs", type=int, default=1, help="how many diagrams to draw at once (default 1)")
     args = parser.parse_args(argv)
     models = read_models(args.models)
     if not models:
@@ -43,7 +44,7 @@ def main(argv: list[str] | None = None) -> None:
         model.STATS_NOTE = measured_note(args.schema)
         logger.info("measured {} of {} tables in {}; the rest are not built there", len(stats), len(model.TABLES),
                     args.schema)
-    for path in write(args.name, model, stats, args.out, per_area=not args.one_canvas):
+    for path in write(args.name, model, stats, args.out, per_area=not args.one_canvas, jobs=args.jobs):
         logger.success("wrote {}", path)
 
 

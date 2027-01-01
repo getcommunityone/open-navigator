@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from erd import build, build_model, read_models, write
-from erd.dictionary import area_slug, area_summary, entity_columns, for_area
+from erd.dictionary import LINKED, area_slug, area_summary, entity_columns, for_area
 
 SCHEMA = """
 version: 2
@@ -83,8 +83,8 @@ def test_reads_keys_relationships_areas_and_kinds(model):
     assert pairs == {("jurisdictions", "bills", ("jurisdiction_id",)),
                      ("jurisdictions", "event_meeting", ("jurisdiction_id",))}
     areas = {title: tables for title, _, tables in model.GROUPS}
-    assert areas["Jurisdictions"] == ["jurisdictions"] and areas["Bills and policy"] == ["bills"]
-    assert areas["Events and meetings"] == ["event_meeting"] and areas["Browse and reports"] == ["browse_transcript_count"]
+    assert areas["Governments"] == ["jurisdictions"] and areas["Bills and elections"] == ["bills"]
+    assert areas["Meetings"] == ["event_meeting"] and areas["Browse and reports"] == ["browse_transcript_count"]
     # this repo names tables by entity, never fact/dimension (CLAUDE.md)
     assert model.KINDS == {"jurisdictions": "entity", "bills": "event", "event_meeting": "event",
                            "browse_transcript_count": "summary"}
@@ -120,15 +120,25 @@ def test_write_gives_a_full_and_an_entity_file(model, tmp_path):
     assert all("<mxfile" in p.read_text() and "Legend" in p.read_text() for p in paths)
 
 
-def test_write_per_area_one_pair_per_subject_area_and_drops_cross_area_lines(model, tmp_path):
+def test_write_per_area_one_pair_per_subject_area(model, tmp_path):
     assert area_slug("People and organizations (MDM)") == "people_and_organizations_mdm"
-    paths = write("marts", model, None, tmp_path / "out")
-    names = {p.name for p in paths}
-    assert "marts_jurisdictions_entity.drawio" in names and "marts_jurisdictions_full.drawio" in names
-    assert "marts_bills_and_policy_entity.drawio" in names
+    names = {p.name for p in write("marts", model, None, tmp_path / "out")}
+    assert "marts_governments_entity.drawio" in names and "marts_governments_full.drawio" in names
+    assert "marts_bills_and_elections_entity.drawio" in names
     assert "marts_full.drawio" not in names
-    bills = for_area(model, "Bills and policy")
-    assert set(bills.TABLES) == {"bills"} and bills.RELATIONSHIPS == [], "FK to jurisdictions is another area"
+
+
+def test_an_area_draws_the_outside_tables_it_points_at(model):
+    """#6025: 279 of 463 keys cross areas and weren't drawn, so linked tables looked unlinked."""
+    bills = for_area(model, "Bills and elections")
+    assert set(bills.TABLES) == {"bills", "jurisdictions"}
+    assert [(r.child, r.parent) for r in bills.RELATIONSHIPS] == [("bills", "jurisdictions")]
+    outside = bills.TABLES["jurisdictions"]
+    assert [c.name for c in outside.columns] == ["jurisdiction_id"], "only the key the line meets"
+    assert outside.description == "Drawn in full in: Governments"
+    assert [g[0] for g in bills.GROUPS] == ["Bills and elections", LINKED]
+    assert len(build(bills, entity=True).routes) == 1
+    assert set(for_area(model, "Governments").TABLES) == {"jurisdictions"}, "only what an area points at, not what points at it"
 
 
 def test_area_summary_counts_tables_rows_and_primary_keys(model):
