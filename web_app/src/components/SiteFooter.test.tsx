@@ -58,3 +58,25 @@ it('is as wide as the page and the header (#5628)', async () => {
   expect(read('../pages/HomeV9.tsx')).toMatch(/\.v9 \.v9-feed \{[^}]*max-width: 1240px/)
   expect(read('../pages/town/TownLayout.tsx')).toContain('max-w-[1240px]')
 })
+
+/** The markup a phone draws: everything outside the <style> and the elements marked `sf-wide`. */
+function phoneMarkup(page: string): string {
+  let out = ''
+  let hidden = 0
+  for (const token of page.replace(/<style>[\s\S]*?<\/style>/g, '').match(/<[^>]+>|[^<]+/g) ?? []) {
+    const opens = /^<[a-z]/i.test(token) && !/\/>$|^<(br|img|input|hr)\b/i.test(token)
+    if (hidden > 0) hidden += opens ? 1 : /^<\//.test(token) ? -1 : 0
+    else if (opens && /class="[^"]*\bsf-wide\b/.test(token)) hidden = 1
+    else out += token
+  }
+  return out
+}
+
+it('shows a phone only the legal links, Corrections and the nonprofit line (owner, 2027-01-01, #6028)', () => {
+  // The owner asked for this many times and redesigns kept undoing it. Don't add to this list without their yes.
+  expect(html).toContain('@media (max-width: 767px) { [data-site-footer] .sf-wide { display: none !important; } }')
+  const phone = phoneMarkup(html)
+  const controls = [...phone.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''))
+  expect(controls).toEqual(['Corrections', 'Privacy Policy', 'Terms of Service', 'EIN 42-2467803'])
+  expect(phone).not.toMatch(/<(svg|img)\b/)
+})

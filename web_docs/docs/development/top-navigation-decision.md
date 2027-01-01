@@ -13,6 +13,16 @@ The whole proposed site is on the [site map](./site-map.md).
 ([#5566](https://github.com/getcommunityone/open-navigator/issues/5566)). Where a section below says something else about
 Home's parts or their order, that page stands.
 
+## The phone footer is nearly empty: 1 January 2027 (#6028)
+
+The owner asked for this many times, and each redesign of the footer undid it
+([#6028](https://github.com/getcommunityone/open-navigator/issues/6028)). This section stands over every other one on this page.
+
+- **On a phone** (under 768 px) the footer has Corrections, Privacy Policy, Terms of Service and the nonprofit line. The section
+  links, the social icons and every other link are gone. The bar at the bottom of the screen already has the four tabs.
+- **On a computer** the footer is as described below.
+- **It stays this way.** `web_app/CLAUDE.md` has the rule, and `SiteFooter.test.tsx` fails if anything else shows on a phone.
+
 ## Only the four tabs and the account in the header: 29 December 2026 (#5628)
 
 The owner compared the header with the mockups and asked for what they show and no more
