@@ -1,0 +1,11 @@
+argument_slug,label,pattern,display_order
+neighborhood_fit,Doesn't fit the neighborhood,"character|(incompatible|not compatible|inappropriate|detrimental)|(fit|preserv\w*|protect\w*) [^.]{0,40}(neighborhood|residential)|neighborhood (integrity|quality|aesthetics)|negatively (impact|affect)\w*[^.]{0,40}(neighborhood|residential)",1
+traffic_parking,Traffic or parking,"(?<!pedestrian |truck |less )\y(traffic|parking|congestion|vehicles?|driveways?)\y(?! in the front)",2
+rules_plan,Doesn't meet the city's rules or plan,"(violat|uphold|undermin)\w*[^.]{0,60}(ordinance|code|regulation|standard)|(ordinance|code) prohibits|non-conforming|does not conform|\yframework\y|proximity violation|without a permit|not in line with[^.]{0,40}standards",3
+no_hardship,No hardship shown,"(no|not|lack|without|fail|insufficient|negat)\w*[^.]{0,90}hardship|hardship[^.]{0,60}(not genuine|other means)",4
+noise,Noise or disturbance,"\y(noise|noisy|loud|parties)\y",5
+density,Too many homes or people,"too dense|(higher|increased|high|proposed|the) density|density and|density,|number of (people|adults|occupants|requested|guests)",6
+safety,Safety or crime,"\y(unsafe|safety|dangerous|hazards?|crime|emergency (vehicle|services?))\y",7
+precedent,Could set a pattern for later cases,"precedent",8
+drainage_sewer,"Drainage, flooding or sewers","\y(drainage|sewers?|prone to flooding|runoff|strained utilities)\y",9
+property_values,Property values,"property values|devalue",10

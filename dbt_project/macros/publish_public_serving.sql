@@ -272,6 +272,9 @@
     'meeting_place_tract':                 "_s.state_code in {{states}}",
     'meeting_entity_mention':              "_s.state_code in {{states}}",
     'meeting_decision_item':               "_s.state_code in {{states}}",
+    'land_use_request':                    "_s.state_code in {{states}}",
+    'land_use_request_argument':
+        "_s.event_decision_id in (select event_decision_id from gold.land_use_request where state_code in {{states}})",
     'topic_place_reading':                 "_s.state_code in {{states}}",
     'topic_meeting_reading':               "_s.state_code in {{states}}",
     'topic_question_contest':              "_s.state_code in {{states}}",
@@ -456,7 +459,7 @@
     'meeting_openpublica', 'openpublica_meeting_vote', 'data_center_openpublica_comment',
     'meeting_source_map',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
-    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'meeting_decision_item', 'meeting_place_tract', 'meeting_entity_mention', 'topic_place_reading', 'topic_meeting_reading',
+    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'meeting_decision_item', 'land_use_request', 'land_use_request_argument', 'meeting_place_tract', 'meeting_entity_mention', 'topic_place_reading', 'topic_meeting_reading',
     'topic_question',
     'topic_question_contest',
     'topic_question_reason', 'meeting_reading_side_reason', 'topic_place_reason', 'topic_place_reason_person',

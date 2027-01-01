@@ -1,0 +1,27 @@
+version: 2
+
+seeds:
+  - name: request_argument
+    description: >
+      The arguments made against zoning and land-use requests (#6019), one row per argument, with the pattern that finds
+      it in the recorded reasoning. Edited by hand; check a change against the hand-labelled set
+      (web_docs/docs/development/request-arguments.md).
+    config:
+      column_types:
+        argument_slug: text
+        label: text
+        pattern: text
+        display_order: integer
+    columns:
+      - name: argument_slug
+        description: "The argument key (PK)."
+        data_tests: [unique, not_null]
+      - name: label
+        description: "The argument in plain words, as the site shows it."
+        data_tests: [not_null]
+      - name: pattern
+        description: "Case-insensitive Postgres pattern."
+        data_tests: [not_null]
+      - name: display_order
+        description: "Order when counts tie, from 1."
+        data_tests: [not_null]

@@ -6134,6 +6134,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/request-arguments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Request Arguments
+         * @description The main arguments recorded when a place's land-use requests were denied, and when they were approved anyway (#6019).
+         */
+        get: operations["get_request_arguments_api_places__jurisdiction_id__request_arguments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{jurisdiction_id}/schools": {
         parameters: {
             query?: never;
@@ -22272,6 +22292,91 @@ export interface components {
             /** Stored */
             stored: boolean;
         };
+        /** RequestArgument */
+        RequestArgument: {
+            /**
+             * Approved
+             * @description Approvals with this objection on record.
+             */
+            approved: number;
+            /** Argument Slug */
+            argument_slug: string;
+            /**
+             * Denied
+             * @description Denials whose recorded reasoning has this argument.
+             */
+            denied: number;
+            /**
+             * Examples
+             * @description The newest denials and approvals with it.
+             */
+            examples?: components["schemas"]["RequestExample"][];
+            /** Label */
+            label: string;
+        };
+        /** RequestArgumentsResponse */
+        RequestArgumentsResponse: {
+            /**
+             * Approved
+             * @default 0
+             */
+            approved: number;
+            /**
+             * Approved With Objection
+             * @description Approvals with an objection on record.
+             * @default 0
+             */
+            approved_with_objection: number;
+            /**
+             * Arguments
+             * @description Most often given in denials first.
+             */
+            arguments?: components["schemas"]["RequestArgument"][];
+            /**
+             * Available
+             * @description False when the place isn't covered yet or has too few decisions to compare.
+             */
+            available: boolean;
+            /**
+             * Denied
+             * @default 0
+             */
+            denied: number;
+            /** First Date */
+            first_date?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Last Date */
+            last_date?: string | null;
+            /** Request Types */
+            request_types?: components["schemas"]["RequestTypeCount"][];
+        };
+        /** RequestExample */
+        RequestExample: {
+            /** Headline */
+            headline: string;
+            /** Meeting Date */
+            meeting_date: string;
+            /**
+             * Outcome
+             * @description approved or denied
+             */
+            outcome: string;
+            /**
+             * Url
+             * @description Our own page for the decision.
+             */
+            url: string;
+        };
+        /** RequestTypeCount */
+        RequestTypeCount: {
+            /** Approved */
+            approved: number;
+            /** Denied */
+            denied: number;
+            /** Request Type */
+            request_type: string;
+        };
         /** ResearchAuthor */
         ResearchAuthor: {
             /**
@@ -36153,7 +36258,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -38502,6 +38607,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceRecordings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_request_arguments_api_places__jurisdiction_id__request_arguments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestArgumentsResponse"];
                 };
             };
             /** @description Validation Error */
