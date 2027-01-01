@@ -80,9 +80,17 @@ def test_load_candidates_passes_the_state_and_retry_window() -> None:
     conn = _Conn(rows=[("AAAAAAAAAAA", "DE", date(2025, 5, 1), 1)])
     got = fl.load_candidates(conn, state="de", retry_days=14)
     assert got == [Candidate("AAAAAAAAAAA", "DE", date(2025, 5, 1), True)]
-    assert conn.executed[0][1] == {"state": "DE", "retry_days": 14}
+    assert conn.executed[0][1] == {"state": "DE", "retry_days": 14, "decision_recordings": False}
     sql = conn.executed[0][0]
     assert "document_source = 'localview'" in sql and "segments IS NULL" in sql
+
+
+def test_decision_recordings_asks_only_for_recordings_with_decisions_5989() -> None:
+    conn = _Conn(rows=[])
+    assert fl.load_candidates(conn, decision_recordings=True) == []
+    sql, params = conn.executed[0]
+    assert params["decision_recordings"] is True
+    assert "NOT %(decision_recordings)s OR EXISTS" in sql and "event_decision" in sql
 
 
 def test_store_keeps_an_existing_rows_text_and_source() -> None:

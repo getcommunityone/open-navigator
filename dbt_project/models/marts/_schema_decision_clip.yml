@@ -10,9 +10,9 @@ models:
       of a public body's meeting, and one per moment: decisions that start at the same second of a recording share one
       row. School meetings, recordings that show students at an event, recordings that are
       not meetings, and moments whose decision headline, outcome or statement has a youth word (student, youth, child, scout,
-      graduation and the like) are held out. So is a clip that starts after the last timed caption of its recording, or
-      more than 12 hours into a recording we hold no timed captions for (#5591): we can't trust such a start. The
-      window is the whole discussion the analysis found, often longer than a minute.
+      graduation and the like) are held out. So is a decision whose recording has no timed words, or whose words don't
+      say where it is (#5989, int_decision_spoken_start): its start would be a guess. The window starts where the words
+      introduce the item and keeps the length the analysis gave, often longer than a minute.
     config:
       materialized: table
       on_schema_change: fail
@@ -77,7 +77,7 @@ models:
         constraints: [{type: not_null}]
         data_tests: [not_null]
       - name: window_start_seconds
-        description: "Where the discussion of the decision starts in the recording."
+        description: "Where the recording's own timed words introduce the decision (#5989)."
         data_type: numeric(12, 3)
         constraints: [{type: not_null}]
         data_tests: [not_null]
@@ -88,8 +88,7 @@ models:
         data_tests: [not_null]
       - name: clip_start_seconds
         description: >
-          Where the page starts playing (#5591): inside the window, and window_start_seconds unless the start was moved. No
-          start is moved today.
+          Where the page starts playing: window_start_seconds.
         data_type: numeric(12, 3)
         constraints: [{type: not_null}]
         data_tests: [not_null]
@@ -202,44 +201,84 @@ unit_tests:
     description: >
       Only clean moments of public meetings become clips: school names, types and recordings, youth words (in the
       clip's own decision or another at the same moment), short windows and non-YouTube ids are held out, and so are
-      starts after the last caption, or 12 hours into a recording with none (#5591); a repeat keeps the lowest id;
+      starts after the last caption (#5591); a clip starts where the recording's words put its item, and one they don't
+      place, or with no timed words, is no clip (#5989); a repeat keeps the lowest id;
       playback stops after 60 seconds; a meeting's clips are numbered without gaps; the discussion plays on to its end, but not
       into a held-out moment or the next clip, and not when the window is over two hours (#5949).
     model: decision_clip
     given:
       - input: ref('stg_decision_media_anchor')
         rows:
-          - {analysis_id: 1, decision_id: 'keep1', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 1, decision_id: 'keep1_repeat', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 1, decision_id: 'youth_headline', window_start_seconds: 200, window_end_seconds: 300}
-          - {analysis_id: 1, decision_id: 'youth_outcome', window_start_seconds: 400, window_end_seconds: 500}
-          - {analysis_id: 1, decision_id: 'youth_statement', window_start_seconds: 500, window_end_seconds: 600}
-          - {analysis_id: 1, decision_id: 'clean_at_youth_moment', window_start_seconds: 600, window_end_seconds: 700}
-          - {analysis_id: 1, decision_id: 'youth_other_at_moment', window_start_seconds: 600, window_end_seconds: 605}
-          - {analysis_id: 1, decision_id: 'keep2', window_start_seconds: 800, window_end_seconds: 830}
-          - {analysis_id: 1, decision_id: 'too_short', window_start_seconds: 1000, window_end_seconds: 1010}
-          - {analysis_id: 2, decision_id: 'school_name', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 3, decision_id: 'school_body', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 4, decision_id: 'school_meeting_type_of_government', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 5, decision_id: 'school_linked_government', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 6, decision_id: 'school_board_recording', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 7, decision_id: 'school_board_body_type', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 8, decision_id: 'student_event_video', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 9, decision_id: 'not_a_meeting', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 10, decision_id: 'school_board_meeting_type', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 11, decision_id: 'not_youtube', window_start_seconds: 0, window_end_seconds: 100}
-          - {analysis_id: 12, decision_id: 'after_last_caption', window_start_seconds: 600.5, window_end_seconds: 700}
-          - {analysis_id: 12, decision_id: 'at_last_caption', window_start_seconds: 600, window_end_seconds: 700}
-          - {analysis_id: 13, decision_id: 'past_12_hours', window_start_seconds: 43201, window_end_seconds: 43300}
-          - {analysis_id: 13, decision_id: 'at_12_hours', window_start_seconds: 43200, window_end_seconds: 43300}
-          - {analysis_id: 13, decision_id: 'before_it', window_start_seconds: 10, window_end_seconds: 40}
-          - {analysis_id: 14, decision_id: 'to_its_end', window_start_seconds: 0, window_end_seconds: 400}
-          - {analysis_id: 14, decision_id: 'to_next_clip', window_start_seconds: 500, window_end_seconds: 900}
-          - {analysis_id: 14, decision_id: 'to_held_moment', window_start_seconds: 800, window_end_seconds: 1400}
-          - {analysis_id: 14, decision_id: 'held_inside', window_start_seconds: 1000, window_end_seconds: 1100}
-          - {analysis_id: 14, decision_id: 'held_under_way', window_start_seconds: 1500, window_end_seconds: 1700}
-          - {analysis_id: 14, decision_id: 'stops_at_a_minute', window_start_seconds: 1520, window_end_seconds: 1900}
-          - {analysis_id: 14, decision_id: 'misread', window_start_seconds: 2000, window_end_seconds: 9201}
+          - {decision_media_anchor_id: 'keep1', analysis_id: 1, decision_id: 'keep1', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'keep1_repeat', analysis_id: 1, decision_id: 'keep1_repeat', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'youth_headline', analysis_id: 1, decision_id: 'youth_headline', window_start_seconds: 200, window_end_seconds: 300}
+          - {decision_media_anchor_id: 'youth_outcome', analysis_id: 1, decision_id: 'youth_outcome', window_start_seconds: 400, window_end_seconds: 500}
+          - {decision_media_anchor_id: 'youth_statement', analysis_id: 1, decision_id: 'youth_statement', window_start_seconds: 500, window_end_seconds: 600}
+          - {decision_media_anchor_id: 'clean_at_youth_moment', analysis_id: 1, decision_id: 'clean_at_youth_moment', window_start_seconds: 600, window_end_seconds: 700}
+          - {decision_media_anchor_id: 'youth_other_at_moment', analysis_id: 1, decision_id: 'youth_other_at_moment', window_start_seconds: 600, window_end_seconds: 605}
+          - {decision_media_anchor_id: 'keep2', analysis_id: 1, decision_id: 'keep2', window_start_seconds: 800, window_end_seconds: 830}
+          - {decision_media_anchor_id: 'too_short', analysis_id: 1, decision_id: 'too_short', window_start_seconds: 1000, window_end_seconds: 1010}
+          - {decision_media_anchor_id: 'school_name', analysis_id: 2, decision_id: 'school_name', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_body', analysis_id: 3, decision_id: 'school_body', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_meeting_type_of_government', analysis_id: 4, decision_id: 'school_meeting_type_of_government', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_linked_government', analysis_id: 5, decision_id: 'school_linked_government', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_board_recording', analysis_id: 6, decision_id: 'school_board_recording', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_board_body_type', analysis_id: 7, decision_id: 'school_board_body_type', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'student_event_video', analysis_id: 8, decision_id: 'student_event_video', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'not_a_meeting', analysis_id: 9, decision_id: 'not_a_meeting', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_board_meeting_type', analysis_id: 10, decision_id: 'school_board_meeting_type', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'not_youtube', analysis_id: 11, decision_id: 'not_youtube', window_start_seconds: 0, window_end_seconds: 100}
+          - {decision_media_anchor_id: 'after_last_caption', analysis_id: 12, decision_id: 'after_last_caption', window_start_seconds: 600.5, window_end_seconds: 700}
+          - {decision_media_anchor_id: 'at_last_caption', analysis_id: 12, decision_id: 'at_last_caption', window_start_seconds: 600, window_end_seconds: 700}
+          - {decision_media_anchor_id: 'to_its_end', analysis_id: 14, decision_id: 'to_its_end', window_start_seconds: 0, window_end_seconds: 400}
+          - {decision_media_anchor_id: 'to_next_clip', analysis_id: 14, decision_id: 'to_next_clip', window_start_seconds: 500, window_end_seconds: 900}
+          - {decision_media_anchor_id: 'to_held_moment', analysis_id: 14, decision_id: 'to_held_moment', window_start_seconds: 800, window_end_seconds: 1400}
+          - {decision_media_anchor_id: 'held_inside', analysis_id: 14, decision_id: 'held_inside', window_start_seconds: 1000, window_end_seconds: 1100}
+          - {decision_media_anchor_id: 'held_under_way', analysis_id: 14, decision_id: 'held_under_way', window_start_seconds: 1500, window_end_seconds: 1700}
+          - {decision_media_anchor_id: 'stops_at_a_minute', analysis_id: 14, decision_id: 'stops_at_a_minute', window_start_seconds: 1520, window_end_seconds: 1900}
+          - {decision_media_anchor_id: 'misread', analysis_id: 14, decision_id: 'misread', window_start_seconds: 2000, window_end_seconds: 9201}
+          - {decision_media_anchor_id: 'stays', analysis_id: 13, decision_id: 'stays', window_start_seconds: 10, window_end_seconds: 40}
+          - {decision_media_anchor_id: 'moved', analysis_id: 13, decision_id: 'moved', window_start_seconds: 60, window_end_seconds: 160}
+          - {decision_media_anchor_id: 'not_placed', analysis_id: 13, decision_id: 'not_placed', window_start_seconds: 900, window_end_seconds: 960}
+          - {decision_media_anchor_id: 'youth_moved', analysis_id: 13, decision_id: 'youth_moved', window_start_seconds: 1000, window_end_seconds: 1100}
+          - {decision_media_anchor_id: 'at_moved_youth', analysis_id: 13, decision_id: 'at_moved_youth', window_start_seconds: 1200, window_end_seconds: 1300}
+          - {decision_media_anchor_id: 'untimed', analysis_id: 15, decision_id: 'untimed', window_start_seconds: 0, window_end_seconds: 100}
+      # No row for 'untimed' (meeting 15): its recording has no timed words.
+      - input: ref('int_decision_spoken_start')
+        rows:
+          - {decision_media_anchor_id: 'keep1', analysis_id: 1, decision_id: 'keep1', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'keep1_repeat', analysis_id: 1, decision_id: 'keep1_repeat', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'youth_headline', analysis_id: 1, decision_id: 'youth_headline', spoken_start_seconds: 200, spoken_end_seconds: 300}
+          - {decision_media_anchor_id: 'youth_outcome', analysis_id: 1, decision_id: 'youth_outcome', spoken_start_seconds: 400, spoken_end_seconds: 500}
+          - {decision_media_anchor_id: 'youth_statement', analysis_id: 1, decision_id: 'youth_statement', spoken_start_seconds: 500, spoken_end_seconds: 600}
+          - {decision_media_anchor_id: 'clean_at_youth_moment', analysis_id: 1, decision_id: 'clean_at_youth_moment', spoken_start_seconds: 600, spoken_end_seconds: 700}
+          - {decision_media_anchor_id: 'youth_other_at_moment', analysis_id: 1, decision_id: 'youth_other_at_moment', spoken_start_seconds: 600, spoken_end_seconds: 605}
+          - {decision_media_anchor_id: 'keep2', analysis_id: 1, decision_id: 'keep2', spoken_start_seconds: 800, spoken_end_seconds: 830}
+          - {decision_media_anchor_id: 'too_short', analysis_id: 1, decision_id: 'too_short', spoken_start_seconds: 1000, spoken_end_seconds: 1010}
+          - {decision_media_anchor_id: 'school_name', analysis_id: 2, decision_id: 'school_name', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_body', analysis_id: 3, decision_id: 'school_body', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_meeting_type_of_government', analysis_id: 4, decision_id: 'school_meeting_type_of_government', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_linked_government', analysis_id: 5, decision_id: 'school_linked_government', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_board_recording', analysis_id: 6, decision_id: 'school_board_recording', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_board_body_type', analysis_id: 7, decision_id: 'school_board_body_type', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'student_event_video', analysis_id: 8, decision_id: 'student_event_video', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'not_a_meeting', analysis_id: 9, decision_id: 'not_a_meeting', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'school_board_meeting_type', analysis_id: 10, decision_id: 'school_board_meeting_type', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'not_youtube', analysis_id: 11, decision_id: 'not_youtube', spoken_start_seconds: 0, spoken_end_seconds: 100}
+          - {decision_media_anchor_id: 'after_last_caption', analysis_id: 12, decision_id: 'after_last_caption', spoken_start_seconds: 600.5, spoken_end_seconds: 700}
+          - {decision_media_anchor_id: 'at_last_caption', analysis_id: 12, decision_id: 'at_last_caption', spoken_start_seconds: 600, spoken_end_seconds: 700}
+          - {decision_media_anchor_id: 'to_its_end', analysis_id: 14, decision_id: 'to_its_end', spoken_start_seconds: 0, spoken_end_seconds: 400}
+          - {decision_media_anchor_id: 'to_next_clip', analysis_id: 14, decision_id: 'to_next_clip', spoken_start_seconds: 500, spoken_end_seconds: 900}
+          - {decision_media_anchor_id: 'to_held_moment', analysis_id: 14, decision_id: 'to_held_moment', spoken_start_seconds: 800, spoken_end_seconds: 1400}
+          - {decision_media_anchor_id: 'held_inside', analysis_id: 14, decision_id: 'held_inside', spoken_start_seconds: 1000, spoken_end_seconds: 1100}
+          - {decision_media_anchor_id: 'held_under_way', analysis_id: 14, decision_id: 'held_under_way', spoken_start_seconds: 1500, spoken_end_seconds: 1700}
+          - {decision_media_anchor_id: 'stops_at_a_minute', analysis_id: 14, decision_id: 'stops_at_a_minute', spoken_start_seconds: 1520, spoken_end_seconds: 1900}
+          - {decision_media_anchor_id: 'misread', analysis_id: 14, decision_id: 'misread', spoken_start_seconds: 2000, spoken_end_seconds: 9201}
+          - {decision_media_anchor_id: 'stays', analysis_id: 13, decision_id: 'stays', spoken_start_seconds: 10, spoken_end_seconds: 40}
+          - {decision_media_anchor_id: 'moved', analysis_id: 13, decision_id: 'moved', spoken_start_seconds: 300, spoken_end_seconds: 400}
+          - {decision_media_anchor_id: 'not_placed', analysis_id: 13, decision_id: 'not_placed', spoken_start_seconds: null, spoken_end_seconds: null}
+          - {decision_media_anchor_id: 'youth_moved', analysis_id: 13, decision_id: 'youth_moved', spoken_start_seconds: 700, spoken_end_seconds: 800}
+          - {decision_media_anchor_id: 'at_moved_youth', analysis_id: 13, decision_id: 'at_moved_youth', spoken_start_seconds: 700, spoken_end_seconds: 800}
       - input: ref('event_decision')
         rows:
           - {event_decision_id: 'keep1', analysis_id: 1, decision_id: 'keep1', headline: 'Repave Main Street', outcome: 'Approved'}
@@ -263,9 +302,12 @@ unit_tests:
           - {event_decision_id: 'not_youtube', analysis_id: 11, decision_id: 'not_youtube', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'after_last_caption', analysis_id: 12, decision_id: 'after_last_caption', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'at_last_caption', analysis_id: 12, decision_id: 'at_last_caption', headline: 'Repave Main Street', outcome: 'Approved'}
-          - {event_decision_id: 'past_12_hours', analysis_id: 13, decision_id: 'past_12_hours', headline: 'Repave Main Street', outcome: 'Approved'}
-          - {event_decision_id: 'at_12_hours', analysis_id: 13, decision_id: 'at_12_hours', headline: 'Repave Main Street', outcome: 'Approved'}
-          - {event_decision_id: 'before_it', analysis_id: 13, decision_id: 'before_it', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'stays', analysis_id: 13, decision_id: 'stays', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'moved', analysis_id: 13, decision_id: 'moved', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'not_placed', analysis_id: 13, decision_id: 'not_placed', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'youth_moved', analysis_id: 13, decision_id: 'youth_moved', headline: 'Recognizes a student', outcome: 'Approved'}
+          - {event_decision_id: 'at_moved_youth', analysis_id: 13, decision_id: 'at_moved_youth', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'untimed', analysis_id: 15, decision_id: 'untimed', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'to_its_end', analysis_id: 14, decision_id: 'to_its_end', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'to_next_clip', analysis_id: 14, decision_id: 'to_next_clip', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'to_held_moment', analysis_id: 14, decision_id: 'to_held_moment', headline: 'Repave Main Street', outcome: 'Approved'}
@@ -289,6 +331,7 @@ unit_tests:
           - {event_meeting_id: 12, video_id: 'video000012', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
           - {event_meeting_id: 13, video_id: 'video000013', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
           - {event_meeting_id: 14, video_id: 'video000014', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 15, video_id: 'video000015', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
       - input: ref('event_meeting_jurisdiction')
         rows:
           - {event_meeting_id: 5, jurisdiction_id: 'district'}
@@ -312,14 +355,26 @@ unit_tests:
           - {event_meeting_id: 10, meeting_type: 'School Board'}
       - input: ref('int_recording_last_caption')
         rows:
+          - {video_id: 'video000001', last_caption_seconds: 9999}
+          - {video_id: 'video000002', last_caption_seconds: 9999}
+          - {video_id: 'video000003', last_caption_seconds: 9999}
+          - {video_id: 'video000004', last_caption_seconds: 9999}
+          - {video_id: 'video000005', last_caption_seconds: 9999}
+          - {video_id: 'video000006', last_caption_seconds: 9999}
+          - {video_id: 'video000007', last_caption_seconds: 9999}
+          - {video_id: 'video000008', last_caption_seconds: 9999}
+          - {video_id: 'video000009', last_caption_seconds: 9999}
+          - {video_id: 'video000010', last_caption_seconds: 9999}
+          - {video_id: 'video000013', last_caption_seconds: 9999}
+          - {video_id: 'video000014', last_caption_seconds: 9999}
           - {video_id: 'video000012', last_caption_seconds: 600}
     expect:
       rows:
         - {event_decision_id: 'keep1', clip_start_seconds: 0, clip_end_seconds: 60, discussion_end_seconds: 100, meeting_clip_number: 1}
         - {event_decision_id: 'keep2', clip_start_seconds: 800, clip_end_seconds: 830, discussion_end_seconds: 830, meeting_clip_number: 2}
         - {event_decision_id: 'at_last_caption', clip_start_seconds: 600, clip_end_seconds: 660, discussion_end_seconds: 700, meeting_clip_number: 1}
-        - {event_decision_id: 'before_it', clip_start_seconds: 10, clip_end_seconds: 40, discussion_end_seconds: 40, meeting_clip_number: 1}
-        - {event_decision_id: 'at_12_hours', clip_start_seconds: 43200, clip_end_seconds: 43260, discussion_end_seconds: 43300, meeting_clip_number: 2}
+        - {event_decision_id: 'stays', clip_start_seconds: 10, clip_end_seconds: 40, discussion_end_seconds: 40, meeting_clip_number: 1}
+        - {event_decision_id: 'moved', clip_start_seconds: 300, clip_end_seconds: 360, discussion_end_seconds: 400, meeting_clip_number: 2}
         - {event_decision_id: 'to_its_end', clip_start_seconds: 0, clip_end_seconds: 60, discussion_end_seconds: 400, meeting_clip_number: 1}
         - {event_decision_id: 'to_next_clip', clip_start_seconds: 500, clip_end_seconds: 560, discussion_end_seconds: 800, meeting_clip_number: 2}
         - {event_decision_id: 'to_held_moment', clip_start_seconds: 800, clip_end_seconds: 860, discussion_end_seconds: 1000, meeting_clip_number: 3}
