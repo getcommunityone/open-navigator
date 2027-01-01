@@ -522,7 +522,8 @@ def fetch(plan: Plan) -> Path:
         try:
             _run(
                 [
-                    sys.executable, "-m", "yt_dlp", "--no-progress", "-f",
+                    sys.executable, "-m", "yt_dlp", "--no-progress", "--retries", "0", "--extractor-retries", "0",
+                    "--fragment-retries", "0", "--abort-on-unavailable-fragments", "-f",
                     "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]", "--merge-output-format", "mp4",
                     "-o", str(path.with_suffix(".%(ext)s")), f"https://www.youtube.com/watch?v={plan.video_id}",
                 ]

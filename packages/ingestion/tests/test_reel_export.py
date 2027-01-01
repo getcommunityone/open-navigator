@@ -277,6 +277,16 @@ def test_a_download_takes_its_turn_and_checks_the_vpn_first(raw, youtube):
     assert youtube == ["lock", "guard", "yt-dlp", "unlock"]
 
 
+def test_a_refused_piece_ends_the_download_instead_of_being_asked_for_again(raw, youtube, monkeypatch):
+    commands = []
+    monkeypatch.setattr(reel, "_run", commands.append)
+    reel.fetch(reel.parse_plan(raw))
+    command = commands[0]
+    for option in ("--retries", "--extractor-retries", "--fragment-retries"):
+        assert command[command.index(option) + 1] == "0"
+    assert "--abort-on-unavailable-fragments" in command
+
+
 @needs_fonts
 def test_no_request_is_made_when_the_vpn_guard_says_no(youtube, monkeypatch):
     def off():

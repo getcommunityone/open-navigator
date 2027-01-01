@@ -139,8 +139,10 @@ python -m ingestion.meetings.reel_export render <video_id> --music bed.mp3    # 
   meeting is a school's, or when a caption, a speaker label or our own copy matches the page's own rules for a child or
   young person, an age under 18, unsafe words, a home address, or a speaker's own health, housing or arrest story. The
   tool reads only the plan, not the sound or the picture. **The person writing the plan must watch and listen to the whole clip**
-  before it is posted, since a posted video can't be called back.
-- **A recap or a preview, never both.** A preview that states an outcome or a tally in any line is refused.
+  before it is posted, since a posted video can't be called back. A resident who spoke is
+  labelled by role or as "First L.", never by full name.
+- **A recap or a preview, never both.** A preview that states an outcome or a tally is refused where the tool can tell;
+  the person who reads the copy checks the rest.
 - **Neutral wording.** Loaded words, asks to support, oppose or vote a way, and guesses about what viewers were doing are
   refused on the cards, in the place and meeting names, and in the speaker labels. The list is a backstop: it can't catch every
   loaded phrase, so a person still reads the copy.
