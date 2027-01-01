@@ -6567,6 +6567,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reels/stills/{reel_id}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reel Still
+         * @description The still frame of a clip on a city's own meeting portal (#6055). YouTube and archive.org serve their own.
+         */
+        get: operations["reel_still_api_reels_stills__reel_id__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reels/towns/{jurisdiction_id}": {
         parameters: {
             query?: never;
@@ -39364,6 +39384,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReelsOverview"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reel_still_api_reels_stills__reel_id__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A clip's reel_id. */
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description We hold no picture of this clip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

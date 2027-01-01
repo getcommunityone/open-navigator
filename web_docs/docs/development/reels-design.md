@@ -378,6 +378,30 @@ is one meeting; Details, the meeting beside the card and the map scroll as usual
 window, or a page made larger), the wheel, Page Up and Page Down scroll the page instead, and the arrow keys and the buttons
 still change the clip.
 
+### The cards on Home, and the picture of every clip
+
+Home's row of clips uses the look of our [two-sided reels](#two-sided-reels-for-our-own-channel)
+([#6055](https://github.com/getcommunityone/open-navigator/issues/6055); owner, 1 January 2027: "reuse the formatting on our
+top 10 reels more"). On teal at the top: what it is about, then the place and date. At the bottom: the result or the viral
+badge, then the headline in dark boxes. The reels' capitals aren't used: the site has no all-capitals text. A topic clip's
+headline is its topic already, so the line at the top names the body ("City Council"). "Viral" is never that line: the badge
+says it.
+
+Where a clip's picture comes from (`web_app/src/components/reels/clipStill.ts`):
+
+| Recording | Picture |
+|---|---|
+| YouTube | YouTube's still |
+| archive.org | archive.org's picture of the recording |
+| A file on a city's own meeting portal | One frame we take about 3 seconds into the clip, served by `GET /api/reels/stills/{reel_id}.jpg` (a 404 when we hold none: the card stays plain teal) |
+
+`python -m ingestion.meetings.reel_stills` takes the frames: one file at a time, 5 seconds apart, as `open-navigator`, and a
+403, 429, login or bot check ends the run. It cuts off black bars and a second, smaller camera at the side. Each frame is a
+row of `bronze.bronze_reel_still`; the dbt model `reel_still` (one row per clip, PK and FK `reel_id`) serves it. The nightly
+platform read takes up to 15 a night and the topic job builds the table after it, so a new clip has its picture the morning
+after it joins Reels. A file that gives no frame is asked again after 30 days. On 1 January 2027 that was 24 clips from 19
+recordings, all Stockbridge, Georgia's.
+
 ### Playing on
 
 ([#5900](https://github.com/getcommunityone/open-navigator/issues/5900); owner, 31 December 2026: "it should auto go to the

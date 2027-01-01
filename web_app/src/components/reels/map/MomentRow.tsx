@@ -7,9 +7,10 @@ import { formatDateOnly } from '../../../lib/dates'
 import { excerptAroundMark, highlightSnippet } from '../../../lib/highlight'
 import { themeLabel } from '../../../lib/themeLabel'
 import { formatTimestamp } from '../../../lib/timestamp'
-import { archiveStill, INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad } from '../../../lib/youtubeThumbnail'
+import { INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad } from '../../../lib/youtubeThumbnail'
 import { markWords } from '../../../utils/reelChoice'
 import { CLIP_DATE, reelFromClip, topicSaid, viralBadgeLabel, type Reel } from '../../../utils/reels'
+import { fileStill } from '../clipStill'
 
 export interface RowProps {
   /** The clip the reader was on when they opened the map. */
@@ -44,7 +45,7 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
   const where = [!placeLeads && reel.place, formatDateOnly(reel.date, CLIP_DATE), search && reel.bodyName].filter(Boolean).join(' · ')
   const mark = (text: string) => (search ? highlightSnippet(markWords(text, search)) : text)
   const matched = clip.matched_text
-  const src = reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg` : archiveStill(reel.mediaUrl)
+  const src = reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg` : fileStill(reel)
   const sentence = matched && matched.split(/<\/?mark>/).join('') !== reel.headline ? matched : null
   return (
     <li>
