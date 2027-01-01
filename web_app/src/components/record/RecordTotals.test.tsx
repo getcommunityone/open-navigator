@@ -41,8 +41,10 @@ describe('how much is on record', () => {
 
   it('says local officials on a phone too, so it is not read as the count on the Officials button (#5888)', () => {
     // .rt-long is the word a phone leaves out. This count is people in local office; the button's is every office on record, state legislators included.
-    const words = draw().match(/<dt>.*?<\/dt>/g)!.map((dt) => dt.replace(/<span class="rt-long">.*?<\/span>/, '').replace(/<button[\s\S]*/, '').replace(/<[^>]+>/g, '').trim())
-    expect(words).toEqual(['governments', 'transcripts', 'local officials'])
+    const html = draw()
+    expect(html).toContain('<dt><span class="rt-long">local </span>governments')
+    expect(html).toContain('<dt><span class="rt-long">meeting </span>transcripts')
+    expect(html).toContain('<dt>local officials')
     const header = readFileSync(resolve(process.cwd(), 'src/components/HeaderSearch.tsx'), 'utf8')
     expect(header).toContain("label: 'Officials', params: { types: 'leaders' }")
   })
