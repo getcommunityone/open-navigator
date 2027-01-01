@@ -71,6 +71,11 @@ answers from before the rebuild (#4183):
 
 `--skip-invalidate` skips the version move.
 
+**After a code update.** Saved answers are also filed under the API's own code (`code_fingerprint` in `api/version.py`, a
+hash of the Python files under `api/` and `packages/*/src`, read once at startup). So an API that starts with changed code
+never serves an answer the old code made ([#6001](https://github.com/getcommunityone/open-navigator/issues/6001)). A
+restart with the same code keeps them.
+
 The tests that push a version (`tests/test_cache_version_admin_3551.py`) each get their own middleware registry, and a
 fixture checks the real stamp file reads the same after each test (#4183): a push in a test once reached the real app's
 middleware and left `v2` in it.
