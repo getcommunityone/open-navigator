@@ -4,7 +4,7 @@ branch: feat/6014-daily-email-more-lines
 title: "feat(coverage): mayor, council, speaker labels, topics, decisions and frames in the daily email (#6014)"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
+reviewer: claude-code
 head_sha: 9369875bab07c9f6420a16ff39f803c6a63ec504
 verdict: approve
 ---
@@ -13,8 +13,8 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #6015 on `feat/6014-daily-email-more-lines`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The daily coverage email's sections gain six lines: mayor, council, speakers told apart, topics, decisions and frame analysis,
+each with the share of people, the number of governments and their share. `--summary` prints the short form the owner reads.
 
 ## Scope of Change
 
@@ -36,7 +36,10 @@ See the PR checks on `9369875bab07`.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Counts only: no name, title or address of a person reaches the email.
+- The shared title rules are reused, and the new one is tested on real titles, including staff and other boards that must not count.
+- A kind a source can't carry says "not available", never 0.
+- Run read-only on the local warehouse before the PR: no duplicate key.
 
 ## Findings
 
@@ -46,11 +49,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The first email after the merge shows "new" beside these lines, because there is no earlier day to compare with.
 
 ## Verdict
 
