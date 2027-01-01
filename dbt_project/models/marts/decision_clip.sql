@@ -19,11 +19,16 @@
     A playable clip per decision, for GET /api/reels (#5432).
 
     GRAIN: one row per moment of a YouTube recording (video_id, window_start_seconds) that starts a discussion window
-    of at least 15 seconds (stg_decision_media_anchor, #559). Where several decisions share that moment, the one with
+    of at least 15 seconds (int_decision_spoken_start, #5989). Where several decisions share that moment, the one with
     the lowest event_decision_id is kept.
 
-    clip_start_seconds is where the page starts playing. It is the window's start in every row today: moving a start to
-    the caption that names the item was read against 30 clips and was right in 20, short of the 27 asked for (#5591).
+    The window starts where the recording's own timed words introduce the item (#5989), which is often not where the AI
+    reading put it: it guessed the time of every item whose transcript had no times. A decision the words don't place,
+    and every decision of a recording with no timed words, is no clip: we can't say where it is. Its decision and
+    meeting pages keep it, and it comes back when timed captions are fetched
+    (python -m scrapers.youtube.fetch_localview_captions --decision-recordings).
+
+    clip_start_seconds is where the page starts playing. It is the window's start in every row.
     clip_end_seconds is where the page stops playing: the window's end, at most 60 seconds after clip_start_seconds.
     discussion_end_seconds is how far the page may play on past clip_end_seconds, to hear the discussion out (#5949): the
     window's end, but never into a held-out moment, and never past the start of the recording's next clip. It is never
@@ -43,8 +48,7 @@
       - recordings that are not a meeting of a public body (int_not_a_meeting_recording);
       - a moment that may show a young person: the headline, outcome or statement of any decision starting there has a youth word
         (decision_clip_youth_pattern). If we can't tell, the clip is left out;
-      - a start we can't trust (#5591): after its last timed caption (int_recording_last_caption), or, where we
-        hold no timed captions, more than 12 hours in.
+      - a start after the recording's last timed caption (int_recording_last_caption, #5591).
     The word patterns live in macros/decision_clip_minor_filters.sql, which the singular test reads too.
 
     Jurisdiction and state come from the exact meeting-to-jurisdiction link (event_meeting_jurisdiction), which fills
@@ -52,9 +56,14 @@
 */
 
 with anchor as (
-    select analysis_id, decision_id, window_start_seconds, window_end_seconds, window_start_seconds as clip_start_seconds
-    from {{ ref('stg_decision_media_anchor') }}
-    where window_end_seconds - window_start_seconds >= 15
+    select
+        analysis_id,
+        decision_id,
+        spoken_start_seconds as window_start_seconds,
+        spoken_end_seconds   as window_end_seconds,
+        spoken_start_seconds as clip_start_seconds
+    from {{ ref('int_decision_spoken_start') }}
+    where spoken_end_seconds - spoken_start_seconds >= 15
 ),
 
 clip as (
@@ -105,21 +114,29 @@ held_meeting as (
     select event_meeting_id from {{ ref('event_meeting_type') }} where meeting_type ilike '%school%'
 ),
 
+-- Both where the reading put a youth moment and where the words put it: either may be the one that shows it.
 held_moment as (
-    select m.video_id::text as video_id, a.window_start_seconds, a.window_end_seconds
+    select m.video_id::text as video_id, w.window_start_seconds, w.window_end_seconds
     from {{ ref('stg_decision_media_anchor') }} as a
     inner join {{ ref('event_decision') }} as d
         on d.analysis_id = a.analysis_id and d.decision_id = a.decision_id
     inner join {{ ref('event_meeting') }} as m
         on m.event_meeting_id = a.analysis_id
+    left join {{ ref('int_decision_spoken_start') }} as s
+        on s.decision_media_anchor_id = a.decision_media_anchor_id
+    cross join lateral (values
+        (a.window_start_seconds, a.window_end_seconds),
+        (s.spoken_start_seconds, s.spoken_end_seconds)
+    ) as w(window_start_seconds, window_end_seconds)
     where concat_ws(' ', d.headline, d.outcome, d.decision_statement) ~* {{ decision_clip_youth_pattern() }}
+      and w.window_start_seconds is not null
 ),
 
 allowed as (
     select c.*
     from clip as c
-    left join {{ ref('int_recording_last_caption') }} as lc on lc.video_id = c.video_id
-    where c.clip_start_seconds <= coalesce(lc.last_caption_seconds, 12 * 3600)
+    inner join {{ ref('int_recording_last_caption') }} as lc on lc.video_id = c.video_id
+    where c.clip_start_seconds <= lc.last_caption_seconds
       and concat_ws(' ', c.jurisdiction_name, c.meeting_jurisdiction_name, c.body_name)
             !~* {{ decision_clip_school_name_pattern() }}
       and concat_ws(' ', c.meeting_jurisdiction_type, c.linked_jurisdiction_type) !~* 'school'

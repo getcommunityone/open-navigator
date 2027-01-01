@@ -764,9 +764,10 @@ async def count_leaders(
             _count_cache_ttl[cache_key] = now
             return count
         except Exception as e:
+            # Raised like count_jurisdictions, so the caller leaves the total out instead of showing 0 (#5887).
             logger.error(f"Leaders count error: {e}")
             span.record_exception(e)
-            return 0
+            raise
 
 
 async def count_persons(

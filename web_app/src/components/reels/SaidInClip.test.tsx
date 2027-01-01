@@ -102,6 +102,12 @@ describe('the words of a clip', () => {
     // Cut between two captions, it is still read as one.
     expect(saidInClip([cue(10, 'the property located at'), cue(14, 'four Example in the'), cue(18, 'and so'), cue(22, 'that is all')], 10, 50)?.leftOut).toBe(true)
   })
+  it('keep a business’s everyday name, also cut between two captions, and still leave out a person’s (#5989)', () => {
+    const leftOut = (...lines: string[]) => saidInClip([cue(10, 'hello'), ...lines.map((l, i) => cue(14 + i, l)), cue(30, 'that is all')], 10, 50)?.leftOut
+    expect(leftOut('Harbor Lantern LLC doing business as Miss Tea House')).toBe(false)
+    expect(leftOut('Harbor Lantern LLC doing business as', 'Miss Tea House Miss Tea House')).toBe(false)
+    expect(leftOut('Harbor Lantern LLC doing business as Miss Tea House', 'my name is Jane Example')).toBe(true)
+  })
   it('keep officials, bodies, amounts and places that only look like one of these', () => {
     const text = 'the City Council approved 10,000 square feet on Example Road, and Council Member Joan Example asked about item 41422 and a a a plan'
     expect(saidInClip([cue(10, text)], 10, 50)).toEqual({ text, leftOut: false })

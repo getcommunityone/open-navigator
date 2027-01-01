@@ -12,7 +12,8 @@ import pytest
 from fastapi import FastAPI, HTTPException
 
 from api.routes import meetings, openpublica_meetings
-from api.routes.openpublica_meetings import OpenPublicaTranscript, TranscriptSegment
+from api import privacy_redaction
+from api.routes.openpublica_meetings import TranscriptSegment, UnredactedTranscript
 
 _OP_ID = "0123456789abcdef01234567"
 _VIDEO_ID = f"openpublica:{_OP_ID}"
@@ -47,8 +48,8 @@ class _FakePool:
         return _FakeAcquire(self._conn)
 
 
-def _op_payload(segments: list[TranscriptSegment]) -> OpenPublicaTranscript:
-    return OpenPublicaTranscript(
+def _op_payload(segments: list[TranscriptSegment]) -> UnredactedTranscript:
+    return UnredactedTranscript(
         meeting_id=_OP_ID,
         jurisdiction_name="Testville",
         state_code="AL",
@@ -68,7 +69,7 @@ def _get_transcript(video_id: str, row: dict[str, Any] | None, monkeypatch) -> h
 
     monkeypatch.setattr(meetings, "get_db_pool", fake_pool)
     monkeypatch.setattr(meetings, "ensure_officials", fake_officials)
-    monkeypatch.setattr(meetings, "officials_for", lambda state, place: ["Kip Tyner"])
+    monkeypatch.setitem(privacy_redaction._cache, "by_place", {"AL|testville": frozenset({"kip tyner"})})
 
     app = FastAPI()
     app.include_router(meetings.router, prefix="/api")
@@ -94,7 +95,7 @@ def test_openpublica_fallback_when_event_documents_segments_is_null(monkeypatch)
             ]
         )
 
-    monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fake_op)
+    monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fake_op)
     row = {
         "video_id": _VIDEO_ID,
         "language": "en",
@@ -122,7 +123,7 @@ def test_openpublica_fallback_when_event_documents_segments_is_empty_list(monkey
     async def fake_op(meeting_id: str):
         return _op_payload([TranscriptSegment(start=5.0, text="Budget hearing begins.")])
 
-    monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fake_op)
+    monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fake_op)
     row = {
         "video_id": _VIDEO_ID,
         "language": "en",
@@ -143,7 +144,7 @@ def test_openpublica_fallback_when_event_documents_row_is_missing(monkeypatch):
     async def fake_op(meeting_id: str):
         return _op_payload([TranscriptSegment(start=5.0, text="Budget hearing begins.")])
 
-    monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fake_op)
+    monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fake_op)
     res = _get_transcript(_VIDEO_ID, None, monkeypatch)
     assert res.status_code == 200
     body = res.json()
@@ -157,7 +158,7 @@ def test_openpublica_fallback_returns_empty_on_404_502_503(monkeypatch):
         async def fail_op(meeting_id: str, code: int = status):
             raise HTTPException(status_code=code, detail="missing")
 
-        monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fail_op)
+        monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fail_op)
         res = _get_transcript(_VIDEO_ID, None, monkeypatch)
         assert res.status_code == 200
         assert res.json()["has_transcript"] is False
@@ -171,7 +172,7 @@ def test_openpublica_fallback_rejects_empty_or_invalid_ids_and_cache_path(monkey
         calls.append(meeting_id)
         return _op_payload([TranscriptSegment(start=1.0, text="Should not be called.")])
 
-    monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fake_op)
+    monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fake_op)
     for bad in ("openpublica:", "openpublica:short", f"openpublica:{_OP_ID}%0A"):
         res = _get_transcript(bad, None, monkeypatch)
         assert res.status_code == 200
@@ -198,7 +199,7 @@ def test_openpublica_fallback_excludes_unsafe_speech_cues(monkeypatch):
             ]
         )
 
-    monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fake_op)
+    monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fake_op)
     res = _get_transcript(_VIDEO_ID, None, monkeypatch)
     assert res.status_code == 200
     texts = [s["text"] for s in res.json()["segments"]]
@@ -218,7 +219,7 @@ def test_openpublica_fallback_redacts_resident_name_and_home_address(monkeypatch
             ]
         )
 
-    monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fake_op)
+    monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fake_op)
     res = _get_transcript(_VIDEO_ID, None, monkeypatch)
     assert res.status_code == 200
     texts = [s["text"] for s in res.json()["segments"]]
@@ -234,7 +235,7 @@ def test_non_openpublica_missing_row_does_not_call_fallback(monkeypatch):
         calls.append(meeting_id)
         return _op_payload([TranscriptSegment(start=1.0, text="Should not be called.")])
 
-    monkeypatch.setattr(openpublica_meetings, "get_openpublica_transcript", fake_op)
+    monkeypatch.setattr(openpublica_meetings, "unredacted_transcript", fake_op)
     res = _get_transcript("dQw4w9WgXcQ", None, monkeypatch)
     assert res.status_code == 200
     assert calls == []
