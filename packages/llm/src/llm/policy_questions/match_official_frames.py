@@ -498,33 +498,37 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.info("Check-set evaluation: {}", report)
         return 0
 
-    conn = db.connect(args.database_url)
+    read_conn = db.connect(args.database_url)
     try:
-        turns, reasons = load_from_db(conn, limit=args.limit)
-        logger.info("Loaded {:,} official turns and {:,} active reasons", len(turns), len(reasons))
-        matches = match_turns_to_reasons(
-            turns,
-            reasons,
-            min_score=args.min_score,
-            min_margin=args.min_margin,
-            min_words=args.min_words,
-            top_k=args.top_k,
-        )
-        logger.info(
-            "Matched {:,} official turn->reason links (score>={}, margin>={}, model={})",
-            len(matches),
-            args.min_score,
-            args.min_margin,
-            encoder.model_name(),
-        )
-        if args.dry_run:
-            logger.info("Dry run: nothing written.")
-            return 0
-        written = write_matches(conn, matches)
+        turns, reasons = load_from_db(read_conn, limit=args.limit)
+    finally:
+        read_conn.close()
+    logger.info("Loaded {:,} official turns and {:,} active reasons", len(turns), len(reasons))
+    matches = match_turns_to_reasons(
+        turns,
+        reasons,
+        min_score=args.min_score,
+        min_margin=args.min_margin,
+        min_words=args.min_words,
+        top_k=args.top_k,
+    )
+    logger.info(
+        "Matched {:,} official turn->reason links (score>={}, margin>={}, model={})",
+        len(matches),
+        args.min_score,
+        args.min_margin,
+        encoder.model_name(),
+    )
+    if args.dry_run:
+        logger.info("Dry run: nothing written.")
+        return 0
+    write_conn = db.connect(args.database_url)
+    try:
+        written = write_matches(write_conn, matches)
         logger.success("Upserted {:,} rows into {}", written, BRONZE_TABLE)
         return 0
     finally:
-        conn.close()
+        write_conn.close()
 
 
 if __name__ == "__main__":

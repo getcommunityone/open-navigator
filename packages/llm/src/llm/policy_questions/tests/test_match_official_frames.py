@@ -185,3 +185,62 @@ def test_load_turns_sql_uses_bronze_meeting_pass2_latest() -> None:
     assert "bronze.bronze_meeting_pass2\n" in mof._LOAD_TURNS_SQL
     assert "bronze_meeting_pass2_report" not in mof._LOAD_TURNS_SQL
     assert "DISTINCT ON (video_id)" in mof._LOAD_TURNS_SQL
+
+
+def test_main_closes_read_conn_before_embedding_and_uses_separate_write_conn(monkeypatch) -> None:
+    """#6067: never hold an idle-in-transaction read lock while encoding turns on CPU."""
+
+    class _FakeConn:
+        def __init__(self, label: str) -> None:
+            self.label = label
+            self.closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    def _run(extra_args: list[str]) -> tuple[list[_FakeConn], list[str], list[_FakeConn]]:
+        conns: list[_FakeConn] = []
+        events: list[str] = []
+        write_conns: list[_FakeConn] = []
+
+        def fake_connect(_url):
+            conn = _FakeConn(f"conn-{len(conns)}")
+            conns.append(conn)
+            events.append(f"connect:{conn.label}")
+            return conn
+
+        def fake_load(conn, *, limit=0):
+            assert conn is conns[0] and not conn.closed
+            events.append("load")
+            return [], _reasons()
+
+        def fake_match(*args, **kwargs):
+            assert conns[0].closed is True, "read connection must close before CPU embedding"
+            assert len(conns) == 1, "write connection must not open before embedding finishes"
+            events.append("match")
+            return [{"video_id": "v1"}]
+
+        def fake_write(conn, matches):
+            assert conn is not conns[0] and not conn.closed
+            write_conns.append(conn)
+            events.append("write")
+            return len(matches)
+
+        monkeypatch.setattr(mof.db, "connect", fake_connect)
+        monkeypatch.setattr(mof, "load_from_db", fake_load)
+        monkeypatch.setattr(mof, "match_turns_to_reasons", fake_match)
+        monkeypatch.setattr(mof, "write_matches", fake_write)
+        rc = mof.main(extra_args)
+        assert rc == 0
+        assert all(c.closed for c in conns)
+        return conns, events, write_conns
+
+    conns, events, write_conns = _run([])
+    assert len(conns) == 2
+    assert len(write_conns) == 1 and write_conns[0] is conns[1]
+    assert events == ["connect:conn-0", "load", "match", "connect:conn-1", "write"]
+
+    dry_conns, dry_events, dry_writes = _run(["--dry-run"])
+    assert len(dry_conns) == 1
+    assert dry_writes == []
+    assert dry_events == ["connect:conn-0", "load", "match"]
