@@ -10,8 +10,8 @@ Issue [#4762](https://github.com/getcommunityone/open-navigator/issues/4762) (st
 
 ## The decision
 
-CommunityOne gets a second, quiet section for academics: a page at `/research`, linked only from the footer ("For
-researchers"), so it never crowds the main site. It lists every piece of academic research we use or cite and highlights
+CommunityOne gets a second, quiet section for academics: a page at `/research`, linked only from the footer on computers ("For
+researchers"; phones have no link to it since #6028), so it never crowds the main site. It lists every piece of academic research we use or cite and highlights
 it: what we use it for, where it shows on the site, and how to cite it. From there we invite the authors to partner with
 us. Local officials and legislatures get partner offers of their own, built on the profile claims that already work.
 

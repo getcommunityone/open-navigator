@@ -540,8 +540,8 @@ Say why we exist, earn trust and invite people in. It took the place of How it w
 - ✅ **Our mission** `/about`: in the account menu, the footer and the strip under Home's header (#5845)
   - ✅ Sponsors *(added)*
 - ✅ **How we use AI and public records**: a docs page beside the Terms, off the main site (#5845)
-- ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and every footer (#4284)
-- ✅ **Partners** `/partners`: footer only, sitemap route, offers for researchers, local officials and legislatures plus signed-in hashed data-access API key creation (#4768); signed-in partners send feedback for moderator triage and see its status on `/profile` (#4770)
+- ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and, on computers, every footer (#4284, #6028)
+- ✅ **Partners** `/partners`: computer footer only (#6028), sitemap route, offers for researchers, local officials and legislatures plus signed-in hashed data-access API key creation (#4768); signed-in partners send feedback for moderator triage and see its status on `/profile` (#4770)
 - ✅ **Contact us** `/chat`
 - ✅ **Take action** `/explore` *(added)*
 - ✅ **Our impact** *(added)*

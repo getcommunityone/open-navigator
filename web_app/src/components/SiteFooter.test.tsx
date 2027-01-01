@@ -58,3 +58,42 @@ it('is as wide as the page and the header (#5628)', async () => {
   expect(read('../pages/HomeV9.tsx')).toMatch(/\.v9 \.v9-feed \{[^}]*max-width: 1240px/)
   expect(read('../pages/town/TownLayout.tsx')).toContain('max-w-[1240px]')
 })
+
+/** The tags and words a phone draws, in order: everything outside <style> and the elements marked `sf-wide`. */
+function phoneTokens(page: string): string[] {
+  const out: string[] = []
+  let hidden = 0
+  for (const token of page.match(/<[^>]+>|[^<]+/g) ?? []) {
+    const opens = /^<[a-z]/i.test(token) && !/\/>$|^<(br|img|input|hr)\b/i.test(token)
+    if (hidden > 0) hidden += opens ? 1 : token.startsWith('</') ? -1 : 0
+    else if (opens && /^<style\b|\sclass="([^"]* )?sf-wide[ "]/.test(token)) hidden = 1
+    else out.push(token)
+  }
+  return out
+}
+
+it('shows a phone only the legal links, Corrections and the nonprofit line (owner, 2027-01-01, #6028)', async () => {
+  // The owner asked for this many times and redesigns kept undoing it. Don't add to this list without their yes.
+  expect(html).toContain('@media (max-width: 767px) { [data-site-footer] .sf-wide { display: none !important; } }')
+  // A released build also has the version link, so draw the footer as one.
+  vi.stubEnv('VITE_APP_VERSION', 'v1.2.3')
+  vi.resetModules()
+  const { default: ReleasedFooter } = await import('./SiteFooter')
+  const released = renderToStaticMarkup(<MemoryRouter><ReleasedFooter /></MemoryRouter>)
+  vi.unstubAllEnvs()
+  expect(released).toContain('footer-release')
+  const phone = phoneTokens(released)
+  const tags = phone.filter((t) => /^<[a-z]/i.test(t))
+  expect(tags.filter((t) => t.startsWith('<a '))).toHaveLength(4)
+  expect(tags.filter((t) => /^<(button|svg|img|input|select|details)\b/.test(t))).toEqual([])
+  // Every word on it, so plain text can't come back either.
+  expect(phone.filter((t) => !t.startsWith('<')).join('')).toBe(
+    'CorrectionsPrivacy PolicyTerms of ServiceCommunityOne Navigator · a 501(c)(3) nonprofit · EIN 42-2467803 · Tuscaloosa, Alabama',
+  )
+})
+
+it('waits for the page on a phone, so a slow one never shows only a blank box and the footer (#6028)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('./loading/loading.css', import.meta.url), 'utf8')
+  expect(css).toMatch(/@media \(max-width: 767px\) \{\s*main:has\(\.ld-page\) ~ \[data-site-footer\] \{\s*display: none;/)
+})

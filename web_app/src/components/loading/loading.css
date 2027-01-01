@@ -177,6 +177,12 @@
 .ld-page .ld-box {
   min-height: 60vh;
 }
+/* #6028: on a phone, a page on its way has no footer yet. Scrolling to it left only a blank box and the footer on screen. */
+@media (max-width: 767px) {
+  main:has(.ld-page) ~ [data-site-footer] {
+    display: none;
+  }
+}
 
 /* A pending number. ::before, so the span itself stays empty. */
 [data-ld-inline]::before {

@@ -1,6 +1,10 @@
 /**
- * Minimal site footer: Chat & Contact, legal links (YouTube API audit expects
- * these on the public homepage) + CommunityOne social icons (same URLs as docs).
+ * Site footer: links to the main sections, CommunityOne social icons (same URLs as docs), the rest of the site and the legal
+ * links (YouTube API audit expects these on the public homepage).
+ *
+ * PHONES SHOW ALMOST NONE OF IT (owner, 2027-01-01, #6028, asked many times): only Privacy Policy, Terms of Service,
+ * Corrections and the nonprofit line. Anything added here must carry `sf-wide`, which hides it on a phone. Don't undo this in a
+ * redesign: SiteFooter.test.tsx fails if you do.
  */
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -92,9 +96,9 @@ const SOCIAL: Social[] = [
 ]
 
 const LEGAL = [
-  { label: 'Privacy Policy', href: docsUrl('/legal/privacy-policy') },
-  { label: 'Terms of Service', href: docsUrl('/legal/terms-of-service') },
-  { label: 'Data Provider Terms', href: docsUrl('/legal/data-provider-terms') },
+  { label: 'Privacy Policy', href: docsUrl('/legal/privacy-policy'), phone: true },
+  { label: 'Terms of Service', href: docsUrl('/legal/terms-of-service'), phone: true },
+  { label: 'Data Provider Terms', href: docsUrl('/legal/data-provider-terms'), phone: false },
 ] as const
 
 // The release this build came from (#3594): shown only for a real release tag, otherwise nothing.
@@ -106,6 +110,7 @@ const FOOTER_CSS = `
 [data-site-footer] .sf-link:hover, [data-site-footer] .sf-link:focus-visible { color: #0f766e; text-decoration: underline; text-underline-offset: 3px; }
 [data-site-footer] .sf-main { font-size: 14px; font-weight: 600; color: #1c1917; }
 [data-site-footer] .sf-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+@media (max-width: 767px) { [data-site-footer] .sf-wide { display: none !important; } }
 @media (pointer: coarse) { [data-site-footer] .sf-link { min-height: 44px; } }
 `
 
@@ -133,7 +138,7 @@ export default function SiteFooter() {
           gap: 8,
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 24px' }}>
+        <div className="sf-wide" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 24px' }}>
           {/* The main sections as plain links on every page (#2192): crawlers read them when choosing Sitelinks. */}
           <nav aria-label="Explore CommunityOne" data-testid="footer-explore" className="sf-links">
             {EXPLORE_LINKS.map((item) => (
@@ -169,19 +174,19 @@ export default function SiteFooter() {
 
         <nav aria-label="Site" className="sf-links">
           {/* Our mission (owner, 2026-12-26) is the About page (#5845), so one link opens it. The anchor stays #impact for old links. */}
-          <Link to="/about#impact" className="sf-link">Our mission</Link>
+          <Link to="/about#impact" className="sf-link sf-wide">Our mission</Link>
           {/* #5564, #5572: useGiveHref picks the form. */}
-          <a href={giveHref} target="_blank" rel="noopener noreferrer" data-testid="footer-donate-link" className="sf-link">Donate</a>
-          <Link to="/chat" className="sf-link">Chat & Contact</Link>
-          <Link to="/explore" className="sf-link">Take action</Link>
+          <a href={giveHref} target="_blank" rel="noopener noreferrer" data-testid="footer-donate-link" className="sf-link sf-wide">Donate</a>
+          <Link to="/chat" className="sf-link sf-wide">Chat & Contact</Link>
+          <Link to="/explore" className="sf-link sf-wide">Take action</Link>
           {/* #1064: how anyone shown on the site asks for a correction or removal. */}
           <Link to="/corrections" className="sf-link">Corrections</Link>
           {/* #4762: the research we use, for academics. Footer only, so it never crowds the main site. */}
-          <Link to="/research" className="sf-link">For researchers</Link>
+          <Link to="/research" className="sf-link sf-wide">For researchers</Link>
           {/* #4768: footer-only page for researchers, local officials and legislatures. */}
-          <Link to="/partners" className="sf-link">Partners</Link>
+          <Link to="/partners" className="sf-link sf-wide">Partners</Link>
           {LEGAL.map((item) => (
-            <a key={item.href} href={item.href} className="sf-link">
+            <a key={item.href} href={item.href} className={item.phone ? 'sf-link' : 'sf-link sf-wide'}>
               {item.label}
             </a>
           ))}
@@ -189,7 +194,7 @@ export default function SiteFooter() {
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', borderTop: '1px solid #f5f5f4', paddingTop: 12 }}>
           {/* Owner, 2026-12-26: the tag line. The brand page quotes it word for word. */}
-          <p className="font-display" style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+          <p className="font-display sf-wide" style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
             A nonprofit, nonpartisan navigator for your local government.
           </p>
           <span style={{ fontSize: 12.5, color: MUTED }}>
@@ -205,7 +210,7 @@ export default function SiteFooter() {
             </a>{' '}
             · Tuscaloosa, Alabama
             {RELEASE && (
-              <>
+              <span className="sf-wide">
                 {' · '}
                 <a
                   href={RELEASE.href}
@@ -217,11 +222,11 @@ export default function SiteFooter() {
                 >
                   {RELEASE.label}
                 </a>
-              </>
+              </span>
             )}
           </span>
           {/* #4284: any page, for a number, a list or a map that is wrong. Records have their own beside them. */}
-          <ReportMistake key={pathname} about={{ recordType: 'page' }} />
+          <div className="sf-wide"><ReportMistake key={pathname} about={{ recordType: 'page' }} /></div>
         </div>
       </div>
     </footer>
