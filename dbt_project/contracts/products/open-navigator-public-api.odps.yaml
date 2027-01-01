@@ -1265,6 +1265,11 @@ outputPorts:
   contractId: open-navigator-public-body_membership
   type: table
   description: 'One row per governing body x member x role: mayors and council members from our officials data (and the council roster scraper), current Legistar office records, and OpenStates chamber seats.'
+- name: council_member_term
+  version: 1.0.0
+  contractId: open-navigator-public-council_member_term
+  type: table
+  description: From when to when each council, commission or board member was on the government's own page, from our own reads and archive.org's dated copies (#6065).
 - name: body_recent_speaker
   version: 1.0.0
   contractId: open-navigator-public-body_recent_speaker

@@ -135,3 +135,13 @@ def test_no_new_place_is_started_after_the_time_is_up():
 def test_a_utility_board_is_not_the_council():
     page = council("Ann Leeds", "Tom Woods", "Kyle Reedy").replace("City Council", "Water Authority Board")
     assert governing_body_members(BEFORE) and not governing_body_members(page)
+
+
+@pytest.mark.parametrize("more", ["More Info", "Learn More"])
+def test_a_title_in_front_of_the_name_keeps_the_seat_below_it_and_a_link_is_not_a_person(more):
+    seats = "".join(f"<div>Councilor {n}</div><div>District {i}</div><div>{more}</div>"
+                    for i, n in enumerate(("Ann Leeds", "Tom Woods", "Kyle Reedy"), 1))
+    page = f"<html><body><h1>City Council</h1>{seats}</body></html>"
+    rows = page_people(page, URL, "sampleton_0100001", NOW)
+    assert {r["full_name"]: r["title"] for r in rows} == {
+        "Ann Leeds": "Councilor, District 1", "Tom Woods": "Councilor, District 2", "Kyle Reedy": "Councilor, District 3"}
