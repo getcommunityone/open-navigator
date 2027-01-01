@@ -17443,6 +17443,8 @@ export interface components {
             /** Outcome */
             outcome?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
+            /** Platform Meeting Id */
+            platform_meeting_id?: string | null;
             /**
              * Player
              * @default youtube
@@ -21911,6 +21913,8 @@ export interface components {
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /** Platform Meeting Id */
+            platform_meeting_id?: string | null;
             /**
              * Player
              * @default youtube
