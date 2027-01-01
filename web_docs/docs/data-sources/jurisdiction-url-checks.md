@@ -83,6 +83,7 @@ Follows AGENTS.md, "Scraping".
 
 - Identifies as `open-navigator/1.0 (civic data; +https://www.communityone.com)`.
 - Fetches and honours each host's `robots.txt` (cached per host); a disallowed URL is recorded with `error = 'robots'` and not fetched.
+  A government's own site (`.gov`, `.mil`, or a state's `.us` name) is public record, so a Disallow rule doesn't stop us there; we still wait its Crawl-delay.
 - HEAD first, GET when HEAD returns 403, 405, 501 or a 5xx; follows redirects; 15 second timeout.
 - At most one request in flight per host and at least 2 seconds between requests to the same host. Different hosts run concurrently (8 at a time, or up to 16 with `--hosts`).
 - A 403 or 429 from a host is recorded and the checker makes no further requests to that host in the run (the rest are recorded as `host_blocked`).

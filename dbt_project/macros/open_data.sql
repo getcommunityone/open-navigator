@@ -37,6 +37,24 @@ substring(lower({{ url }}) from '^(?:https?://)?(?:www\.)?([^/:?#]+)') ~ '((^|\.
 ))
 {%- endmacro %}
 
+{# Two cities or towns of one state claim one address: is it the first one's? me and other are aliases of the same columns
+   (squashed_name, jurisdiction_type, state_code, is_separate). In order: a town the Census counts as merged with its city
+   has no site of its own; then the address holds one full name and not the other; then, for one name, the word for its
+   kind of government. "Town of" is a county subdivision only in New England, New York and Wisconsin. (#5964) #}
+{% macro has_the_better_claim(address, me, other) -%}
+{%- set host = "regexp_replace(split_part(" ~ address ~ ", '/', 1), '[^a-z]', '', 'g')" -%}
+{%- set subdivision = "(" ~ host ~ " ~ '(twp|township)' or (" ~ host ~ " ~ 'townof' and " ~ me ~ ".state_code in ('CT', 'MA', 'ME', 'NH', 'NY', 'RI', 'VT', 'WI')))" -%}
+case
+    when {{ me }}.is_separate <> {{ other }}.is_separate then {{ me }}.is_separate
+    when {{ me }}.squashed_name <> {{ other }}.squashed_name then
+        strpos({{ host }}, {{ me }}.squashed_name) > 0
+        and (strpos({{ host }}, {{ other }}.squashed_name) = 0 or strpos({{ me }}.squashed_name, {{ other }}.squashed_name) > 0)
+    when {{ me }}.jurisdiction_type = {{ other }}.jurisdiction_type then false
+    when {{ me }}.jurisdiction_type = 'town' then {{ subdivision }}
+    else {{ host }} ~ '(cityof|villageof|boroughof|townof)' and not {{ subdivision }}
+end
+{%- endmacro %}
+
 {# Does the host hold a word of the place's name, or the whole name when it is short? Not the path: a directory has a page
    named after every place. (#5964) #}
 {% macro holds_place_name(url, name) -%}

@@ -143,6 +143,7 @@ def test_a_column_nobody_defined_fails(release):
         (BODIES, {"body_name": "City Attorney"}, "not a public body's name"),
         (ALPR, {"fips": "1001"}, "fips: "),
         (ALPR, {"geoid": "13001"}, "geoid is not in state_code"),
+        (PLACES, {"geoid": "5900028"}, "geoid is not in state_code"),
         (ALPR, {"geoid": "0100002"}, "geoid differs from us_local_jurisdictions_portals"),
         (ALPR, {"ocd_id": "place:testville"}, "ocd_id: "),
         ("us_local_jurisdictions_portals", {"geoid": "01001"}, "wrong length"),
@@ -166,6 +167,11 @@ def test_a_column_nobody_defined_fails(release):
 )
 def test_a_bad_value_fails(release, name, values, says):
     assert any(e.startswith(name) and says in e for e in tamper(release, name, put(name, **values)))
+
+
+def test_an_indian_education_school_keeps_its_federal_number(release):
+    school = {"jurisdiction_type": "school_district", "geoid": "5900028"}
+    assert not any("geoid is not in state_code" in e or "wrong length" in e for e in tamper(release, PLACES, put(PLACES, **school)))
 
 
 @pytest.mark.parametrize("column", ["official_source_url", "verified_date"])
