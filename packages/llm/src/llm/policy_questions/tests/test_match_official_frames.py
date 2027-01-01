@@ -185,3 +185,22 @@ def test_load_turns_sql_uses_bronze_meeting_pass2_latest() -> None:
     assert "bronze.bronze_meeting_pass2\n" in mof._LOAD_TURNS_SQL
     assert "bronze_meeting_pass2_report" not in mof._LOAD_TURNS_SQL
     assert "DISTINCT ON (video_id)" in mof._LOAD_TURNS_SQL
+
+
+def test_the_transaction_ends_before_the_long_matching_starts(monkeypatch) -> None:
+    """An open one blocks a rebuild of topic_question, and the site's reads behind it (#6064)."""
+    order: list[str] = []
+
+    class Conn:
+        def commit(self) -> None:
+            order.append("commit")
+
+        def close(self) -> None:
+            order.append("close")
+
+    monkeypatch.setattr(mof.db, "connect", lambda _url: Conn())
+    monkeypatch.setattr(mof, "load_from_db", lambda _conn, *, limit: order.append("load") or ([], []))
+    monkeypatch.setattr(mof, "match_turns_to_reasons", lambda *_a, **_k: order.append("match") or [])
+    monkeypatch.setattr(mof, "write_matches", lambda _conn, _rows: order.append("write") or 0)
+    assert mof.main([]) == 0
+    assert order == ["load", "commit", "match", "write", "close"]
