@@ -12,7 +12,7 @@ import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
 import { archiveStill, isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import { formatDateOnly } from '../../lib/dates'
 import { addressPlace, feedView } from '../../utils/feed'
-import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
+import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, viralBadgeLabel, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
 import { useReaderFollows } from '../feed/useReaderFollows'
 import { visibleStripReels } from './missingStill'
 import { clipsOf, followQuery } from './useReels'
@@ -53,7 +53,7 @@ export function clipOutcome(reel: Pick<Reel, 'outcome' | 'voteYes' | 'voteNo'>):
 const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg` : reel.player === 'file' ? archiveStill(reel.mediaUrl) : null)
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
 // A decision clip's headline is our summary and is named as one; topic and viral clips use their own headlines.
-const clipName = (r: Reel) => [r.place, r.kind === 'decision' ? `Clip: Summary: ${r.headline}` : `Clip: ${r.headline}`, r.kind === 'viral' ? 'Widely shared' : clipOutcome(r)].filter(Boolean).join(', ')
+const clipName = (r: Reel) => [r.place, r.kind === 'decision' ? `Clip: Summary: ${r.headline}` : `Clip: ${r.headline}`, r.kind === 'viral' ? viralBadgeLabel(r.viralViewCount) : clipOutcome(r)].filter(Boolean).join(', ')
 // Two across on a phone, so the words on a clip can be read; four across from there.
 const frame = 'relative block aspect-[4/5] min-[640px]:aspect-[3/5] overflow-hidden rounded-xl bg-[#134e4a]'
 
@@ -82,7 +82,7 @@ function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; name
         <Play size={18} fill="currentColor" aria-hidden="true" className="absolute left-2.5 top-2.5 text-white drop-shadow" />
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-2.5 pb-2.5 pt-10 text-white">
           {reel.kind === 'viral'
-            ? <span className="mb-1 inline-block rounded bg-amber-300 px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900" data-testid="strip-viral-badge">Widely shared</span>
+            ? <span className="mb-1 inline-block rounded bg-amber-300 px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900" data-testid="strip-viral-badge">{viralBadgeLabel(reel.viralViewCount)}</span>
             : outcome && <span className="mb-1 inline-block rounded bg-white px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900">{outcome}</span>}
           <span className="line-clamp-3 text-sm font-bold leading-snug min-[640px]:line-clamp-5">{reel.headline}</span>
           {named && reel.place && <span className="mt-1 line-clamp-1 text-xs font-semibold">{reel.place}</span>}
@@ -127,7 +127,7 @@ export function ReelsStripView({ reels, pool, total, pending = false, label = ST
               data-testid="home-reels-viral"
               className="inline-flex min-h-[44px] shrink-0 items-center text-sm font-bold text-stone-700 underline underline-offset-4 hover:text-stone-950"
             >
-              Widely shared
+              Viral clips
             </Link>
           )}
           <Link
