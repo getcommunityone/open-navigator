@@ -46,3 +46,16 @@ coalesce((
     and {{ key }} !~ '^mayor s |(^| )(secretary|clerk|attorney|assistant|asst|aide|manager|liaison|director|administrator|coordinator|chief|judge|court|library|committee|staff|office|specialist|analyst|treasurer|marshal|area|appointed by)( |$)'
 )
 {%- endmacro %}
+
+{#- #6014: a council seat by kind of government. A city or town uses holds_governing_seat; a county's board and a school
+    board have titles of their own. A title that fits no pattern is false. Leave the mayor out with is_mayor_title. -#}
+{% macro holds_council_seat(title, kind) -%}
+(case {{ kind }}
+    when 'county' then {{ title }} ~* '^(county )?(commissioner|supervisor|council|legislator|police juror|freeholder)'
+        and {{ title }} !~* 'clerk|attorney|administrator|staff|assistant'
+    when 'school_district' then {{ title }} ~* '^(school )?board|trustee|^(vice[- ]?)?president|^member|^school (director|commissioner)'
+        and {{ title }} !~* 'superintendent|administrator|staff|assistant to'
+    -- San Jose and Sacramento list a council member as "District 1" and nothing more
+    else {{ holds_governing_seat(title) }} or {{ title }} ~* '^(council )?(district|ward) [0-9]+$'
+end)
+{%- endmacro %}

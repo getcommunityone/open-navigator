@@ -322,3 +322,39 @@ def test_leaders_block_shows_the_unlinked_count_plainly():
 def test_a_missing_leaders_figure_says_not_available():
     text = render({("US", "all", "officials_local"): 5}).text
     assert "With a photo" in text and "not available" in text
+
+
+NEW = ("with_mayor", "with_council_members", "with_speaker_labels", "with_topics", "with_decisions", "with_policy_frames")
+
+
+def section(text, kind):
+    """One kind's lines: from its heading to the blank line after it."""
+    return next(b for b in text.split("\n\n") if b.startswith(c.KIND_LABELS[kind]))
+
+
+@pytest.mark.parametrize("kind", c.COVERAGE_KINDS)
+def test_each_section_has_people_number_and_share_for_the_new_measures_6014(kind):
+    today = pop_snap(kind, **{m: 250 for m in NEW})
+    today[("US", kind, "governments")] = 50
+    today.update({("US", kind, m): 5 for m in NEW})
+    before = {**today, ("US", kind, "with_topics"): 3}
+    short = section(c.summary_text(DAY, today, [(BEFORE_DAY, before)]), kind)
+    assert "With topics tagged: 25.0% of people (5 governments, 10.0%), +2" in short
+    assert "With decisions on record: 25.0% of people (5 governments, 10.0%)\n" in short
+    for label in ("With speakers told apart", "With frame analysis", c.SEAT_LABELS.get(kind, "With council members listed")):
+        assert f"{label}: 25.0% of people (5 governments, 10.0%)" in short
+        assert label in section(render(today).text, kind)
+    # a county and a school district have no mayor: no line, rather than a 0
+    assert ("mayor" in short) == ("mayor" in section(render(today).text, kind)) == (kind in ("city", "town"))
+
+
+def test_the_short_form_never_turns_an_unread_figure_into_zero_6014():
+    today = pop_snap("city", with_topics=None)
+    today[("US", "city", "governments")] = 50
+    today[("US", "city", "with_topics")] = None
+    today[("US", "city", "with_mayor")] = 5
+    text = c.summary_text(DAY, today, [])
+    assert "With topics tagged: not available" in text
+    assert "With a mayor listed: people not available (5 governments, 10.0%), new" in text
+    assert "No earlier day is stored yet." in text
+

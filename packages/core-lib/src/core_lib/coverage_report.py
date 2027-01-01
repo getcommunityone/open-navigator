@@ -1,13 +1,14 @@
 """The owner's daily email on how complete our record is (#4445).
 
-``python -m core_lib.coverage_report [--send] [--date YYYY-MM-DD] [--no-build]``
+``python -m core_lib.coverage_report [--send | --summary] [--date YYYY-MM-DD] [--no-build]``
 
 1. Builds today's snapshot: ``dbt run --select coverage_metro coverage_daily`` (the SQL is in dbt; this module has none beyond reading
    the result). ``--no-build`` skips it.
 2. Reads the day's rows from ``gold.coverage_daily`` and those of the last earlier day, so the change is a subtraction of
    two stored days rather than something remembered.
 3. Prints the plain-text email, or with ``--send`` mails it to ``COVERAGE_REPORT_TO`` through the transport in
-   ``core_lib.email`` (``EMAIL_TRANSPORT``, ``SMTP_*``). No address is in the code.
+   ``core_lib.email`` (``EMAIL_TRANSPORT``, ``SMTP_*``). No address is in the code. ``--summary`` prints the short form
+   the owner reads (#6014): a line for each measure of counties, cities, towns and school districts.
 
 The email gives the national table first (city, town and county, with the change since the last snapshot), then what the
 crawls added in the last 24 hours and any job that stalled or failed, then a compact table for each state. A figure we
@@ -76,6 +77,29 @@ GOVERNMENT_MEASURES: tuple[tuple[str, str], ...] = (
     ("upcoming_meeting", "With an upcoming meeting"),
     ("with_officials", "With officials listed"),
     ("with_local_events", "With local events"),
+)
+# #6014: who sits in the seats, and how far the meetings have been read. In each kind's own section of the email; the
+# state tables keep to GOVERNMENT_MEASURES so they stay readable on a phone.
+SEAT_MEASURES: tuple[tuple[str, str], ...] = (
+    ("with_mayor", "With a mayor listed"),
+    ("with_council_members", "With council members listed"),
+)
+READING_MEASURES: tuple[tuple[str, str], ...] = (
+    ("with_speaker_labels", "With speakers told apart"),
+    ("with_topics", "With topics tagged"),
+    ("with_decisions", "With decisions on record"),
+    ("with_policy_frames", "With frame analysis"),
+)
+SECTION_MEASURES = GOVERNMENT_MEASURES + SEAT_MEASURES + READING_MEASURES
+SEAT_LABELS = {
+    "county": "With commissioners or supervisors listed",
+    "town": "With select board or council listed",
+    "school_district": "With school board members listed",
+}
+SECTION_NOTE = (
+    "Speakers told apart: at least one meeting where the voices are separated (diarization). Frame analysis: at least "
+    "one speaker's reason sorted into a frame such as money, fairness or safety. Most counties and all school districts "
+    "have no mayor, so those two sections have no mayor line."
 )
 # special districts are in their own section: only what their sources can carry
 SPECIAL_MEASURES = GOVERNMENT_MEASURES[:5]
@@ -419,6 +443,51 @@ def count_text(today: Snapshot, kind: str, measure: str, value: str) -> str:
     return f"{value} ({n / total * 100:.1f}%)"
 
 
+def section_measures(kind: str) -> list[tuple[str, str]]:
+    """The lines of one kind's section: its own word for its members, and no mayor where the kind has none."""
+    return [
+        (m, SEAT_LABELS.get(kind, label) if m == "with_council_members" else label)
+        for m, label in SECTION_MEASURES
+        if m != "with_mayor" or kind in ("city", "town")
+    ]
+
+
+def summary_text(
+    day: date, today: Snapshot, history: History, problems: Sequence[str] = ()
+) -> str:
+    """The short form (#6014): for each measure the share of people, then the governments and their share, then what
+    changed since the last stored day. The layers overlap, so nothing is added up."""
+    before = history[0][1] if history else {}
+    since = f"{history[0][0]:%b} {history[0][0].day}" if history else None
+    L = [f"How complete our record is, {day:%A %B} {day.day}, {day.year}", ""]
+    L += [f"Changes are since {since}." if since else "No earlier day is stored yet."]
+    for heading, lines in (
+        ("Slowdowns: a crawl added less than half its average", slowdowns(today, history)),
+        ("Jobs that stalled or failed in the last 24 hours", problems),
+    ):
+        if lines:
+            L += ["", heading, *(f"  {x}" for x in lines)]
+    L += ["", "Share of people (number of governments, share of governments), change"]
+    for kind in COVERAGE_KINDS:
+        total = today.get((NATION, kind, "governments"))
+        people = today.get((NATION, kind, "governments_pop"))
+        L += ["", f"{KIND_LABELS[kind]} ({millions(people or None)} people, {number(total)} governments)"]
+        for measure, label in section_measures(kind):
+            if measure == "governments":
+                continue
+            key = (NATION, kind, measure)
+            n = today.get(key)
+            if n is None or not total:
+                L.append(f"  {label}: {UNAVAILABLE}")
+                continue
+            share = population_share(today, kind, measure)
+            line = f"  {label}: {'people ' + UNAVAILABLE if share is None else f'{share * 100:.1f}% of people'}"
+            line += f" ({n:,} government{'' if n == 1 else 's'}, {n / total * 100:.1f}%)"
+            change = change_text(n, before.get(key), had_before=key in before)
+            L.append(line if change in ("", "no change") else f"{line}, {change}")
+    return "\n".join([*L, "", SECTION_NOTE, "", OVERLAP_NOTE, ""])
+
+
 def millions(n: int | None) -> str:
     return UNAVAILABLE if n is None else f"{n / 1e6:,.1f} million"
 
@@ -612,10 +681,10 @@ def render(
             KIND_LABELS[kind],
             f"  {'':36}{'People':>16}{'Governments':>20}{'vs yesterday':>14}{'vs average':>24}",
         ]
-        for label, ppl, value, change, avg in people_table(kind, GOVERNMENT_MEASURES):
+        for label, ppl, value, change, avg in people_table(kind, section_measures(kind)):
             L.append(f"  {label:36}{ppl:>16}{value:>20}{change:>14}{avg:>24}")
         L.append("")
-    L += [OVERLAP_NOTE, POP_NOTE, ""]
+    L += [SECTION_NOTE, OVERLAP_NOTE, POP_NOTE, ""]
     if has_metro:
         L += [
             "Metro areas",
@@ -740,11 +809,13 @@ def render(
         H.append(
             table(
                 ("", "People", "Governments", "vs yesterday", "vs average"),
-                people_table(kind, GOVERNMENT_MEASURES),
+                people_table(kind, section_measures(kind)),
                 arrows=(3, 4),
             )
         )
-    H.append(f"<p>{esc(OVERLAP_NOTE)}</p><p>{esc(POP_NOTE)}</p>")
+    H.append(
+        f"<p>{esc(SECTION_NOTE)}</p><p>{esc(OVERLAP_NOTE)}</p><p>{esc(POP_NOTE)}</p>"
+    )
     if has_metro:
         H.append("<h3>Metro areas</h3>")
         H.append(
@@ -905,7 +976,13 @@ def parse_date(value: str) -> date:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
+    form = parser.add_mutually_exclusive_group()
+    form.add_argument(
+        "--summary",
+        action="store_true",
+        help="print the short form: one line for each measure of each kind",
+    )
+    form.add_argument(
         "--send",
         action="store_true",
         help="mail it to COVERAGE_REPORT_TO (else print the text)",
@@ -954,9 +1031,11 @@ def main(argv: list[str] | None = None) -> int:
             history = read_history(conn, day)
             names = state_names(conn)
             gaps = metro_gaps(conn)
-        report = render(
-            day, snapshot, history, names, job_problems(args.cache_root), gaps
-        )
+        problems = job_problems(args.cache_root)
+        if args.summary:
+            print(summary_text(day, snapshot, history, problems))
+            return 0
+        report = render(day, snapshot, history, names, problems, gaps)
     except (
         RuntimeError,
         OSError,
