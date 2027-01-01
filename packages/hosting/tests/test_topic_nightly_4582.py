@@ -45,6 +45,7 @@ class Fakes:
             "clear_cache": self._clear,
             "alert": lambda title, text: self.alerts.append((title, text)),
             "write_record": lambda root, record: self.records.append(record),
+            "database_started": lambda: "the same start",
             "now": lambda: datetime(2026, 12, 19, 11, 30, tzinfo=UTC),
         }
 
