@@ -127,7 +127,19 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
   it('says on each clip what it is about, its result and its date, and names one town once (#5833)', () => {
     for (const words of ['>Council votes on test item 3<', '>Approved 4–1<', '>Dec 1, 2026<', 'Headlines are AI summaries.']) expect(html).toContain(words)
     expect(html).not.toContain('>Testville, AL<')
-    expect(draw([reel(1), reel(2, { place: 'Otherton, AL' })])).toContain('>Testville, AL<')
+    expect(draw([reel(1), reel(2, { place: 'Otherton, AL' })])).toMatch(/>Testville, AL · <span[^>]*>Dec 1, 2026</)
+  })
+
+  it('names the topic over the picture, and the body where the headline is the topic itself (#6055)', () => {
+    const topics = [{ topic_id: 7, name: 'Land use', slug: 'land-use' }] as unknown as Reel['topics']
+    const tag = (r: Reel) => draw([r]).match(/data-testid="strip-clip-tag">([^<]*)</)?.[1]
+    expect(tag(reel(1, { topics }))).toBe('Land use')
+    expect(tag(reel(1, { kind: 'topic', headline: 'Land use', topics, bodyName: 'City Council' }))).toBe('City Council')
+    expect(tag(reel(1, { topics: [], bodyName: 'City Council' }))).toBeUndefined()
+    // The badge already says it.
+    const viral = { ...topics[0]!, name: 'Viral' }
+    expect(tag(reel(1, { kind: 'viral', topics: [viral, ...topics] }))).toBe('Land use')
+    expect(tag(reel(1, { kind: 'viral', topics: [viral] }))).toBeUndefined()
   })
 
   it('leaves out an outcome and a place the record lacks', () => {

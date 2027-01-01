@@ -96,6 +96,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "reel",
     "reel_topic",
     "reel_area",
+    "reel_still",  # the picture of a clip on a city's own portal (#6055); platform-nightly takes the frames
     "int_civic__decision_place",  # keep decision governments current with newly analysed decisions (#5337)
     "topic_meeting_year",
     "recorded_meeting_year",

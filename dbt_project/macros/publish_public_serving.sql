@@ -418,7 +418,7 @@
     'job_resource',
     'county_health_care_access',
     'decision_clip', 'decision_clip_topic',
-    'reel', 'reel_topic', 'reel_area', 'census_tract_zip',
+    'reel', 'reel_topic', 'reel_area', 'reel_still', 'census_tract_zip',
     'meeting_roll_call_item', 'meeting_roll_call', 'meeting_roll_call_topic',
     'public_service_link',
     'resident_money_program',
