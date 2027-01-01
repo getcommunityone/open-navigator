@@ -31,6 +31,36 @@ address_check as (
     order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
 ),
 
+-- the last time we read the page itself. Somebody else can buy a lapsed address, and only the page shows it: an ordinary
+-- check just asks whether the address answers, so it never clears a page that was taken over.
+page_check as (
+    select distinct on (jurisdiction_id, {{ bare_url('url') }})
+        jurisdiction_id, {{ bare_url('url') }} as address, is_working
+    from {{ ref('stg_jurisdiction_url_check') }}
+    where is_checked and source = 'page_read'
+    order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
+),
+
+-- each place with its county's name, as it would stand in an address
+place as (
+    select
+        j.jurisdiction_id, j.jurisdiction_type, j.state_code, j.display_name, j.website_url,
+        {{ bare_url('j.website_url') }} as address,
+        regexp_replace(regexp_replace(lower(county.display_name), ' (county|parish|borough)$', ''), '[^a-z]', '', 'g') as county_word
+    from {{ ref('jurisdictions') }} as j
+    left join {{ ref('jurisdiction_county') }} as jc on jc.jurisdiction_id = j.jurisdiction_id
+    left join {{ ref('jurisdictions') }} as county on county.geoid = jc.county_geoid and county.jurisdiction_type = 'county'
+),
+
+-- cities and towns of one state with one name
+namesake as (
+    select a.jurisdiction_id, b.jurisdiction_id as other_id, a.jurisdiction_type = b.jurisdiction_type as same_type
+    from place as a
+    inner join place as b
+        on b.state_code = a.state_code and lower(b.display_name) = lower(a.display_name) and b.jurisdiction_id <> a.jurisdiction_id
+    where a.jurisdiction_type in ('city', 'town') and b.jurisdiction_type in ('city', 'town')
+),
+
 -- who gives each address. We may republish it when one of these does: the .gov registry, the Census Bureau, Wikidata
 -- (CC0), the federal schools directory, a state's own directory, or our own check. Wikipedia, the National Association of
 -- Counties, the state leagues and the U.S. Conference of Mayors give no license that lets us.
@@ -49,12 +79,39 @@ address_source as (
 -- the government's own main site, as far as we can tell without reading it
 own_site as (
     select j.jurisdiction_id, j.jurisdiction_type, j.state_code, a.address, w.checked_at
-    from {{ ref('jurisdictions') }} as j
-    inner join address_check as w
-        on w.jurisdiction_id = j.jurisdiction_id and w.address = {{ bare_url('j.website_url') }}
+    from place as j
+    inner join address_check as w on w.jurisdiction_id = j.jurisdiction_id and w.address = j.address
     inner join address_source as a on a.jurisdiction_id = j.jurisdiction_id and a.address = w.address
+    left join page_check as page on page.jurisdiction_id = j.jurisdiction_id and page.address = w.address
     where w.is_working
       and a.may_republish
+      -- nobody else can buy a government name, so only other addresses need their page read
+      and (
+          ({{ is_government_domain('j.website_url') }} and coalesce({{ is_government_domain('w.final_url') }}, true))
+          or coalesce(page.is_working, false)
+      )
+      and not {{ is_inner_page('j.website_url', 'j.jurisdiction_type') }}
+      -- an address that leads to another host has to lead to the same place
+      and (
+          w.final_url is null
+          or split_part({{ bare_url('w.final_url') }}, '/', 1) = split_part(w.address, '/', 1)
+          or {{ holds_place_name('w.final_url', 'j.display_name') }}
+      )
+      -- two places with one name: the address must say which, by its county, and no source may give it to the other
+      and not exists (
+          select 1 from namesake as n
+          where n.jurisdiction_id = j.jurisdiction_id and n.same_type
+            and coalesce(strpos(regexp_replace(split_part(w.address, '/', 1), '[^a-z]', '', 'g'), j.county_word), 0) = 0
+      )
+      and not exists (
+          select 1 from namesake as n
+          inner join address_source as other on other.jurisdiction_id = n.other_id and other.address = w.address
+          where n.jurisdiction_id = j.jurisdiction_id
+      )
+      and not exists (
+          select 1 from {{ ref('open_data_left_out') }} as x
+          where x.jurisdiction_id = j.jurisdiction_id and x.what = 'website' and {{ bare_url('x.address') }} = w.address
+      )
       and not {{ landed_nowhere('w.final_url') }}
       and not {{ is_not_a_government_site('j.website_url') }}
       and not {{ is_one_office_site('j.website_url') }}

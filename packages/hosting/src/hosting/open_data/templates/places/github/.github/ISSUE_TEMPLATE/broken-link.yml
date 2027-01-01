@@ -1,0 +1,16 @@
+name: Broken or wrong website
+description: A website no longer works, or belongs to another place
+title: "Broken link: "
+labels: [broken-link]
+body:
+  - type: input
+    id: place
+    attributes: {label: Place and state, placeholder: "City or county, state"}
+    validations: {required: true}
+  - type: input
+    id: old
+    attributes: {label: The website that fails or is wrong}
+    validations: {required: true}
+  - type: input
+    id: new
+    attributes: {label: The right link, description: "The government's own page, if you found it"}

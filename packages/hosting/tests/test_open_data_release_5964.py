@@ -18,9 +18,11 @@ from hosting.open_data.tables import TABLES, arrow_schema
 from hosting.open_data.tables import main as tables_main
 from hosting.open_data.validate_release import (
     BODY_WORD,
+    INNER_PAGE,
     NOT_A_BODY,
     NOT_A_GOVERNMENT_SITE,
     ONE_OFFICE_SITE,
+    SCHOOL_INNER_PAGE,
     main,
     sha256,
     validate,
@@ -135,6 +137,8 @@ def test_a_column_nobody_defined_fails(release):
     [
         (PLACES, {"website_url": "https://testvillepolice.gov"}, "one office's page"),
         (PLACES, {"website_url": "https://clerk@testville.gov"}, "one office's page"),
+        (PLACES, {"website_url": "https://www.example.gov/towns/testville.htm"}, "an inner page"),
+        (BODIES, {"body_name": "County Council"}, "a county's, listed under a city"),
         (BODIES, {"body_name": "City Council Work Session"}, "not a public body's name"),
         (BODIES, {"body_name": "City Attorney"}, "not a public body's name"),
         (ALPR, {"fips": "1001"}, "fips: "),
@@ -194,14 +198,17 @@ def test_a_real_body_name_passes(name):
 
 def test_the_check_and_the_dbt_models_use_the_same_patterns():
     macros = (Path(__file__).parents[3] / "dbt_project/macros/open_data.sql").read_text()
-    assert f"'{ONE_OFFICE_SITE.pattern}'" in macros
+    for pattern in (ONE_OFFICE_SITE, NOT_A_GOVERNMENT_SITE, INNER_PAGE, SCHOOL_INNER_PAGE):
+        assert f"'{pattern.pattern}'" in macros
     for pattern in (BODY_WORD, NOT_A_BODY):
         assert f"'{pattern.pattern}'" in macros.replace("\\y", "\\b")
-    assert f"'{NOT_A_GOVERNMENT_SITE.pattern.replace('(?:', '(')}'" in macros
+
+
+NO_PORTAL = {PLACES: {"agenda_portal_url": "", "platform": ""}}
 
 
 def test_a_release_can_hold_only_places_and_bodies(tmp_path):
-    source = write_source(tmp_path / "source", names=(PLACES, BODIES))
+    source = write_source(tmp_path / "source", NO_PORTAL, names=(PLACES, BODIES))
     out = build(source, tmp_path / "v2026.12", "v2026.12", [BODIES, PLACES])
     findings = validate(out)
     assert [f.level for f in findings] == ["warning"] and "leaves out" in findings[0].message
@@ -209,6 +216,42 @@ def test_a_release_can_hold_only_places_and_bodies(tmp_path):
     # its pages load nothing that isn't there
     for page in [*(out / "huggingface").iterdir(), *(out / "kaggle").iterdir()]:
         assert "officials_roster" not in page.read_text() and "local_action_index" not in page.read_text(), page.name
+
+
+def test_the_two_table_card_must_stay_true(tmp_path):
+    """It says every place has a website and the portal columns are empty."""
+    release = build(write_source(tmp_path / "a", names=(PLACES, BODIES)), tmp_path / "v1", "v2026.12", [PLACES, BODIES])
+    errors = [f.message for f in validate(release) if f.level == "error"]
+    assert any("agenda_portal_url has values" in e for e in errors)
+    assert any("website_url is empty" in e for e in tamper(release, PLACES, put(PLACES, website_url=None)))
+
+
+def test_a_table_the_manifest_does_not_name_fails(tmp_path):
+    """Its columns would never be looked into."""
+    release = build(write_source(tmp_path / "a", NO_PORTAL, names=(PLACES, BODIES)), tmp_path / "v1", "v2026.12", [PLACES, BODIES])
+    extra = release / "parquet" / OFFICIALS / "x.parquet"
+    extra.parent.mkdir()
+    pq.write_table(pa.table({"home_address": ["x"]}), extra)
+    manifest = json.loads((release / "manifest.json").read_text())
+    manifest["files"][extra.relative_to(release).as_posix()] = sha256(extra)
+    (release / "manifest.json").write_text(json.dumps(manifest))
+    assert any("belongs to no table" in f.message for f in validate(release) if f.level == "error")
+    del manifest["tables"]
+    (release / "manifest.json").write_text(json.dumps(manifest))
+    assert any("doesn't say which tables" in f.message for f in validate(release) if f.level == "error")
+
+
+@pytest.mark.parametrize("pages", ["github", "places/github"])
+def test_the_public_repository_check_builds_its_own_tables(tmp_path, pages):
+    """The workflow's command names the tables that repository holds."""
+    import yaml
+
+    folder = Path(__file__).parents[1] / "src/hosting/open_data/templates" / pages
+    steps = yaml.safe_load((folder / ".github/workflows/check-data.yml").read_text())["jobs"]["check"]["steps"]
+    command = steps[-1]["run"].split()
+    names = command[command.index("--tables") + 1 :] if "--tables" in command else list(TABLES)
+    changes = NO_PORTAL if pages.startswith("places") else None
+    assert validate(build(write_source(tmp_path / "a", changes, names=names), tmp_path / "v", "v2000.01", names)) is not None
 
 
 @pytest.mark.parametrize(("names", "says"), [([BODIES], "needs"), ([PLACES], "no pages"), (["transcripts"], "not a table")])

@@ -1,0 +1,4 @@
+pandas>=2.2,<3
+pyarrow>=17
+pydantic>=2.10,<3
+loguru>=0.7

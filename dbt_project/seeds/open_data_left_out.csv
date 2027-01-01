@@ -1,0 +1,8 @@
+left_out_id,jurisdiction_id,what,address,reason,reviewed_on
+highland_2613338100:website,highland_2613338100,website,https://highlandparkmi.gov,"The City of Highland Park, not Highland Township",2026-12-31
+salisbury_4267584:website,salisbury_4267584,website,https://salisburylehighpa.gov,"Salisbury Township in Lehigh County, not the borough",2026-12-31
+new_haven_2657380:website,new_haven_2657380,website,https://newhavenshiami.gov,"New Haven Township in Shiawassee County, not the village",2026-12-31
+bellows_falls_5004225:website,bellows_falls_5004225,website,https://www.rockinghamvt.org,"The Town of Rockingham, not the village in it",2026-12-31
+golden_valley_38033:website,golden_valley_38033,website,http://www.beachnd.com,"The City of Beach, not the county",2026-12-31
+coplin_plantation_2304500:website,coplin_plantation_2304500,website,https://coplinplantation.maine.gov,"The plantation, not its school district",2026-12-31
+herriman_4934970:bodies,herriman_4934970,bodies,,The calendar filed under Herriman is Salt Lake County's,2026-12-31
