@@ -59,15 +59,15 @@ it('is as wide as the page and the header (#5628)', async () => {
   expect(read('../pages/town/TownLayout.tsx')).toContain('max-w-[1240px]')
 })
 
-/** The markup a phone draws: everything outside the <style> and the elements marked `sf-wide`. */
-function phoneMarkup(page: string): string {
-  let out = ''
+/** The tags and words a phone draws, in order: everything outside <style> and the elements marked `sf-wide`. */
+function phoneTokens(page: string): string[] {
+  const out: string[] = []
   let hidden = 0
-  for (const token of page.replace(/<style>[\s\S]*?<\/style>/g, '').match(/<[^>]+>|[^<]+/g) ?? []) {
+  for (const token of page.match(/<[^>]+>|[^<]+/g) ?? []) {
     const opens = /^<[a-z]/i.test(token) && !/\/>$|^<(br|img|input|hr)\b/i.test(token)
-    if (hidden > 0) hidden += opens ? 1 : /^<\//.test(token) ? -1 : 0
-    else if (opens && /\sclass="([^"]* )?sf-wide[ "]/.test(token)) hidden = 1
-    else out += token
+    if (hidden > 0) hidden += opens ? 1 : token.startsWith('</') ? -1 : 0
+    else if (opens && /^<style\b|\sclass="([^"]* )?sf-wide[ "]/.test(token)) hidden = 1
+    else out.push(token)
   }
   return out
 }
@@ -82,12 +82,12 @@ it('shows a phone only the legal links, Corrections and the nonprofit line (owne
   const released = renderToStaticMarkup(<MemoryRouter><ReleasedFooter /></MemoryRouter>)
   vi.unstubAllEnvs()
   expect(released).toContain('footer-release')
-  const phone = phoneMarkup(released)
-  const controls = [...phone.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''))
-  expect(controls).toEqual(['Corrections', 'Privacy Policy', 'Terms of Service', 'EIN 42-2467803'])
-  expect(phone).not.toMatch(/<(svg|img|input|select|details)\b/)
+  const phone = phoneTokens(released)
+  const tags = phone.filter((t) => /^<[a-z]/i.test(t))
+  expect(tags.filter((t) => t.startsWith('<a '))).toHaveLength(4)
+  expect(tags.filter((t) => /^<(button|svg|img|input|select|details)\b/.test(t))).toEqual([])
   // Every word on it, so plain text can't come back either.
-  expect(phone.replace(/<[^>]+>/g, '')).toBe(
+  expect(phone.filter((t) => !t.startsWith('<')).join('')).toBe(
     'CorrectionsPrivacy PolicyTerms of ServiceCommunityOne Navigator · a 501(c)(3) nonprofit · EIN 42-2467803 · Tuscaloosa, Alabama',
   )
 })
