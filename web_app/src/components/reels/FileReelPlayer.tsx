@@ -1,4 +1,4 @@
-// HTML5 video player for Open Publica MP4 files on archive.org (#5702).
+// HTML5 video player for Open Publica MP4 files on archive.org (#5702) and a city's own meeting portal (#5988).
 // Starts at the clip's start second, pauses at its end second, replays from start after ending, and matches the
 // YouTube player's play, pause, sound, and end-of-clip behaviour without copying or re-hosting any media.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type MutableRefObject } from 'react'
@@ -20,7 +20,7 @@ export interface FileReelPlayerHandle {
 }
 
 export interface FileReelPlayerProps {
-  /** Direct media URL (Open Publica MP4 on archive.org). Only http(s) URLs are played. */
+  /** Direct media URL (Open Publica MP4 on archive.org, or a city portal's own file). Only http(s) URLs are played. */
   src: string
   /** Clip start second (>= 0). */
   start: number

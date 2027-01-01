@@ -1,9 +1,10 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'fs'
 import path from 'path'
 import { adminOnlyData } from './adminOnlyData'
+import { isLeafletWithoutWindow } from './leafletAfterTests'
 import { pdfCmaps } from './pdfCmaps'
 import { previewCacheDir } from './previewCache'
 
@@ -118,5 +119,8 @@ export default defineConfig({
   build: {
     outDir: '../api/static',
     emptyOutDir: true,
+  },
+  test: {
+    onUnhandledError: (error) => (isLeafletWithoutWindow(error) ? false : undefined), // #5972
   },
 })

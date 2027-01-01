@@ -158,3 +158,24 @@ schema:
     logicalType: string
     physicalType: text
     description: This person's own cause, or null.
+  - id: decision_context
+    name: decision_context
+    logicalType: string
+    physicalType: text
+    description: '''vote'' or ''discussion'' (the card''s, #5982).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - vote
+        - discussion
+      mustBe: 0
+      dimension: conformity
+      severity: error

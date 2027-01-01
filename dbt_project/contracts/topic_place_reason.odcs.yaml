@@ -19,14 +19,14 @@ schema:
   name: topic_place_reason
   physicalName: public.topic_place_reason
   logicalType: object
-  description: 'Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason. place_level is national, state or county; voice is resident, applicant, or official (#5967); reason_key is a reason_id, other or no_reason_given. Counts are sizes for one load, never a trend.'
-  dataGranularityDescription: One row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason.
+  description: 'Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug, place_level, place_key, decision_context, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason. place_level is national, state or county; decision_context is ''vote'' (recorded vote on the topic in the meeting) or ''discussion'' (#5982); voice is resident, applicant, or official (#5967); reason_key is a reason_id, other or no_reason_given. Counts are sizes for one load, never a trend.'
+  dataGranularityDescription: One row per (proposition_slug, place_level, place_key, decision_context, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason.
   properties:
   - id: topic_place_reason_id
     name: topic_place_reason_id
     logicalType: string
     physicalType: text
-    description: md5(proposition_slug|place_level|place_key|side|voice|reason_key). Primary key.
+    description: md5(proposition_slug|place_level|place_key|decision_context|side|voice|reason_key). Primary key.
     required: true
     unique: true
     primaryKey: true
@@ -197,3 +197,24 @@ schema:
     logicalType: string
     physicalType: text
     description: That frame in everyday words (topic_question_reason.everyday_frame).
+  - id: decision_context
+    name: decision_context
+    logicalType: string
+    physicalType: text
+    description: '''vote'' when the meeting has a recorded vote on the topic (meeting_reading_vote, excluding no_vote/unclear); else ''discussion'' (#5982).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - vote
+        - discussion
+      mustBe: 0
+      dimension: conformity
+      severity: error

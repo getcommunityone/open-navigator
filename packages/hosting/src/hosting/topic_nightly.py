@@ -18,6 +18,9 @@ by hand, and the week of 2026-12-07's editions went out with no topics. This com
    ``weekly_edition_live_item``, is counted but not checked: it starts empty each Monday).
 6. Moves the local API's data version (``hosting.warm_api``), so the site drops its cached answers.
 
+A dbt step that fails because the database restarted under it waits for the database and runs once more (#5883). Any other
+failure stops the run.
+
 Every dbt step goes through ``hosting.dbt_guard``. The first waits 0 minutes: when another build holds the lock, the
 night is skipped (exit 0). The topics step waits up to an hour, since the meetings half has run. It never names a dbt
 target, so it can't publish to Neon or Lakebase. A failure, or a stop from systemd, writes the run's line and then sends
@@ -81,6 +84,8 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "meeting_body_type",
     "meeting_official_document",  # the agenda and minutes each meeting page shows (#5714)
     "int_recording_last_caption",  # the decision clips follow the same lists: a clip that has to leave leaves the same night
+    "int_decision_recording_line",  # the timed words of each recording with decisions, and where they say each item starts:
+    "int_decision_spoken_start",  # a clip whose captions arrived today joins Reels tonight (#5989)
     "decision_clip",
     "decision_clip_topic",
     "int_topic_busiest_minute",  # incremental: reads recordings not yet read, newest first
@@ -142,6 +147,10 @@ DEFAULT_BATCH = 10000
 #: topics must follow, so a build that slips into the gap between the two steps is waited for, not a reason to skip.
 TOPICS_WAIT_MINUTES = 60.0
 
+#: Seconds a step that lost the database waits for it to answer before the run fails (#5883), and how often it asks.
+DATABASE_WAIT_SECONDS = 600.0
+DATABASE_POLL_SECONDS = 15.0
+
 #: Tables rebuilt for a rolling window, left out of the shrink check (still counted): the live week empties each Monday.
 NO_SHRINK_CHECK = frozenset({"gold.weekly_edition_live_item"})
 
@@ -166,6 +175,7 @@ class RunRecord:
     minutes: float | None = None
     batch: int = DEFAULT_BATCH
     steps: dict[str, float] = field(default_factory=dict)  # step name → minutes
+    retried: list[str] = field(default_factory=list)  # steps run again after the database restarted (#5883)
     counts_before: dict[str, int | None] = field(default_factory=dict)
     counts_after: dict[str, int | None] = field(default_factory=dict)
     shrunk: list[str] = field(default_factory=list)
@@ -256,6 +266,24 @@ def _count(project: Path, names: Sequence[str]) -> dict[str, int | None]:
     return nightly_guard.count_rows(tables, nightly_guard._psycopg2_connect(url))
 
 
+def _database_started() -> str | None:
+    """When the local database last started, or None when it doesn't answer (or we have no address for it)."""
+    url = nightly_guard.database_url()
+    if not url:
+        return None
+    try:
+        conn = nightly_guard._psycopg2_connect(url)()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT pg_postmaster_start_time()::text")
+                return cur.fetchone()[0]
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001 — down, or still starting
+        logger.info("The database doesn't answer ({})", type(exc).__name__)
+        return None
+
+
 def _protected(project: Path, names: Sequence[str]) -> list[str]:
     manifest = _manifest(project)
     return nightly_guard.protected_in_selection(
@@ -325,6 +353,8 @@ def run_topic_nightly(
     write_record: Callable[[Path, RunRecord], None] = _write_record,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    database_started: Callable[[], str | None] = _database_started,
 ) -> int:
     """One night's run. Lock busy at the start → exit 0 (skipped). Any failure or stop → record, alert, exit 1."""
     checkout = root or repo_root()
@@ -369,6 +399,16 @@ def run_topic_nightly(
         )
         return EXIT_FAIL
 
+    def back_after_restart(before: str | None) -> bool:
+        """Whether the database went away since ``before`` and answers again, waiting for it if need be (#5883)."""
+        if before is None or (after := database_started()) == before:
+            return False
+        deadline = clock() + DATABASE_WAIT_SECONDS
+        while after is None and clock() < deadline:
+            sleep(DATABASE_POLL_SECONDS)
+            after = database_started()
+        return after is not None
+
     step = "parse"
     try:
         code = parse(project)
@@ -391,9 +431,15 @@ def run_topic_nightly(
         for step, args in build_steps(batch):
             step_started = clock()
             wait = 0.0 if step == "meetings" else TOPICS_WAIT_MINUTES
+            before = database_started()
             code = run_guarded(args, cwd=project, wait_minutes=wait)
+            busy = code == dbt_guard.EXIT_BUSY  # nothing ran
+            if code != 0 and not busy and back_after_restart(before):
+                logger.warning("The database restarted during {}; running it once more", step)
+                record.retried.append(step)
+                code = run_guarded(args, cwd=project, wait_minutes=TOPICS_WAIT_MINUTES)
             record.steps[step] = round((clock() - step_started) / 60, 1)
-            if code == dbt_guard.EXIT_BUSY and step == "meetings":
+            if busy and step == "meetings":
                 logger.warning(
                     "Topic nightly skipped: another dbt build holds the lock (exit {}). Tomorrow's run catches up.",
                     dbt_guard.EXIT_BUSY,

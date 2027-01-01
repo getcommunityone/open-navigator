@@ -23,6 +23,9 @@ at most five minutes more while it asks for a new one.
 
 An answer that was being read when the data version changed is sent to its reader but never stored (#5947).
 
+Saved answers on disk outlive a restart, so the app may also pass `code_version`, a value that changes when its code does
+(#6001). Answers are filed under both versions: after an update, one made by the old code (a field short, say) is not served.
+
 Configuration from environment variables with a prefix (API_ for the web API):
 
   {P}_RESPONSE_CACHE_ENABLED    true | false (default true)
@@ -473,8 +476,10 @@ class ResponseCacheMiddleware:
         stamp_file: Path | None = None,
         on_init: Callable[[ResponseCacheMiddleware], None] | None = None,
         on_version_change: Callable[[], Any] | None = None,
+        code_version: str | None = None,
     ) -> None:
         self.app = app
+        self.code_version = code_version
         self.config = config
         self.cache = ResponseCache(config.max_bytes, clock)
         self.clock = clock
@@ -574,7 +579,12 @@ class ResponseCacheMiddleware:
         return dropped_mem + dropped_shared
 
     def _vtag(self) -> str:
-        return _version_tag(self._version, self._version_known)
+        return self._tag(self._version, self._version_known)
+
+    def _tag(self, version: Hashable | None, known: bool) -> str:
+        """What saved answers are filed under: the data's version, and the code's when the app gave one (#6001)."""
+        tag = _version_tag(version, known)
+        return f"{tag}-{_version_tag(self.code_version, True)}" if self.code_version else tag
 
     async def _check_version(self) -> None:
         """#3532: ask the data version at most once per `version_check_s`; drop every answer when it changed.
@@ -608,7 +618,7 @@ class ResponseCacheMiddleware:
         if self._version_known and v != self._version:
             dropped = self.cache.clear()
             pruned = (
-                await asyncio.to_thread(self.shared.prune_other_versions, _version_tag(v, True))
+                await asyncio.to_thread(self.shared.prune_other_versions, self._tag(v, True))
                 if self.shared is not None
                 else 0
             )

@@ -48,8 +48,8 @@ export default function RecordTotals({ kinds = false, tone = 'light' }: { /** Al
   const figures = [
     { kind: 'local', label: 'governments', value: data?.governments },
     { kind: 'meeting', label: 'transcripts', value: data?.meetings },
-    { kind: 'local', label: 'officials', value: data?.officials },
-  ].filter((f): f is { kind: string; label: string; value: number } => typeof f.value === 'number' && f.value > 0)
+    { label: 'local officials', value: data?.officials }, // "local" on phones too: the Officials button counts more (#5888)
+  ].filter((f): f is { kind?: string; label: string; value: number } => typeof f.value === 'number' && f.value > 0)
   if (!figures.length) return null
   const split = (data?.governments_by_kind ?? []).filter((k) => KIND_WORDS[k.kind])
 
@@ -60,7 +60,7 @@ export default function RecordTotals({ kinds = false, tone = 'light' }: { /** Al
         {figures.map((f, i) => (
           <div key={f.label}>
             <dt>
-              <span className="rt-long">{f.kind} </span>
+              {f.kind && <span className="rt-long">{f.kind} </span>}
               {f.label}
               {i === figures.length - 1 && <HowCalculated caption={{ method: HOW, basis: '' }} />}
             </dt>

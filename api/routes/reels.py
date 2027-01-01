@@ -2,7 +2,7 @@
 
 ``GET /api/reels?kinds=&topic=&place=&theme=&state=&meeting=&q=&block=&block_group=&tract=&fallback=&limit=&offset=``
 
-Reads ``public.reel`` (one row per playable YouTube or Open Publica file clip), ``public.reel_topic`` with ``public.civicsearch_topic`` for each
+Reads ``public.reel`` (one row per playable YouTube clip, or video file of Open Publica or a city's meeting portal), ``public.reel_topic`` with ``public.civicsearch_topic`` for each
 clip's topics, and ``public.meeting_place_tract`` when a Census block (15 digits), block group (12 digits), or tract (11
 digits) is asked. All are dbt models: nothing is derived here. ``kinds`` chooses the clips (#5698): ``decision``, the
 default, is a decision on record; ``topic`` is the minute of a recording where a topic is said most. A topic clip is not a
@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal, get_args
@@ -314,10 +315,12 @@ class ReelClip(WithDecisionSentence):
     #: Null when the recording has no meeting page.
     event_meeting_id: int | None
     video_id: str
-    #: ``youtube`` (YouTube embed), ``file`` (HTML5 video for Open Publica MP4s, #5702), or ``vimeo`` (Vimeo embed, #5959).
+    #: ``youtube`` (YouTube embed), ``file`` (HTML5 video for Open Publica MP4s, #5702, and a meeting portal's own, #5988), or ``vimeo`` (Vimeo embed, #5959).
     player: ReelPlayer = "youtube"
     #: Direct http(s) video URL for ``file`` or ``vimeo`` clips; null for ``youtube`` clips.
     media_url: str | None = None
+    #: For a recording on a city's own meeting portal: its meeting page's id, ``GET /api/meetings/platform/{id}`` (#5988).
+    platform_meeting_id: str | None = None
     #: Where the page starts playing: ``reel.clip_start_seconds``, or the window's start when that is missing.
     start_seconds: float
     #: Where the clip's own minute ends: at most 60 seconds after ``start_seconds``.
@@ -394,6 +397,16 @@ def parse_kinds(kinds: str) -> list[ReelKind]:
     return [k for k in REEL_KINDS if k in asked]
 
 
+#: ``<platform>:<meeting_uid>``: a recording read from a city's own meeting portal.
+_PORTAL_VIDEO_ID = re.compile(r"(?!openpublica:|ia:)([a-z_]+):(.+)")
+
+
+def platform_meeting_id(video_id: str) -> str | None:
+    """The id of a portal recording's meeting page, made as ``stg_bronze_platform_meeting`` makes it. Null for any other."""
+    m = _PORTAL_VIDEO_ID.fullmatch(video_id)
+    return hashlib.md5(f"{m[1]}|{m[2]}".encode(), usedforsecurity=False).hexdigest() if m else None
+
+
 def _clip(r) -> ReelClip:
     raw_player = r.get("player")
     player: ReelPlayer = "file" if raw_player == "file" else "vimeo" if raw_player == "vimeo" else "youtube"
@@ -411,6 +424,7 @@ def _clip(r) -> ReelClip:
         video_id=r["video_id"],
         player=player,
         media_url=r.get("media_url") if player in ("file", "vimeo") else None,
+        platform_meeting_id=platform_meeting_id(r["video_id"]),
         start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
         discussion_end_seconds=float(said) if (said := r.get("discussion_end_seconds")) is not None else None,

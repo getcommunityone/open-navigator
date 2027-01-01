@@ -6,5 +6,5 @@
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true
   },
-  "include": ["vite.config.ts", "adminOnlyData.ts", "pdfCmaps.ts", "previewCache.ts"]
+  "include": ["vite.config.ts", "adminOnlyData.ts", "leafletAfterTests.ts", "pdfCmaps.ts", "previewCache.ts"]
 }

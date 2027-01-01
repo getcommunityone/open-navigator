@@ -67,8 +67,15 @@ const PARTICULAR = new RegExp(`\\d|\\b(my|his|her|our|your|their|these|those|two
 /** Two capitalised words together, or a shortened name: it may be one of the children. */
 const A_NAME = /[A-Z][a-z'’-]+ [A-Z]/
 
+/** A business's everyday name, up to its last shop word: "doing business as Miss Tea House" is nobody's name (#5989). The API
+ * keeps the same names whole (`_TRADE_NAME` in core_lib/privacy/names.py). */
+const TRADE_NAME = /\b(doing business as|trading as|d\/b\/a|dba) ((?!the agent\b)[^\s,.;:!?]+ ){0,11}(house|kitchen|bar|grill|cafe|bakery|deli|diner|restaurant|lounge|pub|tavern|pizza|pizzeria|sushi|tacos?|bbq|barbecue|coffee|tea|market|mart|store|shop|salon|spa|liquors?|package|club|hotel|inn|brewery|bistro|steakhouse|buffet|express|foods?|wings)\b/gi
+/** A caption that ends just before the everyday name: the next one starts with it. */
+const TRADE_NAME_NEXT = /\b(doing business as|trading as|d\/b\/a|dba)$/i
+
 /** What only looks like one of the above, put in words the rules don't trip on (#5891). Read by the rules, never shown. */
 const HARMLESS: readonly [RegExp, string][] = [
+  [TRADE_NAME, 'a business'],
   [new RegExp(`(${SHORTENED}) (?=${NEXT_SENTENCE})`, 'g'), '$1; '],
   [new RegExp(`\\b((?:Mr|Mrs|Ms|Miss)\\.? [A-Z][a-z]+) (?=${NEXT_SENTENCE})`, 'g'), '$1; '],
   // Money and measures before a street: "$317,000 into the Stillman Boulevard Bridge".
@@ -108,7 +115,8 @@ const markAddress = (line: string): string => line.replace(/(\d+,? ?)?\(address 
 function heldBack(lines: readonly string[]): boolean[] {
   const held = lines.map(() => false)
   lines.forEach((line, i) => {
-    const two = toJudge([line, lines[i + 1] ?? ''].map(markAddress).join(' ').trim())
+    const begun = TRADE_NAME_NEXT.test(lines[i - 1]?.trim() ?? '') ? 'doing business as ' : ''
+    const two = toJudge(begun + [line, lines[i + 1] ?? ''].map(markAddress).join(' ').trim())
     for (const { says, before = 0, after = 0 } of GIVES_AWAY) if (says(two)) held.fill(true, Math.max(0, i - before), i + 2 + after)
   })
   return held

@@ -65,49 +65,58 @@ describe('sideReasonsView', () => {
     expect(thin.empty).toBe('No reason was given by 2 or more people on this side.')
   })
 
-  it('keeps officials strictly separate from residents and applicants and tags question kind (#5967)', () => {
-    const withOfficial: ReasonsData = {
+  it('keeps officials strictly separate from residents and applicants and splits votes from general discussion (#5982)', () => {
+    const withSplit: ReasonsData = {
       ...data,
       reasons: [
-        ...(data.reasons ?? []),
-        r('against', 'cost', 1, { voice: 'official', speaker_display: 'Mayor Smith', label: 'Too expensive for budget' }),
+        r('against', 'records-everyone', 4, { decision_context: 'vote', label: 'Vote privacy concern' }),
+        r('against', 'cost', 1, { decision_context: 'vote', voice: 'official', speaker_display: 'Mayor Smith', label: 'Too expensive for budget' }),
+        r('for', 'fights-crime', 3, { decision_context: 'discussion', label: 'Discussion safety point' }),
+        r('for', 'site-suits-it', 1, { decision_context: 'discussion', voice: 'applicant', speaker_display: 'John S.', label: 'General applicant point' }),
       ],
     }
     const v = sideReasonsView({
-      data: withOfficial,
+      data: withSplit,
       comparable: true,
       forColor: BOX_COLORS.for,
       againstColor: BOX_COLORS.against,
-      speakersFor: 3,
-      speakersAgainst: 25,
+      speakersFor: 4,
+      speakersAgainst: 5,
       question: 'keep license plate cameras',
-      questionKind: 'general',
     })!
-    const against = v.sides[0]!
-    expect(against.lines.every((l) => l.speakers >= 2)).toBe(true)
-    expect(against.official.map((l) => l.label)).toEqual(['Too expensive for budget'])
-    expect(against.official[0]!.who).toContain('Mayor Smith')
-    expect(v.questionKind).toBe('general')
+    expect(v.sections.map((sec) => sec.context)).toEqual(['vote', 'discussion'])
+    const voteAgainst = v.sections[0]!.sides[0]!
+    expect(voteAgainst.lines.map((l) => l.label)).toEqual(['Vote privacy concern'])
+    expect(voteAgainst.official.map((l) => l.label)).toEqual(['Too expensive for budget'])
+    const discFor = v.sections[1]!.sides[1]!
+    expect(discFor.lines.map((l) => l.label)).toEqual(['Discussion safety point'])
+    expect(discFor.applicant.map((l) => l.label)).toEqual(['General applicant point'])
     const html = renderToStaticMarkup(<SideReasons view={v} />)
+    expect(html).toContain('data-decision-context="vote"')
+    expect(html).toContain('Reasons from votes (decisions)')
+    expect(html).toContain('data-decision-context="discussion"')
+    expect(html).toContain('Reasons from general discussion')
     expect(html).toContain('data-voice="official"')
     expect(html).toContain('>Official<')
     expect(html).toContain('Mayor Smith')
-    expect(html).toContain('data-question-kind="general"')
-    expect(html).toContain('General topic question')
+    expect(html).not.toContain('data-question-kind=')
+    expect(html).not.toContain('Project / decision')
+    expect(html).not.toContain('General topic question')
+    expect(html).not.toContain('gave no reason.')
     const visible = html.replace(/<[^>]+>/g, ' ')
     expect(visible).not.toMatch(/\bframes?\b/i)
 
-    const decisionView = sideReasonsView({
-      data: withOfficial,
+    // Single context renders only the non-empty section (no empty clutter).
+    const voteOnly = sideReasonsView({
+      data: { ...data, reasons: [r('against', 'records-everyone', 3, { decision_context: 'vote' })] },
       comparable: true,
       forColor: BOX_COLORS.for,
       againstColor: BOX_COLORS.against,
-      question: 'approve the named data center project',
-      questionKind: 'decision',
     })!
-    const decisionHtml = renderToStaticMarkup(<SideReasons view={decisionView} />)
-    expect(decisionHtml).toContain('data-question-kind="decision"')
-    expect(decisionHtml).toContain('Project / decision')
+    expect(voteOnly.sections.map((sec) => sec.context)).toEqual(['vote'])
+    const voteOnlyHtml = renderToStaticMarkup(<SideReasons view={voteOnly} />)
+    expect(voteOnlyHtml).toContain('Reasons from votes (decisions)')
+    expect(voteOnlyHtml).not.toContain('Reasons from general discussion')
   })
 
   it('makes nothing up: no tags or All questions gives no block', () => {

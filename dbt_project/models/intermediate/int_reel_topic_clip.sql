@@ -19,8 +19,11 @@
 
     SOURCES: YouTube recordings (player = 'youtube', media_url = null; government from meeting_video_jurisdiction) and
     Open Publica recordings with a direct http(s) video_url (player = 'file', media_url = meeting_openpublica.video_url;
-    government from meeting_openpublica.jurisdiction_id). When both sources hold the same meeting, YouTube wins
-    (meeting_source_map, openpublica_youtube_mirror, meeting_openpublica.video_id, and the near-duplicate tie-breaker).
+    government from meeting_openpublica.jurisdiction_id), and recordings on a city's own meeting portal whose video is a file
+    (<platform>:<meeting_uid>, CivicClerk today; player = 'file'; government, body, date and file from
+    stg_bronze_platform_meeting, #5988). When both sources hold the same meeting, YouTube wins
+    (meeting_source_map, openpublica_youtube_mirror, meeting_openpublica.video_id, and the near-duplicate tie-breaker). The city's
+    own portal wins over Open Publica's copy.
 
     RULES (AGENTS.md, "Minors and students", "Privacy and data ethics" and "Content safety"). A minute is left out when:
       - the topic isn't said often enough in it (reel_topic_said_enough), or is a held-back topic (macros/reel_topic_rules.sql);
@@ -46,16 +49,38 @@ with jev_screen as (
     order by video_id, topic_id, start_seconds, screened_at desc, question_version desc
 ),
 
+-- recordings on a city's own meeting portal whose video is a file, and that have a topic minute (#5988). Its own step: the
+-- portals list 500,000 meetings, and looking through them once per minute takes hours
+portal as materialized (
+    select
+        pm.platform || ':' || pm.meeting_uid as video_id,
+        pm.video_url, pm.jurisdiction_id, pm.body_name
+    from {{ ref('stg_bronze_platform_meeting') }} as pm
+    where {{ is_direct_video_file('pm.video_url') }}
+      and pm.platform || ':' || pm.meeting_uid in (select t.video_id from {{ ref('int_topic_busiest_minute') }} as t)
+),
+
+-- Open Publica's copies of them, by topic
+portal_copy as materialized (
+    select distinct sm.source_id as video_id, om.topic_id
+    from portal as p
+    inner join {{ ref('meeting_source_map') }} as sm on sm.meeting_key = p.video_id and sm.source_id like 'openpublica:%'
+    inner join {{ ref('int_topic_busiest_minute') }} as om on om.video_id = p.video_id
+),
+
 allowed as (
     select
         m.video_id, m.topic_id, m.n_mentions, m.matched_phrases, m.start_seconds, m.end_seconds,
-        case when m.video_id like 'openpublica:%' then 'file'::text else 'youtube'::text end as player,
-        case when m.video_id like 'openpublica:%' then nullif(btrim(mo.video_url), '') else null::text end as media_url,
+        case when m.video_id like '%:%' then 'file'::text else 'youtube'::text end as player,
+        case when m.video_id like 'openpublica:%' then nullif(btrim(mo.video_url), '') else pm.video_url end as media_url,
         j.jurisdiction_id,
-        coalesce(nullif(btrim(b.body_name), ''), nullif(btrim(mo.body_name), '')) as body_name,
+        -- a portal names the body itself; meeting_body_type has only its title to go by
+        coalesce(pm.body_name, nullif(btrim(b.body_name), ''), nullif(btrim(mo.body_name), '')) as body_name,
         case
             when m.video_id like 'openpublica:%'
                 then coalesce(mo.meeting_date, l.event_date)
+            when pm.video_id is not null
+                then l.event_date
             when {{ date_in_title('l.event_title') }} between l.event_date - 60 and l.event_date + 7
                 then {{ date_in_title('l.event_title') }}
             else l.event_date
@@ -67,8 +92,13 @@ allowed as (
     left join {{ ref('meeting_openpublica') }} as mo
         on m.video_id like 'openpublica:%'
        and mo.meeting_id = split_part(m.video_id, ':', 2)
+    left join portal as pm on pm.video_id = m.video_id
     inner join {{ ref('jurisdictions') }} as j
-        on j.jurisdiction_id = case when m.video_id like 'openpublica:%' then mo.jurisdiction_id else g.jurisdiction_id end
+        on j.jurisdiction_id = case
+            when m.video_id like 'openpublica:%' then mo.jurisdiction_id
+            when pm.video_id is not null then pm.jurisdiction_id
+            else g.jurisdiction_id
+        end
     inner join {{ ref('meeting_body_type') }} as b on b.video_id = m.video_id
     left join jev_screen as jv
         on jv.video_id = m.video_id
@@ -84,6 +114,7 @@ allowed as (
               and nullif(btrim(mo.video_url), '') ~* '\.(mp4|m4v|webm|mov)(\?|$)'
               and not coalesce(mo.in_our_archive, false)
           )
+          or pm.video_id is not null
       )
       -- Accept by word count (reel_topic_said_enough) OR Jev blind-checked probability (#5743).
       -- Every safety rule below still applies equally; Jev never overrides one, and minute_text must be present.
@@ -99,7 +130,7 @@ allowed as (
       and m.end_seconds - m.start_seconds >= 15
       and b.body_type is distinct from 'school_board'
       and coalesce(j.jurisdiction_type, '') !~* 'school'
-      and concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, mo.body_name, l.event_title, mo.title) !~* {{ decision_clip_school_name_pattern() }}
+      and concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, mo.body_name, pm.body_name, l.event_title, mo.title) !~* {{ decision_clip_school_name_pattern() }}
       and concat_ws(' ', l.event_title, mo.title, said.minute_text) !~* {{ decision_clip_youth_pattern() }}
       and said.minute_text !~* {{ reel_young_age_pattern() }}
       and said.minute_text !~* {{ first_person_status_regex() }}
@@ -129,6 +160,8 @@ allowed as (
             and sm.meeting_key <> sm.source_id
             and sm.meeting_key ~ '^[A-Za-z0-9_-]{11}$'
       )
+      -- and the city's own portal wins over Open Publica's copy, when the portal's recording has the topic too (#5988)
+      and not exists (select 1 from portal_copy as pc where pc.video_id = m.video_id and pc.topic_id = m.topic_id)
       and not exists (
           select 1 from {{ ref('openpublica_youtube_mirror') }} as ym
           inner join {{ ref('topic_transcript_link') }} as yt

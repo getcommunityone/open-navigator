@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: int_decision_spoken_start
+    description: >
+      Where a recording's own timed words introduce each decision (#5989). One row per decision with a discussion window
+      whose recording has timed words; a recording whose transcript has no times has no row. decision_clip takes its
+      clips from the rows with a start. Internal, never published to public.
+    columns:
+      - name: decision_media_anchor_id
+        description: "Primary key, and foreign key to stg_decision_media_anchor."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_decision_media_anchor')
+                field: decision_media_anchor_id
+      - name: analysis_id
+        description: "The meeting (event_meeting.event_meeting_id)."
+        data_tests: [not_null]
+      - name: decision_id
+        description: "The decision's id inside its meeting."
+        data_tests: [not_null]
+      - name: video_id
+        description: "The recording."
+        data_tests: [not_null]
+      - name: read_start_seconds
+        description: "The start the AI reading gave, unchanged."
+      - name: read_end_seconds
+        description: "The end the AI reading gave, unchanged."
+      - name: spoken_start_seconds
+        description: "Where the item starts by the recording's own words; null when they don't tell."
+      - name: spoken_end_seconds
+        description: "The start plus the length the reading gave, never past the last timed words; null with no start."
+      - name: match_share
+        description: "How much of what the decision's words are worth the best place in the recording says, 0 to 1."
+      - name: start_source
+        description: "as_read (the reading's start holds), moved (found elsewhere) or not_found."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [as_read, moved, not_found]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(spoken_start_seconds is null) = (start_source = 'not_found')"
+
+unit_tests:
+  - name: int_decision_spoken_start_finds_the_item_5989
+    description: >
+      A start the words agree with stays; one in the item before moves to the line that calls the item; an item nobody
+      names has no start; a recording with no times gives no row.
+    model: int_decision_spoken_start
+    given:
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 1, video_id: 'video000001'}
+          - {event_meeting_id: 2, video_id: 'video000002'}
+      - input: ref('stg_decision_media_anchor')
+        rows:
+          - {decision_media_anchor_id: 'kept', analysis_id: 1, decision_id: 'D1', window_start_seconds: 100, window_end_seconds: 400}
+          - {decision_media_anchor_id: 'moved', analysis_id: 1, decision_id: 'D2', window_start_seconds: 300, window_end_seconds: 500}
+          - {decision_media_anchor_id: 'unnamed', analysis_id: 1, decision_id: 'D3', window_start_seconds: 600, window_end_seconds: 700}
+          - {decision_media_anchor_id: 'untimed', analysis_id: 2, decision_id: 'D1', window_start_seconds: 600, window_end_seconds: 700}
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select 1 as analysis_id, 'D1' as decision_id, 'Willow Bakery patio permit' as headline, null as decision_statement
+          union all select 1, 'D2', 'Harbor Lantern Sushi beer permit', null
+          union all select 1, 'D3', 'Quarry trailhead drainage culvert', null
+          union all select 2, 'D1', 'Willow Bakery patio permit', null
+      - input: ref('int_decision_recording_line')
+        rows:
+          - {video_id: 'video000001', line_no: 1, start_seconds: 10, cue_text: 'good evening everyone'}
+          - {video_id: 'video000001', line_no: 2, start_seconds: 20, cue_text: 'please stand'}
+          - {video_id: 'video000001', line_no: 3, start_seconds: 102, cue_text: 'item number 4 Willow Bakery'}
+          - {video_id: 'video000001', line_no: 4, start_seconds: 106, cue_text: 'asks for a patio permit'}
+          - {video_id: 'video000001', line_no: 5, start_seconds: 200, cue_text: 'any questions from the members'}
+          - {video_id: 'video000001', line_no: 6, start_seconds: 300, cue_text: 'all in favor'}
+          - {video_id: 'video000001', line_no: 7, start_seconds: 310, cue_text: 'motion carries'}
+          - {video_id: 'video000001', line_no: 8, start_seconds: 450, cue_text: 'we will continue with item number 5'}
+          - {video_id: 'video000001', line_no: 9, start_seconds: 455, cue_text: 'Harbor Lantern Sushi'}
+          - {video_id: 'video000001', line_no: 10, start_seconds: 460, cue_text: 'a beer permit'}
+          - {video_id: 'video000001', line_no: 11, start_seconds: 620, cue_text: 'thank you all'}
+          - {video_id: 'video000001', line_no: 12, start_seconds: 900, cue_text: 'we are adjourned'}
+    expect:
+      rows:
+        - {decision_media_anchor_id: 'kept', spoken_start_seconds: 100, spoken_end_seconds: 400, start_source: 'as_read'}
+        - {decision_media_anchor_id: 'moved', spoken_start_seconds: 450, spoken_end_seconds: 650, start_source: 'moved'}
+        - {decision_media_anchor_id: 'unnamed', spoken_start_seconds: null, spoken_end_seconds: null, start_source: 'not_found'}

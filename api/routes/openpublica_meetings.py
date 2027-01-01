@@ -34,7 +34,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.privacy_redaction import TEXT_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool, normalize_state_input
@@ -128,6 +128,13 @@ class OpenPublicaTranscript(BaseModel):
     openpublica_url: str
     source_url: Optional[str] = None
     attribution: str = ATTRIBUTION
+
+
+class UnredactedTranscript(OpenPublicaTranscript):
+    """The transcript as Open Publica gives it, for our own code only (#5911): filter it before serving any of it."""
+
+    # What kind of government it is: a school district's may not say so in its name. Never served.
+    jurisdiction_type: Optional[str] = Field(default=None, exclude=True)
 
 
 # --- helpers ------------------------------------------------------------------------------------------------------
@@ -444,14 +451,13 @@ async def get_openpublica_meeting(meeting_id: str) -> OpenPublicaMeetingDetail:
     return await redact_response(_detail(row), OP_TEXT_FIELDS)
 
 
-@router.get("/{meeting_id}/transcript", response_model=OpenPublicaTranscript)
-async def get_openpublica_transcript(meeting_id: str) -> OpenPublicaTranscript:
-    """The meeting's transcript: cached copy, else one fetch from Open Publica. Speaker labels are "Speaker N"."""
+async def unredacted_transcript(meeting_id: str) -> UnredactedTranscript:
+    """The cached copy, else one fetch from Open Publica, before any privacy filter (#5911). Never return it from a route."""
     with tracer.start_as_current_span("openpublica-meeting-transcript") as span:
         span.set_attribute("openpublica.meeting_id", meeting_id)
         row = await _get_row(
             meeting_id,
-            "m.meeting_id, m.jurisdiction_name, m.state_code, m.body_name, m.transcript_url, "
+            "m.meeting_id, m.jurisdiction_name, m.jurisdiction_type, m.state_code, m.body_name, m.transcript_url, "
             "m.openpublica_url, m.source_url",
         )
         # Use the database row's stored meeting_id, never the request string (#2144, CodeQL path-injection).
@@ -476,13 +482,19 @@ async def get_openpublica_transcript(meeting_id: str) -> OpenPublicaTranscript:
             _write_cache(canonical_id, segments)
         span.set_attribute("openpublica.segments", len(segments))
 
-    payload = OpenPublicaTranscript(
+    return UnredactedTranscript(
         meeting_id=row["meeting_id"],
         jurisdiction_name=row["jurisdiction_name"],
+        jurisdiction_type=row["jurisdiction_type"],
         state_code=row["state_code"],
         body_name=row["body_name"],
         segments=[TranscriptSegment(**s) for s in segments],
         openpublica_url=row["openpublica_url"],
         source_url=row["source_url"],
     )
-    return await redact_response(payload, OP_TEXT_FIELDS)
+
+
+@router.get("/{meeting_id}/transcript", response_model=OpenPublicaTranscript)
+async def get_openpublica_transcript(meeting_id: str) -> OpenPublicaTranscript:
+    """The meeting's transcript: cached copy, else one fetch from Open Publica. Speaker labels are "Speaker N"."""
+    return await redact_response(await unredacted_transcript(meeting_id), OP_TEXT_FIELDS)

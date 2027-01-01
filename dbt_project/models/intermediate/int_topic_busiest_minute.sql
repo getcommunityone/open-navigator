@@ -20,7 +20,8 @@
 
     GRAIN: one row per (video_id, topic_id) for every timed curated topic link of a YouTube or Open Publica recording
     (openpublica:<meeting_id>, with a direct http(s) video_url and no YouTube copy) since topic_minute_since
-    (topic_transcript_link). PK: (video_id, topic_id).
+    (topic_transcript_link), and of a meeting portal's recording whose video is a file (<platform>:<meeting_uid>, CivicClerk
+    today, #5988). PK: (video_id, topic_id).
 
     WHY NOT THE FIRST MENTION: topic_transcript_link.start_seconds is where a topic is first said, and that is usually the
     agenda being read out. Two blind judges found 59 of 120 clips that started there to be about their topic.
@@ -58,6 +59,14 @@ with phrase as (
     group by t.topic_id
 ),
 
+-- a city's own meeting portal that gives the video as a file (#5988). Its own step: the portals list 500,000 meetings, and
+-- joining them all to every link by a made-up id is slow
+portal as materialized (
+    select pm.platform || ':' || pm.meeting_uid as video_id
+    from {{ ref('stg_bronze_platform_meeting') }} as pm
+    where {{ is_direct_video_file('pm.video_url') }}
+),
+
 link as (
     select l.video_id, l.topic_id, l.event_date, p.rx, md5(p.rx) as phrase_key
     from {{ ref('topic_transcript_link') }} as l
@@ -65,6 +74,7 @@ link as (
     left join {{ ref('meeting_openpublica') }} as mo
         on l.video_id like 'openpublica:%'
        and mo.meeting_id = split_part(l.video_id, ':', 2)
+    left join portal as pm on pm.video_id = l.video_id
     where l.start_seconds is not null
       and l.event_date >= '{{ since }}'::date
       and l.topic_id not in ({{ reel_held_topic_ids() }})
@@ -88,6 +98,16 @@ link as (
                   inner join {{ ref('topic_transcript_link') }} as yt
                       on yt.video_id = ym.video_id and yt.start_seconds is not null
                   where ym.meeting_id = split_part(l.video_id, ':', 2)
+              )
+          )
+          -- a portal's video file with no YouTube copy (#5988)
+          or (
+              pm.video_id is not null
+              and not exists (
+                  select 1 from {{ ref('meeting_source_map') }} as sm
+                  where sm.source_id = l.video_id
+                    and sm.meeting_key <> sm.source_id
+                    and sm.meeting_key ~ '^[A-Za-z0-9_-]{11}$'
               )
           )
       )

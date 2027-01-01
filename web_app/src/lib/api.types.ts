@@ -17443,6 +17443,8 @@ export interface components {
             /** Outcome */
             outcome?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
+            /** Platform Meeting Id */
+            platform_meeting_id?: string | null;
             /**
              * Player
              * @default youtube
@@ -21363,6 +21365,11 @@ export interface components {
              */
             cause?: string | null;
             /**
+             * Decision Context
+             * @description Whether speakers spoke in a meeting with a recorded vote on the topic ('vote') or general discussion without a vote ('discussion') (#5982).
+             */
+            decision_context?: ("vote" | "discussion") | null;
+            /**
              * Everyday Frame
              * @description The reason's frame in everyday words (policy_frame.everyday_label).
              */
@@ -21906,6 +21913,8 @@ export interface components {
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /** Platform Meeting Id */
+            platform_meeting_id?: string | null;
             /**
              * Player
              * @default youtube

@@ -1074,7 +1074,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reason
   type: table
-  description: 'Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason.'
+  description: 'Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug, place_level, place_key, decision_context, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason.'
 - name: topic_place_reason_person
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reason_person

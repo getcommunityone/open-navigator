@@ -68,6 +68,7 @@ class _Conn:
         no_problem_column=False,
         people=None,
         no_card_columns=False,
+        no_decision_context_column=False,
         no_people_table=False,
         no_question_kind_column=False,
     ):
@@ -91,6 +92,7 @@ class _Conn:
         self.no_problem_column = no_problem_column
         self.people = people or []
         self.no_card_columns = no_card_columns
+        self.no_decision_context_column = no_decision_context_column
         self.no_people_table = no_people_table
         self.no_question_kind_column = no_question_kind_column
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
@@ -144,6 +146,12 @@ class _Conn:
                 raise asyncpg.exceptions.UndefinedTableError(
                     'relation "topic_place_reason" does not exist'
                 )
+            if self.no_decision_context_column or self.no_card_columns:
+                raise asyncpg.exceptions.UndefinedColumnError(
+                    "column p.decision_context does not exist"
+                )
+            return self.reasons
+        if sql is tqr._REASONS_SQL_NO_CONTEXT:
             if self.no_card_columns:
                 raise asyncpg.exceptions.UndefinedColumnError(
                     "column p.moral_evaluation does not exist"
@@ -1005,3 +1013,47 @@ def test_official_voice_and_question_kind_served(get) -> None:
     legacy_body = get(legacy, question=QUESTIONS[0]["proposition_slug"]).json()
     assert legacy_body["question_kind"] is None
     assert any(c[0] is tqr._QUESTIONS_SQL_LEGACY for c in legacy.calls)
+
+
+def test_decision_context_caps_independently_and_falls_back(get) -> None:
+    q = "short-term-rentals.q-restrict"
+    rows = []
+    for i in range(tqr.REASONS_PER_SIDE + 2):
+        rows.append(
+            {
+                **_card("national", "US", "for", f"{q}:for:v-{i}", 20 - i, f"cv-{i}"),
+                "decision_context": "vote",
+            }
+        )
+        rows.append(
+            {
+                **_card("national", "US", "for", f"{q}:for:d-{i}", 15 - i, f"cd-{i}"),
+                "decision_context": "discussion",
+            }
+        )
+    shaped = tqr.shape_reasons(rows)
+    by_ctx: dict[str, list] = {}
+    for item in shaped["reasons"]:
+        by_ctx.setdefault(item.decision_context or "", []).append(item)
+    assert len(by_ctx["vote"]) == tqr.REASONS_PER_SIDE
+    assert len(by_ctx["discussion"]) == tqr.REASONS_PER_SIDE
+
+    # Fallback when serving copy lacks decision_context column (#5982)
+    q_old = "data-centers.p2-siting"
+    old = _Conn(
+        sided=[{"proposition_slug": q_old, "sided": 2, "divided": 1}],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[
+            _card("national", "US", "for", f"{q_old}:for:r1", 4, "c1", moral="Keep rules.")
+        ],
+        no_decision_context_column=True,
+    )
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    resp = get(old, question=q_old)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["reasons"][0]["decision_context"] is None
+    assert body["reasons"][0]["moral_evaluation"] == "Keep rules."
+    assert any(c[0] is tqr._REASONS_SQL_NO_CONTEXT for c in old.calls)

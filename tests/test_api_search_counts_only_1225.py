@@ -113,6 +113,28 @@ def test_counts_only_returns_unscoped_leaders_total_and_skips_row_leg(monkeypatc
     assert all(v == [] for v in body["results"].values())
 
 
+def test_a_database_error_leaves_the_officials_count_out_and_is_not_kept(monkeypatch):
+    """#5887: "Officials 0" on a database error is a made-up number. The total is left out, and no cache keeps the answer."""
+    degraded: list[bool] = []
+
+    async def bills_count(*a, **k):
+        return 17
+
+    async def down():
+        raise ConnectionError("database is restarting")
+
+    monkeypatch.setattr(search_postgres, "get_db_pool", down)
+    monkeypatch.setattr(search, "count_bills", bills_count)
+    monkeypatch.setattr(search, "_count_cache", {})
+    monkeypatch.setattr(search.search_cache, "mark_degraded", lambda: degraded.append(True))
+
+    res = _get({"types": "leaders,bills", "limit": 1, "counts_only": "true"})
+    assert res.status_code == 200
+    assert res.json()["type_totals"] == {"bills": 17}
+    assert degraded == [True]
+    assert search._count_cache == {}
+
+
 def test_without_counts_only_the_row_legs_still_run(monkeypatch):
     calls: list[str] = []
 

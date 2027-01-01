@@ -88,7 +88,7 @@ export function reelFromClip(clip: ReelClip): Reel | null {
   // Topic and viral clips are not decisions: whatever they came with, they have no outcome, vote, theme or decision sentence.
   const decision = clip.kind === 'decision' ? clip : null
   const meetingId = clip.event_meeting_id ?? null
-  const meetingUrl = meetingId === null ? meetingPageHref({ videoId: clip.video_id, startSeconds: start }) : `/meetings/${meetingId}?t=${start}`
+  const meetingUrl = meetingId === null ? meetingPageHref({ videoId: clip.platform_meeting_id ? `platform:${clip.platform_meeting_id}` : clip.video_id, startSeconds: start }) : `/meetings/${meetingId}?t=${start}`
   if (!meetingUrl) return null
   return {
     id: clip.reel_id,
