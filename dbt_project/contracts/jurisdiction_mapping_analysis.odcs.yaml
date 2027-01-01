@@ -31,6 +31,9 @@ schema:
     unique: true
     primaryKey: true
     primaryKeyPosition: 1
+    relationships:
+    - type: foreignKey
+      to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
     quality:
     - type: library
       metric: duplicateValues

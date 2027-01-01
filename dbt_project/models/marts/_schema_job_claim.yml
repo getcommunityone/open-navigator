@@ -51,6 +51,9 @@ models:
               field: event_meeting_id
               config:
                 severity: warn
+        config:
+          meta:
+            deferred_foreign_key: {to: event_meeting, to_column: event_meeting_id}
       - name: meeting_date
         description: "Meeting date from event_meeting (null when it isn't a valid ISO date)."
         data_type: date

@@ -66,6 +66,9 @@ models:
           - relationships:
               to: ref('mdm_organization')
               field: master_org_id
+        config:
+          meta:
+            deferred_foreign_key: {to: mdm_organization, to_column: master_org_id}
       - name: grantee_name
         description: "Recipient organization name (Schedule I Part II col (a))."
         data_type: text

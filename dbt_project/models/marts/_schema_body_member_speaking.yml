@@ -34,6 +34,9 @@ models:
         data_type: text
         constraints:
           - type: not_null
+          - type: foreign_key
+            to: ref('governing_body')
+            to_columns: [governing_body_id]
       - name: body_membership_id
         description: "FK to body_membership: the member's roster row."
         data_type: text

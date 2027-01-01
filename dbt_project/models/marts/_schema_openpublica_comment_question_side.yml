@@ -52,6 +52,9 @@ models:
         data_type: integer
         constraints:
           - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
       - name: meeting_id
         description: "The Open Publica meeting."
         data_type: text
@@ -65,6 +68,10 @@ models:
       - name: jurisdiction_id
         description: "Our jurisdiction for the meeting, when crosswalked."
         data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: state_code
         description: "2-letter state code."
         data_type: text

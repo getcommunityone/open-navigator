@@ -36,6 +36,14 @@
         dbt run-operation ensure_declared_foreign_keys
         dbt run-operation ensure_declared_foreign_keys --args '{dry_run: true}'
 
+    #6022: a column can instead declare a deferred key, which dbt does not put in the
+    table it builds, so it can neither slow nor fail the build, and adds no edge to the
+    DAG. Only this macro adds it, after the run:
+
+        config:
+          meta:
+            deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
+
     `to:` is read as `ref('model')` or `ref('package', 'model')`; any other form
     (a free-text `expression:`) is logged and skipped.
 -#}
@@ -52,6 +60,11 @@
     {%- for c in col.constraints if c.type == 'foreign_key' -%}
       {%- do specs.append({'node': node, 'cols': [col.name], 'to': c.to, 'to_cols': c.to_columns or []}) -%}
     {%- endfor -%}
+    {#- #6022: a key the build itself must not check; added here only. -#}
+    {%- set later = ((col.config or {}).get('meta') or col.meta or {}).get('deferred_foreign_key') -%}
+    {%- if later -%}
+      {%- do specs.append({'node': node, 'cols': [col.name], 'to': "ref('" ~ later.to ~ "')", 'to_cols': [later.to_column]}) -%}
+    {%- endif -%}
   {%- endfor -%}
 {%- endfor -%}
 
@@ -74,7 +87,7 @@
     {%- set ref_args = to_txt[4:-1].split(',') -%}
     {%- set parent_name = (ref_args[-1] | trim(" '\"")) -%}
     {%- set found = namespace(node=none) -%}
-    {%- for n in graph.nodes.values() if n.resource_type == 'model' and n.name == parent_name -%}
+    {%- for n in graph.nodes.values() if n.resource_type in ('model', 'seed') and n.name == parent_name -%}
       {%- set found.node = n -%}
     {%- endfor -%}
     {%- if found.node is not none -%}

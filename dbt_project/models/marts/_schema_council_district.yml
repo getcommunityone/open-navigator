@@ -72,6 +72,9 @@ models:
       - name: person_id
         description: "The member on our roster (body_membership, the place's main body, current seat), matched by name; null when no match."
         data_type: text
+        config:
+          meta:
+            deferred_foreign_key: {to: person_government, to_column: person_id}
       - name: contact_email
         description: "The district's official email as the city lists it (for a vacant seat, the office the city names)."
         data_type: text

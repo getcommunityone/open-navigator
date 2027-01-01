@@ -59,6 +59,10 @@ models:
           - relationships:
               to: ref('meeting_openpublica')
               field: meeting_id
+        constraints:
+          - type: foreign_key
+            to: ref('meeting_openpublica')
+            to_columns: [meeting_id]
       - name: video_id
         description: "The meeting key every reader joins on: the YouTube video id, or 'openpublica:' || meeting_id for Open Publica rows (never null; #2904)."
         data_type: text

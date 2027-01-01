@@ -89,3 +89,6 @@ schema:
     logicalType: string
     physicalType: text
     description: The organization master row, when the company is in MDM (data centers, short-term rentals); else null.
+    relationships:
+    - type: foreignKey
+      to: mdm_organization.odcs.yaml#/schema/mdm_organization/properties/master_org_id

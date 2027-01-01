@@ -32,6 +32,9 @@ models:
           - relationships:
               to: ref('policy_question')
               field: question_id
+        config:
+          meta:
+            deferred_foreign_key: {to: policy_question, to_column: question_id}
       - name: to_question_id
         description: "FK -> policy_question.question_id (typically a local-decision question)."
         data_type: text
@@ -41,6 +44,9 @@ models:
           - relationships:
               to: ref('policy_question')
               field: question_id
+        config:
+          meta:
+            deferred_foreign_key: {to: policy_question, to_column: question_id}
       - name: relation_type
         description: "preempts | implements | related."
         data_type: text

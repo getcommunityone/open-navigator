@@ -95,6 +95,9 @@ schema:
     logicalType: string
     physicalType: text
     description: The member on our roster (body_membership, the place's main body, current seat), matched by name; null when no match.
+    relationships:
+    - type: foreignKey
+      to: person_government.odcs.yaml#/schema/person_government/properties/person_id
   - id: contact_email
     name: contact_email
     logicalType: string

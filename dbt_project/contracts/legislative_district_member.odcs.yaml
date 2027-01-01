@@ -46,6 +46,9 @@ schema:
     logicalType: string
     physicalType: text
     description: The member's page on our site, when we have one.
+    relationships:
+    - type: foreignKey
+      to: person_government.odcs.yaml#/schema/person_government/properties/person_id
   - id: member_name
     name: member_name
     logicalType: string

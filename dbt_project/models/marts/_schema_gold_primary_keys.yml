@@ -97,6 +97,9 @@ models:
     description: "Array of the linked jurisdiction ids, sorted."
   - name: jurisdiction_id
     description: "First linked jurisdiction id (scalar). NULL when the channel is not linked to a jurisdiction."
+    config:
+      meta:
+        deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
   - name: jurisdiction_association_count
     description: "Number of entries in jurisdictions (0 when none)."
   - name: event_jurisdiction_count
@@ -134,6 +137,9 @@ models:
     constraints:
     - type: not_null
     - type: primary_key
+    - type: foreign_key
+      to: ref('mdm_organization')
+      to_columns: [master_org_id]
     tests:
     - unique
     - not_null
@@ -253,6 +259,9 @@ models:
     description: 'Organization side, FK to serving_mdm_organization.master_org_id (added NOT VALID in the model post_hook). Only orgs kept in serving_mdm_organization appear.'
   - name: jurisdiction_id
     description: 'Jurisdiction side, FK to jurisdictions.jurisdiction_id (added NOT VALID in the model post_hook).'
+    config:
+      meta:
+        deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
   - name: jurisdiction_level
     description: 'Tier of the link: ''city'' | ''county'' | ''state''.'
   - name: match_method
@@ -276,6 +285,9 @@ models:
     constraints:
     - type: not_null
     - type: primary_key
+    config:
+      meta:
+        deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
   - name: name
     description: "Jurisdiction name from int_jurisdictions."
     data_type: varchar
@@ -408,6 +420,9 @@ models:
     - type: not_null
     tests:
     - not_null
+    config:
+      meta:
+        deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
   - name: website_record_key
     description: "Stable unique key of the website candidate row in int_jurisdiction_websites (e.g. a GSA domain, or source|state|name). Part of the primary key."
     constraints:

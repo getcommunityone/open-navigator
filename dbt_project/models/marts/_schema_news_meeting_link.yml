@@ -48,6 +48,9 @@ models:
               arguments:
                 to: ref('civicsearch_topic')
                 field: topic_id
+        config:
+          meta:
+            deferred_foreign_key: {to: civicsearch_topic, to_column: topic_id}
       - name: topic_slug
         data_type: text
         description: "Curated topic slug (civicsearch_topic.query_id)."

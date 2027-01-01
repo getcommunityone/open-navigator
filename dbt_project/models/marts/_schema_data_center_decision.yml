@@ -109,6 +109,10 @@ models:
           - relationships:
               to: ref('meeting_openpublica')
               field: meeting_id
+        constraints:
+          - type: foreign_key
+            to: ref('meeting_openpublica')
+            to_columns: [meeting_id]
 
 unit_tests:
   # #2904: Open Publica votes become decision rows, keyed by the vote id, with no event_meeting_id.

@@ -56,6 +56,10 @@ models:
       - name: master_org_id
         description: "The organization master row, when the company is in MDM (data centers, short-term rentals); else null."
         data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('mdm_organization')
+            to_columns: [master_org_id]
 
   - name: topic_company_mention
     description: >

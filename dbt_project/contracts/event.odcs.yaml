@@ -94,6 +94,9 @@ schema:
     logicalType: string
     physicalType: text
     description: Canonical jurisdiction id of the place that held the meeting (see jurisdictions.jurisdiction_id). For LocalView rows a hand-reviewed YouTube attribution override (int_youtube__attribution_override) wins over LocalView's resolved place; an override with no place leaves this null.
+    relationships:
+    - type: foreignKey
+      to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
   - id: channel_id
     name: channel_id
     logicalType: string

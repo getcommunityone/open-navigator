@@ -207,6 +207,9 @@ schema:
     logicalType: string
     physicalType: text
     description: The Open Publica meeting (meeting_openpublica.meeting_id) judged the same meeting; null when none. The API drops this row when it lists Open Publica meetings.
+    relationships:
+    - type: foreignKey
+      to: meeting_openpublica.odcs.yaml#/schema/meeting_openpublica/properties/meeting_id
   - id: agenda_items
     name: agenda_items
     logicalType: array

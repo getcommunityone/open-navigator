@@ -23,6 +23,9 @@ models:
         description: Matched jurisdiction identifier.
         constraints:
           - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
         data_tests:
           - not_null
       - name: source_url
