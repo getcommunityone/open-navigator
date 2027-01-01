@@ -7,6 +7,7 @@ place: Windsor, CT
 date: 2026-04-06
 decision:
   date: 2026-05-12
+  outcome: Rejected by voters
   result: Voters rejected the funding, 2,315 to 1,769. The council had passed it 5 to 4.
   source: https://www.windsorct.gov/DocumentCenter/View/5947/Budget-Results---May-12-2026
 hook:
@@ -27,9 +28,11 @@ clips:
   - start: 2692.8
     end: 2694.7
     words: Pedestrians need more than visibility.
+    at: [2692.8, 2693.37, 2693.67, 2693.89, 2694.07]
   - start: 2694.75
     end: 2696.25
     words: They need physical protection.
+    at: [2694.85, 2694.97, 2695.19, 2695.59]
 - source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
   start: 4755.55
   end: 4761.1
@@ -43,9 +46,11 @@ clips:
   - start: 4755.6
     end: 4758.0
     words: We have never had any issues until this road diet
+    at: [4755.69, 4755.79, 4755.89, 4756.09, 4756.33, 4756.49, 4756.77, 4757.03, 4757.31, 4757.53]
   - start: 4758.0
     end: 4761.05
     words: was thrown on upon us 10 years ago this summer
+    at: [4758, 4758.07, 4758.29, 4758.45, 4758.73, 4758.97, 4759.97, 4760.19, 4760.45, 4760.65]
 - source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
   start: 4819.75
   end: 4827.75
@@ -59,12 +64,15 @@ clips:
   - start: 4819.8
     end: 4821.9
     words: Broad Street is the center of our downtown,
+    at: [4819.8, 4820.07, 4820.29, 4820.45, 4820.55, 4820.75, 4820.89, 4820.97]
   - start: 4822.0
     end: 4824.3
     words: but too often traffic moves too quickly
+    at: [4822, 4822.23, 4822.39, 4822.67, 4822.97, 4823.39, 4823.55]
   - start: 4824.3
     end: 4827.7
     words: for what should be a safe, welcoming place for people to walk.
+    at: [4824.3, 4824.59, 4824.73, 4824.91, 4825.11, 4825.21, 4825.61, 4826.37, 4826.71, 4826.89, 4827.09, 4827.23]
 - source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
   start: 4197.25
   end: 4200.85
@@ -78,9 +86,11 @@ clips:
   - start: 4197.3
     end: 4199.3
     words: Bike paths will be only for a few hundred yards,
+    at: [4197.3, 4197.47, 4197.73, 4197.93, 4198.13, 4198.35, 4198.59, 4198.71, 4198.81, 4199.05]
   - start: 4199.4
     end: 4200.8
     words: so it doesn't make any sense.
+    at: [4199.53, 4199.61, 4199.71, 4199.95, 4200.11, 4200.25]
 - source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
   start: 4789.1
   end: 4792.1
@@ -94,6 +104,7 @@ clips:
   - start: 4789.15
     end: 4792.05
     words: I just hope that you don't let this go through.
+    at: [4789.15, 4789.54, 4789.68, 4789.92, 4790.2, 4791.1, 4791.24, 4791.38, 4791.54, 4791.7]
 - source: https://archive.org/download/openpublica-windsor-connecticut-28550b1c-cf75-42dd-b6e8-9e6f545a79f1/28550b1c-cf75-42dd-b6e8-9e6f545a79f1.mp4
   start: 8679.45
   end: 8681.85
@@ -107,6 +118,7 @@ clips:
   - start: 8679.5
     end: 8681.8
     words: And that passes, five, four, zero.
+    at: [8679.5, 8679.93, 8680.07, 8680.45, 8681.21, 8681.51]
 local:
   title: In Windsor, CT
   note: Town council · April 6, 2026
