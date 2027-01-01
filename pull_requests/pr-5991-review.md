@@ -5,7 +5,7 @@ title: "fix(reels): clips start where their item is really discussed, and a gues
 author: jcbowyer
 reviewed_at: 2027-01-01
 reviewer: github-actions
-head_sha: f58005f2b8949a0e5c57089eee35524d2a9f6bbf
+head_sha: 50d413f95583133e21f80ea4d920d188d9bc9017
 verdict: approve
 ---
 
@@ -32,13 +32,14 @@ Automated review (#648) for PR #5991 on `fix/5989-clip-starts`. Heuristic rubric
 - `packages/hosting/src/hosting/topic_nightly.py`
 - `packages/scrapers/src/scrapers/youtube/fetch_localview_captions.py`
 - `packages/scrapers/tests/test_fetch_localview_captions_3034.py`
+- `pull_requests/pr-5991-review.md`
 - `web_app/src/components/reels/SaidInClip.test.tsx`
 - `web_app/src/components/reels/clipWords.ts`
 - `web_docs/docs/development/reels-design.md`
 
 ## CI Status
 
-See the PR checks on `f58005f2b894`.
+See the PR checks on `50d413f95583`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
