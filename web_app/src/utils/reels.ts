@@ -18,6 +18,23 @@ export const VIRAL_CATEGORY_LABEL: Record<string, string> = {
   taxes_spending_salaries: 'Taxes, spending and salaries',
   meeting_confrontations: 'Meeting confrontations',
 }
+
+/** Compact view label from a verified view count (floors so "+" never overstates the count). Null when missing or < 1,000. */
+export function formatViralViews(count: number | null | undefined): string | null {
+  if (count == null || !Number.isFinite(count) || count < 1000) return null
+  if (count >= 1_000_000) {
+    const m = Math.floor(count / 100_000) / 10
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M+ views`
+  }
+  const k = Math.floor(count / 1_000)
+  return `${k}K+ views`
+}
+
+/** Badge copy for one viral clip: "Viral · 1.3M+ views", "Viral · 402K+ views", or "Viral" when uncounted. */
+export function viralBadgeLabel(count: number | null | undefined): string {
+  const views = formatViralViews(count)
+  return views ? `Viral · ${views}` : 'Viral'
+}
 /** A computer: the whole meeting is beside the clip, and the Topic map has its timeline in view. */
 export const REELS_WIDE = '(min-width: 1024px)'
 

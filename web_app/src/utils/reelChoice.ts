@@ -73,7 +73,7 @@ export function choiceLabel({ kind, value, place }: ReelChoice, first: (Pick<Ree
     q: () => `“${value}”`,
     place: () => first?.place || null,
     meeting: () => [first?.place, formatDateOnly(first?.date, CLIP_DATE)].filter(Boolean).join(' · ') || null,
-    viral: () => 'Widely shared moments',
+    viral: () => 'Viral clips',
   }[kind]()
   return { kind: KIND_LABEL[kind], name }
 }

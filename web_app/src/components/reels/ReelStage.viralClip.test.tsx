@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ReelDetails from './ReelDetails'
 import ReelStage from './ReelStage'
 import { ReelsStripView } from './ReelsStrip'
+import MomentRow from './map/MomentRow'
 import { reelFromClip, type Reel } from '../../utils/reels'
 
 const noop = vi.fn()
@@ -48,12 +49,22 @@ function viralReel(over: Partial<Reel> = {}): Reel {
 const wrap = (node: React.ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
 
 describe('viral reels (#5959)', () => {
-  it('renders viral badge without Summary prefix on ReelStage', () => {
+  it('renders amber viral badge with view count and without Summary prefix on ReelStage', () => {
     const html = wrap(<ReelStage reel={viralReel()} playing={false} following={false} onPlay={noop} onAction={noop} onMap={noop} />)
-    expect(html).toContain('Widely shared')
+    expect(html).toContain('Viral · 1.3M+ views')
+    const badge = html.match(/data-testid="reel-viral-badge">.*?<\/div>/)?.[0] ?? ''
+    expect(badge).toContain('bg-amber-300')
+    expect(badge).not.toContain('border-teal')
     expect(html).toContain('Development projects')
     expect(html).not.toContain('Summary:')
     expect(html).not.toContain('· Summary')
+  })
+
+  it('falls back to Viral without views when viralViewCount is null', () => {
+    const html = wrap(<ReelStage reel={viralReel({ viralViewCount: null })} playing={false} following={false} onPlay={noop} onAction={noop} onMap={noop} />)
+    const badge = html.match(/data-testid="reel-viral-badge">.*?<\/div>/)?.[0] ?? ''
+    expect(badge).toContain('>Viral<')
+    expect(badge).not.toContain('views')
   })
 
   it('renders Vimeo iframe when player is vimeo', () => {
@@ -71,11 +82,44 @@ describe('viral reels (#5959)', () => {
     expect(html).toContain('href="https://www.tiktok.com/@moreperfectunion/video/7628276009485258014"')
   })
 
-  it('renders Widely shared badge and link in ReelsStripView', () => {
+  it('renders Viral badge with views and Viral clips link in ReelsStripView', () => {
     const html = wrap(<ReelsStripView reels={[viralReel()]} total={1} />)
     expect(html).toContain('data-testid="strip-viral-badge"')
+    expect(html).toContain('Viral · 1.3M+ views')
     expect(html).toContain('data-testid="home-reels-viral"')
+    expect(html).toContain('>Viral clips<')
     expect(html).toContain('href="/reels?kinds=viral"')
+  })
+
+  it('renders amber viral badge with view count in MomentRow', () => {
+    const html = wrap(
+      <MomentRow
+        clip={{
+          reel_id: 'viral-ravenna-2026-04-10',
+          kind: 'viral',
+          event_decision_id: null,
+          event_meeting_id: null,
+          video_id: 'MrVXTejK4kI',
+          player: 'youtube',
+          media_url: null,
+          start_seconds: 2186,
+          end_seconds: 2448,
+          headline: 'Resident speaks against proposed AI data center and water use',
+          jurisdiction_id: 'ravenna_3965592',
+          jurisdiction_name: 'Ravenna',
+          state_code: 'OH',
+          viral_category: 'development_projects',
+          viral_view_count: 1300000,
+          topics: [],
+          matched_phrases: [],
+        }}
+        currentId=""
+        onPlay={noop}
+      />,
+    )
+    expect(html).toContain('data-testid="moment-viral-badge"')
+    expect(html).toContain('Viral · 1.3M+ views')
+    expect(html).toContain('bg-amber-300')
   })
 
   it('maps viral API clip with 15-360s duration and vimeo URL in reelFromClip', () => {

@@ -242,11 +242,15 @@ interface Ask {
 }
 
 /** Several requests as one list, newest first (one alone keeps its own order), with "Show more". */
-function List({ asks, what, empty, lead = null, between }: {
+function List({ asks, what, head = null, empty, instead, lead = null, between }: {
   asks: readonly Ask[]
   what: string
-  /** What stands here when nothing is on record. */
-  empty: ReactNode
+  /** The buttons and the heading over the cards, which say what the list holds. */
+  head?: ReactNode
+  /** What stands under them when nothing is on record. */
+  empty?: ReactNode
+  /** Another list, under its own heading, in place of this one when nothing is on record (#6009). */
+  instead?: ReactNode
   lead?: ReactNode
   between: Between
 }) {
@@ -263,11 +267,13 @@ function List({ asks, what, empty, lead = null, between }: {
   const lists = results.map((r) => r.data ?? [])
   const posts = lists.length === 1 ? lists[0]! : mergeFeed(lists, limit)
   const coming = results.some((r) => r.isPending)
-  if (coming && (posts.length === 0 || results.some((r, i) => r.isPending && !asks[i]!.late))) return <PanelSkeleton what={what} minHeight={420} />
+  if (coming && (posts.length === 0 || results.some((r, i) => r.isPending && !asks[i]!.late))) return <>{head}<PanelSkeleton what={what} minHeight={420} /></>
   const failed = [...new Set(asks.filter((_, i) => results[i]!.isError).map((a) => a.name))]
   const more = limit < MOST && (posts.length >= limit || lists.some((l) => l.length >= limit))
+  if (instead && posts.length === 0 && failed.length === 0) return <>{instead}</>
   return (
     <>
+      {head}
       {failed.length > 0 && <div className="mb-4"><Note role="alert">Meetings for {failed.join(', ')} could not be loaded right now.</Note></div>}
       {posts.length > 0 ? (
         <>
@@ -429,6 +435,29 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
       </section>
     )
   }
+  const heading = (what: string) => (
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
+      <h2 id="feed-h" className="m-0 font-display text-lg font-bold leading-snug text-stone-900 min-[640px]:text-xl" data-testid="feed-scope">
+        {what} · {label}
+      </h2>
+      <span className="flex items-center gap-x-4">
+        {oneTown && <Link to={townPath(oneTown.jurisdictionId, 'meetings')} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">All meetings</Link>}
+        {/* Signed out on a phone, Home's header has no town button (#5532). */}
+        {at === 'mine' && !signedIn && (
+          <button type="button" className="min-[768px]:hidden min-h-[44px] border-0 bg-transparent p-0 text-sm font-semibold text-teal-800 underline" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>
+            Change town
+          </button>
+        )}
+        {scope.mode === 'all' && scope.place && !own.town && <Link to={NATIONAL_HREF} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">Show all of the U.S.</Link>}
+      </span>
+    </div>
+  )
+  const head = (
+    <>
+      <TopicRow buttons={topicButtons(here, scope, topicSources(sources).length > 0)} chosen={topic ?? view} params={params} />
+      {heading(feedWhat(view, topicLabel))}
+    </>
+  )
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
       {own.town && at === 'mine' && <OwnTabs block={false} town={own.town} />}
@@ -436,24 +465,11 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
       {!own.town ? <Tabs at={at} own={own} /> : at !== 'mine' && !notice && <BackToMine town={own.town} />}
       {notice && <p role="status" className="mb-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700" data-testid="feed-notice">{notice}</p>}
       {at === 'mine' && mine.length > 1 && <TownButtons towns={mine} params={params} />}
-      <TopicRow buttons={topicButtons(here, scope, topicSources(sources).length > 0)} chosen={topic ?? view} params={params} />
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
-        <h2 id="feed-h" className="m-0 font-display text-lg font-bold leading-snug text-stone-900 min-[640px]:text-xl" data-testid="feed-scope">
-          {feedWhat(view, topicLabel)} · {label}
-        </h2>
-        <span className="flex items-center gap-x-4">
-          {oneTown && <Link to={townPath(oneTown.jurisdictionId, 'meetings')} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">All meetings</Link>}
-          {/* Signed out on a phone, Home's header has no town button (#5532). */}
-          {at === 'mine' && !signedIn && (
-            <button type="button" className="min-[768px]:hidden min-h-[44px] border-0 bg-transparent p-0 text-sm font-semibold text-teal-800 underline" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>
-              Change town
-            </button>
-          )}
-          {scope.mode === 'all' && scope.place && !own.town && <Link to={NATIONAL_HREF} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">Show all of the U.S.</Link>}
-        </span>
-      </div>
       {!topic && view === 'flags' ? (
-        <LensFeed scope={scope} between={between} />
+        <>
+          {head}
+          <LensFeed scope={scope} between={between} />
+        </>
       ) : (
         <List
           key={listKey}
@@ -461,15 +477,19 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
           what="the meetings"
           between={between}
           lead={asks[0]?.key[2] === 'places' ? <Lead>Each place’s newest first, so one busy town doesn’t fill the list.</Lead> : null}
-          empty={newest ? (
+          head={head}
+          empty={nothing}
+          // A town with no decision shows its meetings, and the heading says so: no decision is under it (#6009).
+          instead={newest && (
             <List
               asks={newest}
               what="the meetings"
               between={between}
-              lead={<Lead>We have no decisions on record for {label} yet. These are its newest recorded meetings.</Lead>}
-              empty={nothing}
+              head={heading(PLAIN_NAMES.latest)}
+              lead={<Lead>We have no decisions on record for {label} yet. These are its newest meetings.</Lead>}
+              instead={<>{head}{nothing}</>}
             />
-          ) : nothing}
+          )}
         />
       )}
       {own.town && at === 'mine' && (

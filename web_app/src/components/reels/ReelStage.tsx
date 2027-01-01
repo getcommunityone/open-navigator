@@ -12,7 +12,7 @@ import { themeLabel } from '../../lib/themeLabel'
 import { formatTimestamp } from '../../lib/timestamp'
 import { vimeoEmbedUrl } from '../../lib/vimeoEmbed'
 import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisionOutcome'
-import { CLIP_DATE, topicSaid, VIRAL_CATEGORY_LABEL, voteTally, type Reel, type Swipe } from '../../utils/reels'
+import { CLIP_DATE, topicSaid, viralBadgeLabel, VIRAL_CATEGORY_LABEL, voteTally, type Reel, type Swipe } from '../../utils/reels'
 import { MAP_TAB_LABEL, MAP_TABS, type MapTab } from '../../utils/reelMap'
 import ClipCaptions from './ClipCaptions'
 import ClipEnd from './ClipEnd'
@@ -29,7 +29,9 @@ const NOOP = () => {}
 const step = 'inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full text-[15px] font-bold text-white md:gap-1.5'
 const quiet = 'bg-[#292524] hover:bg-[#44403c] disabled:cursor-default disabled:text-stone-400 disabled:hover:bg-[#292524]'
 const skipBy = 'inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-[#292524] px-3 text-[13px] font-bold text-white hover:bg-[#44403c]'
-const tag = 'line-clamp-1 rounded-full border border-teal-300/70 bg-stone-950 px-2.5 py-0.5 text-[13px] font-semibold text-teal-200'
+const tagBase = 'line-clamp-1 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold'
+const tag = `${tagBase} border-teal-300/70 bg-stone-950 text-teal-200`
+const viralTag = `${tagBase} border-amber-300 bg-amber-300 font-bold text-stone-950 hover:bg-amber-200 no-underline`
 
 /** The colours of the decision cards' outcome chip (components/place/StoryCard.css). */
 const TONE: Record<OutcomeTone, string> = {
@@ -184,7 +186,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
               </div>
             ) : reel.kind === 'viral' ? (
               <div className="flex min-h-[44px] min-w-0 flex-wrap items-center gap-2" data-testid="reel-viral-badge">
-                <Link to="/reels?kinds=viral" className={`${tag} border-amber-300/80 text-amber-200 hover:bg-[#451a03] no-underline`}>Widely shared</Link>
+                <Link to="/reels?kinds=viral" className={viralTag}>{viralBadgeLabel(reel.viralViewCount)}</Link>
               </div>
             ) : clipTopics.length > 0 ? (
               <div className="flex min-h-[44px] min-w-0 flex-wrap items-center gap-x-2" data-testid="reel-topic">
