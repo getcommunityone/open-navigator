@@ -39,6 +39,16 @@ describe('how much is on record', () => {
     expect(html).not.toContain('1,200 cities')
   })
 
+  it('says local officials on a phone too, so it is not read as the count on the Officials button (#5888)', () => {
+    // .rt-long is the word a phone leaves out. This count is people in local office; the button's is every office on record, state legislators included.
+    const html = draw()
+    expect(html).toContain('<dt><span class="rt-long">local </span>governments')
+    expect(html).toContain('<dt><span class="rt-long">meeting </span>transcripts')
+    expect(html).toContain('<dt>local officials')
+    const header = readFileSync(resolve(process.cwd(), 'src/components/HeaderSearch.tsx'), 'utf8')
+    expect(header).toContain("label: 'Officials', params: { types: 'leaders' }")
+  })
+
   it('says how many of each kind where asked', () => {
     expect(draw({ kinds: true })).toContain('1,200 cities · 34 school districts')
   })
