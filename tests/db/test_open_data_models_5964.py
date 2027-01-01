@@ -27,7 +27,17 @@ INSERT INTO jurisdictions VALUES
     ('moved_9900005', '9900005', 'Moved', 'city', 'ZZ', 'Testland', 'https://moved.gov/', true),
     ('signin_9900006', '9900006', 'Signin', 'city', 'ZZ', 'Testland', 'https://signin.org', true),
     ('directory_9900007', '9900007', 'Directory', 'city', 'ZZ', 'Testland', 'http://www.city-data.com/x', true),
-    ('league_9900008', '9900008', 'League', 'city', 'ZZ', 'Testland', 'https://league.example.org', true);
+    ('league_9900008', '9900008', 'League', 'city', 'ZZ', 'Testland', 'https://league.example.org', true),
+    ('encyclopedia_9900009', '9900009', 'Encyclopedia', 'city', 'ZZ', 'Testland', 'https://encyclopedia.org', true),
+    ('police_9900010', '9900010', 'Chiefton', 'city', 'ZZ', 'Testland', 'https://chieftonpolice.gov', true),
+    ('parish_9900011', '99011', 'Bayou Parish', 'county', 'ZZ', 'Testland', 'https://bayoupolicejury.com', true),
+    ('weak_9900012', '9900012', 'Weakly', 'city', 'ZZ', 'Testland', 'https://othertown.org', true),
+    ('agreed_9900013', '9900013', 'Agreed', 'city', 'ZZ', 'Testland', 'https://agr.org', true),
+    ('inside_9900014', '9900014', 'Inside', 'city', 'ZZ', 'Testland', 'https://bigcounty.gov', true),
+    ('twin_9900015', '9900015', 'Twin', 'city', 'ZZ', 'Testland', 'https://twin.gov', true),
+    ('twin_9900000016', '9900000016', 'Twin', 'town', 'ZZ', 'Testland', 'https://www.twin.gov/', true),
+    ('sold_9900017', '9900017', 'Sold', 'city', 'ZZ', 'Testland', 'https://sold.org', true),
+    ('village_9900018', '9900018', 'Hamlet', 'city', 'NY', 'New York', 'https://townofhamletny.gov', true);
 CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
     is_checked boolean, is_working boolean, final_url text);
 INSERT INTO stg_jurisdiction_url_check VALUES
@@ -41,13 +51,23 @@ INSERT INTO stg_jurisdiction_url_check VALUES
     ('moved_9900005', 'https://moved.gov', '2026-12-20T00:00Z', true, true, 'https://www.moved.gov/Home'),
     ('signin_9900006', 'https://signin.org', '2026-12-20T00:00Z', true, true, 'https://accounts.google.com/v3/signin'),
     ('directory_9900007', 'http://www.city-data.com/x', '2026-12-20T00:00Z', true, true, 'http://www.city-data.com/x'),
-    ('league_9900008', 'https://league.example.org', '2026-12-20T00:00Z', true, true, 'https://league.example.org');
+    ('league_9900008', 'https://league.example.org', '2026-12-20T00:00Z', true, true, 'https://league.example.org'),
+    ('sold_9900017', 'https://sold.org', '2026-12-20T00:00Z', true, true, 'https://www.visitsold.com');
+INSERT INTO stg_jurisdiction_url_check
+    SELECT jurisdiction_id, website_url, '2026-12-20T00:00Z', true, true, website_url FROM jurisdictions
+    WHERE right(jurisdiction_id, 2)::int BETWEEN 9 AND 16 OR jurisdiction_id = 'village_9900018';
 CREATE TEMP TABLE int_jurisdiction_websites (jurisdiction_id text, website_url text, website_source text,
     website_record_key text);
 INSERT INTO int_jurisdiction_websites VALUES
     ('testville_9900001', 'https://testville.gov', 'league', 'tml|1'),
     ('testville_9900001', 'https://www.testville.gov/', 'gsa', 'gsa|1'),
-    ('league_9900008', 'https://league.example.org', 'league', 'tml|2');
+    ('league_9900008', 'https://league.example.org', 'league', 'tml|2'),
+    ('encyclopedia_9900009', 'https://encyclopedia.org', 'wikipedia', 'wikipedia|1'),
+    ('encyclopedia_9900009', 'https://encyclopedia.org', 'naco', 'naco|1'),
+    ('agreed_9900013', 'https://agr.org', 'wikipedia', 'wikipedia|2');
+INSERT INTO int_jurisdiction_websites
+    SELECT jurisdiction_id, website_url, CASE WHEN jurisdiction_id ~ '^(weak|agreed)' THEN 'wikidata' ELSE 'gsa' END, 'x|1'
+    FROM jurisdictions WHERE jurisdiction_id !~ '^(testville|league|encyclopedia)';
 CREATE TEMP TABLE jurisdiction_meeting_source (jurisdiction_id text, platform text, url text, last_ok_at timestamptz,
     last_status text);
 INSERT INTO jurisdiction_meeting_source VALUES
@@ -68,7 +88,10 @@ INSERT INTO governing_body VALUES
     ('b2', 'testville_9900001', 'Planning Commission', 'planning_commission', 'board_commission', false, 'observed'),
     ('b3', 'testville_9900001', 'School Board', 'school_board', 'governing', false, 'default'),
     ('b4', 'testville_9900001', 'Test Resident Questions for Council', 'board', 'board_commission', false, 'observed'),
-    ('b5', 'testville_9900001', 'Marina Committee', 'committee', 'committee', false, 'observed');
+    ('b5', 'testville_9900001', 'Marina Committee', 'committee', 'committee', false, 'observed'),
+    ('b6', 'testville_9900001', 'City Council Workshop', 'council', 'governing', false, 'source'),
+    ('b7', 'testville_9900001', 'City Clerk', 'board', 'board_commission', false, 'source'),
+    ('b8', 'testville_9900001', 'Arts Board - DO NOT USE', 'board', 'board_commission', false, 'source');
 CREATE TEMP TABLE body_membership (body_membership_id text, governing_body_id text, person_id text, member_name text,
     role text, role_title text, district text, start_date date, end_date date, is_current boolean, source_url text);
 INSERT INTO body_membership VALUES
@@ -177,17 +200,23 @@ def _rows(cur, sql):
 @pytest.mark.db
 def test_only_governments_with_a_working_link(built):
     # Left out: Neighbour, whose check opened another town's site; Signin, which ended on a Google sign-in; Directory, which
-    # isn't the town's own page; League, known only from a list we can't republish.
+    # isn't the town's own page; League and Encyclopedia, known only from lists we can't republish; Chiefton, whose site is
+    # the police's; Weakly, one editable list with another name in the address; Inside, which has its county's site; both
+    # Twins, who can't share one; Sold, whose address now opens a visitor site;
+    # Hamlet, a village with the site of the town around it.
     assert _rows(built, "SELECT jurisdiction_id, ocd_id, fips, website_url, agenda_portal_url, platform, "
                         "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals ORDER BY 1") == [
+        ("agreed_9900013", None, None, "https://agr.org", None, None, None, "2026-12-20"),
         ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),
+        ("parish_9900011", None, None, "https://bayoupolicejury.com", None, None, None, "2026-12-20"),
         ("testville_9900001", "ocd-division/country:us/state:zz/place:testville", "99001", "https://testville.gov",
          "https://testville.legistar.com", "legistar", "https://testville.swagit.com", "2026-12-10")]
 
 
 @pytest.mark.db
 def test_a_body_no_record_names_is_left_out(built):
-    # b4 was guessed from a video title, which can name a resident; b5 is on the government's own meeting portal too
+    # b4 was guessed from a video title, which can name a resident; b5 is on the government's own meeting portal too;
+    # b6 is a meeting, b7 a staff office and b8 a retired entry
     assert _rows(built, "SELECT governing_body_id FROM us_local_governing_bodies ORDER BY 1") == [
         ("b1",), ("b2",), ("b5",)]
 

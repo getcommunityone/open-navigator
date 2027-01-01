@@ -31,13 +31,52 @@ address_check as (
     order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
 ),
 
--- addresses we know only from the Texas Municipal League or U.S. Conference of Mayors lists: no license to republish
-unlicensed_address as (
-    select jurisdiction_id, {{ bare_url('website_url') }} as address
+-- who gives each address. We may republish it when one of these does: the .gov registry, the Census Bureau, Wikidata
+-- (CC0), the federal schools directory, a state's own directory, or our own check. Wikipedia, the National Association of
+-- Counties, the state leagues and the U.S. Conference of Mayors give no license that lets us.
+address_source as (
+    select
+        jurisdiction_id,
+        {{ bare_url('website_url') }} as address,
+        bool_or(website_source in ('gsa', 'census_cog', 'wikidata', 'nces_directory', 'state_directory', 'override', 'owner_lookup')) as may_republish,
+        bool_or(website_source in ('gsa', 'census_cog', 'nces_directory', 'override', 'owner_lookup')) as is_registry,
+        count(distinct website_source) as source_count
     from {{ ref('int_jurisdiction_websites') }}
     where jurisdiction_id is not null and website_url is not null
     group by 1, 2
-    having bool_and(coalesce(website_source = 'uscm' or website_record_key like 'tml|%', false))
+),
+
+-- the government's own main site, as far as we can tell without reading it
+own_site as (
+    select j.jurisdiction_id, j.jurisdiction_type, j.state_code, a.address, w.checked_at
+    from {{ ref('jurisdictions') }} as j
+    inner join address_check as w
+        on w.jurisdiction_id = j.jurisdiction_id and w.address = {{ bare_url('j.website_url') }}
+    inner join address_source as a on a.jurisdiction_id = j.jurisdiction_id and a.address = w.address
+    where w.is_working
+      and a.may_republish
+      and not {{ landed_nowhere('w.final_url') }}
+      and not {{ is_not_a_government_site('j.website_url') }}
+      and not {{ is_one_office_site('j.website_url') }}
+      -- nor may it pass the reader on to one
+      and not coalesce({{ is_not_a_government_site('w.final_url') }}, false)
+      and not coalesce({{ is_one_office_site('w.final_url') }}, false)
+      -- one list that anyone can edit, or one link on a state page, isn't enough for an address without the place's name
+      and (a.is_registry or a.source_count > 1 or {{ holds_place_name('j.website_url', 'j.display_name') }})
+      -- a village can have the same name as the town around it, and another government's site is not its own
+      and not {{ is_surrounding_town_site('j.website_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}
+      and not coalesce({{ is_surrounding_town_site('w.final_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}, false)
+      -- a county's site is not the site of a city or town in it
+      and not (j.jurisdiction_type in ('city', 'town') and j.display_name !~* 'county' and a.address ~ '^[^/]*county')
+),
+
+-- two cities or towns of one state can't both own an address, and we can't tell whose it is, so neither gets it
+contested_address as (
+    select state_code, address
+    from own_site
+    where jurisdiction_type in ('city', 'town')
+    group by 1, 2
+    having count(*) > 1
 ),
 
 linked as (
@@ -48,15 +87,11 @@ linked as (
         agenda.url as agenda_portal_url, agenda.platform, agenda.last_ok_at as agenda_day,
         video.url as video_archive_url, video.last_ok_at as video_day
     from {{ ref('jurisdictions') }} as j
-    left join address_check as w
+    left join own_site as w
         on w.jurisdiction_id = j.jurisdiction_id
-        and w.address = {{ bare_url('j.website_url') }}
-        and w.is_working
-        and not {{ landed_nowhere('w.final_url') }}
-        and not {{ is_not_a_government_site('j.website_url') }}
         and not exists (
-            select 1 from unlicensed_address as u
-            where u.jurisdiction_id = j.jurisdiction_id and u.address = w.address
+            select 1 from contested_address as c
+            where j.jurisdiction_type in ('city', 'town') and c.state_code = w.state_code and c.address = w.address
         )
     left join latest_source as agenda on agenda.jurisdiction_id = j.jurisdiction_id and not agenda.is_video
     left join latest_source as video on video.jurisdiction_id = j.jurisdiction_id and video.is_video

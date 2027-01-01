@@ -16,7 +16,15 @@ import pytest
 from hosting.open_data.build_release import BuildError, build
 from hosting.open_data.tables import TABLES, arrow_schema
 from hosting.open_data.tables import main as tables_main
-from hosting.open_data.validate_release import main, sha256, validate
+from hosting.open_data.validate_release import (
+    BODY_WORD,
+    NOT_A_BODY,
+    NOT_A_GOVERNMENT_SITE,
+    ONE_OFFICE_SITE,
+    main,
+    sha256,
+    validate,
+)
 
 PLACE = {
     "jurisdiction_id": "testville_0100001", "ocd_id": "ocd-division/country:us/state:al/place:testville",
@@ -55,12 +63,14 @@ ROWS = {
     },
 }  # fmt: skip
 ALPR = "local_action_index_flock_alpr"
+PLACES, BODIES = "us_local_jurisdictions_portals", "us_local_governing_bodies"
 OFFICIALS = "us_local_officials_roster"
 
 
-def write_source(folder: Path, changes: dict | None = None) -> Path:
+def write_source(folder: Path, changes: dict | None = None, names=tuple(ROWS)) -> Path:
     folder.mkdir()
-    for name, row in ROWS.items():
+    for name in names:
+        row = ROWS[name]
         row = {**row, **(changes or {}).get(name, {})}
         with (folder / f"{name}.csv").open("w", newline="") as f:
             writer = csv.DictWriter(f, [*TABLES[name].columns, *(set(row) - set(TABLES[name].columns))])
@@ -123,6 +133,10 @@ def test_a_column_nobody_defined_fails(release):
 @pytest.mark.parametrize(
     ("name", "values", "says"),
     [
+        (PLACES, {"website_url": "https://testvillepolice.gov"}, "one office's page"),
+        (PLACES, {"website_url": "https://clerk@testville.gov"}, "one office's page"),
+        (BODIES, {"body_name": "City Council Work Session"}, "not a public body's name"),
+        (BODIES, {"body_name": "City Attorney"}, "not a public body's name"),
         (ALPR, {"fips": "1001"}, "fips: "),
         (ALPR, {"geoid": "13001"}, "geoid is not in state_code"),
         (ALPR, {"geoid": "0100002"}, "geoid differs from us_local_jurisdictions_portals"),
@@ -161,6 +175,47 @@ def test_a_missing_source_or_date_fails(release, column):
 
 def test_a_repeated_primary_key_fails(release):
     assert any("alpr_decision_id repeats" in e for e in tamper(release, ALPR, lambda d: pa.concat_tables([d, d])))
+
+
+def test_two_towns_of_one_state_cannot_share_a_website(release):
+    def add_twin(data):
+        row = data.to_pylist()[0]
+        twin = {**row, "jurisdiction_id": "twin_0100002", "geoid": "0100002", "website_url": "http://testville.gov/"}
+        return pa.Table.from_pylist([row, twin], schema=data.schema)
+
+    assert any("two towns of one state" in e for e in tamper(release, PLACES, add_twin))
+
+
+@pytest.mark.parametrize("name", ["Select Board", "Selectboard", "Committee of the Whole", "Hearing Examiner", "Youth Council",
+                                  "Office for Equity and Inclusion Advisory Board", "Mass Transit Department Board"])
+def test_a_real_body_name_passes(name):
+    assert BODY_WORD.search(name) and not NOT_A_BODY.search(name)
+
+
+def test_the_check_and_the_dbt_models_use_the_same_patterns():
+    macros = (Path(__file__).parents[3] / "dbt_project/macros/open_data.sql").read_text()
+    assert f"'{ONE_OFFICE_SITE.pattern}'" in macros
+    for pattern in (BODY_WORD, NOT_A_BODY):
+        assert f"'{pattern.pattern}'" in macros.replace("\\y", "\\b")
+    assert f"'{NOT_A_GOVERNMENT_SITE.pattern.replace('(?:', '(')}'" in macros
+
+
+def test_a_release_can_hold_only_places_and_bodies(tmp_path):
+    source = write_source(tmp_path / "source", names=(PLACES, BODIES))
+    out = build(source, tmp_path / "v2026.12", "v2026.12", [BODIES, PLACES])
+    findings = validate(out)
+    assert [f.level for f in findings] == ["warning"] and "leaves out" in findings[0].message
+    assert {p.name for p in (out / "parquet").iterdir()} == {PLACES, BODIES}
+    # its pages load nothing that isn't there
+    for page in [*(out / "huggingface").iterdir(), *(out / "kaggle").iterdir()]:
+        assert "officials_roster" not in page.read_text() and "local_action_index" not in page.read_text(), page.name
+
+
+@pytest.mark.parametrize(("names", "says"), [([BODIES], "needs"), ([PLACES], "no pages"), (["transcripts"], "not a table")])
+def test_a_set_of_tables_that_makes_no_sense_is_refused(tmp_path, names, says):
+    with pytest.raises(BuildError, match=says):
+        build(write_source(tmp_path / "source"), tmp_path / "out", "v2026.12", names)
+    assert not (tmp_path / "out").exists()
 
 
 def test_a_website_cannot_vouch_for_itself(release):
@@ -218,6 +273,7 @@ def test_neutral_line_matches_the_site():
     templates = root / "packages/hosting/src/hosting/open_data/templates"
     for name in ("huggingface/README.md", "github/README.md", "kaggle/dataset-metadata.json", "kaggle/starter-notebook.ipynb"):
         assert line in (templates / name).read_text(), name
+        assert line in (templates / "places" / name).read_text(), f"places/{name}"
 
 
 def test_the_released_tables_are_the_dbt_tables():

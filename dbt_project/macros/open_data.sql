@@ -8,15 +8,53 @@
 regexp_replace(lower({{ value }}), '^https?://(www\.)?|/+$', '', 'g')
 {%- endmacro %}
 
-{# Did the check end somewhere that isn't the site: a Google sign-in, or a "not found" page that answers 200? (#5964) #}
+{# Did the check end somewhere that isn't a site of its own: a Google sign-in or search page, Facebook, a parked address, a
+   vendor's front page, or a "not found" page that answers 200? (#5964) #}
 {% macro landed_nowhere(url) -%}
-coalesce({{ url }}, '') ~* '(^https?://accounts\.google\.com/|/404\.html?([?]|$)|/site_not_found\.html)'
+coalesce({{ url }}, '') ~* '(^https?://accounts\.google\.com/|^https?://(www\.)?(google|facebook|bitly|proudcity)\.com(/|$)|^https?://ww[0-9]+\.|/404\.html?([?]|$)|/site_not_found\.html)'
 {%- endmacro %}
 
 {# Is this address somebody else's page about the place: a directory, encyclopedia, league, job form, chamber of commerce
    or visitor site? None is the government's own website. validate_release.NOT_A_GOVERNMENT_SITE is the same list. (#5964) #}
 {% macro is_not_a_government_site(url) -%}
-substring(lower({{ url }}) from '^(?:https?://)?(?:www\.)?([^/:?#]+)') ~ '((^|\.)(akml\.org|hometownlocator\.com|city-data\.com|wikipedia\.org|okhistory\.org|hugook\.com|applitrack\.com)$|chamber\.(com|org|net)$|tourism|^(visit|discover(?!y)|explore(?!r)))'
+substring(lower({{ url }}) from '^(?:https?://)?(?:www\.)?([^/:?#]+)') ~ '((^|\.)(akml\.org|hometownlocator\.com|city-data\.com|wikipedia\.org|okhistory\.org|hugook\.com|applitrack\.com|dalehollowlake\.org|lawrencecc\.org|westportindianabusinesses\.org)$|chamber\.(com|org|net)$|tourism|^(visit|discover(?!y)|explore(?!r)))'
+{%- endmacro %}
+
+{# Is this a page of one office (police, sheriff, clerk, fire, a water authority, a surveyor), a payment page or an
+   email address, rather than the government's main site? "Police jury" is Louisiana's name for a parish council.
+   validate_release.ONE_OFFICE_SITE is the same pattern. (#5964) #}
+{% macro is_one_office_site(url) -%}
+{{ bare_url(url) }} ~ '(?:@|^[^/]*(?:police(?!jury)|sheriff|clerk|authority|ncourt|paythatticket)|^[^/]*(?:pd|coso|fire|fireor)\.(?:gov|org|com|net|us)(?:/|$)|/.*(?:surveyor|sheriff|police-dep|onlinepayment))'
+{%- endmacro %}
+
+{# Does the address belong to the town or township around this village or city? Both can have the same name. "town of" says
+   so only in New York and Wisconsin, where a town is never a city or village; elsewhere it is often the place itself.
+   (#5964) #}
+{% macro is_surrounding_town_site(url, type, name, state_code) -%}
+({{ type }} = 'city' and {{ name }} !~* 'township' and (
+    {{ bare_url(url) }} ~ '^[^/]*(?:township|twp)'
+    or ({{ state_code }} in ('NY', 'WI') and {{ bare_url(url) }} ~ '^(?:townof|town\.)')
+))
+{%- endmacro %}
+
+{# Does the address hold a word of the place's name, or the whole name when it is short? (#5964) #}
+{% macro holds_place_name(url, name) -%}
+exists (
+    select 1
+    from regexp_split_to_table(lower(replace({{ name }}, '''', '')), '[^a-z]+') as word
+    where (length(word) > 3 or word = regexp_replace(lower({{ name }}), '[^a-z]', '', 'g'))
+      and word not in ('city', 'town', 'township', 'village', 'county', 'borough', 'charter', 'parish', 'district',
+                       'school', 'municipality', 'consolidated', 'government', 'metropolitan', 'plantation')
+      and strpos(regexp_replace({{ bare_url(url) }}, '[^a-z]', '', 'g'), word) > 0
+)
+{%- endmacro %}
+
+{# Is this the name of a public body? It has to hold a word for one (board, council, commission), and must not be a
+   meeting ("Work Session"), a staff office ("City Clerk"), or a test or retired entry ("DO NOT USE"). Vendor calendars
+   hold all of these. validate_release.BODY_WORD and NOT_A_BODY are the same patterns, with \b for \y. (#5964) #}
+{% macro is_public_body_name(name) -%}
+({{ name }} ~* '\y(?:boards?|selectboards?|councils?|commissions?|commissioners?|committees?|subcommittees?|authority|task ?force|assembly|aldermen|trustees|supervisors|selectmen|freeholders|canvassers|legislature|legislators|court|panel|caucus|corporation|agency|(?:work|working|advisory) ?(?:group|body)|workgroup|district|organization|(?:hearing|zoning) (?:examiner|master|officer))\y'
+ and {{ name }} !~* '(?:do not use|don.?t use|\yold$|\ycancell?ed$|\yonly$|^test\y|\ytraining$|testing &|none selected|\ycommittee \d+$|- \d+$|^boards or|\yday$|\y20\d\d\y|\ysessions?\y|\yworkshops?\y|\yhearings\y|\yretreat\y|\ygathering\y|\yconsultation\y|public comment|\yspecial (?:called )?meeting|\y(?:emergency|informal|organizational) meeting|\yhoa\y|^term end|\y(?:office|dept|department|division|director|manager|staff|clerk|team|sag)$|^(?!.*(?:board|commission|committee|council)$)(?:(?:office|clerk|department|division) |.*/)|^(?:council )?chief of staff|^(.+) \1$)')
 {%- endmacro %}
 
 {#

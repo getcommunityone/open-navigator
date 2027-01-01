@@ -6,13 +6,12 @@ description: The tables we plan to publish on GitHub, Hugging Face and Kaggle, h
 
 # Open data releases
 
-**We can publish our places, meeting portals, officials and local decisions as open tables, with no transcripts.** The
-schemas, build, check and page templates are ready. The data isn't: see [Before the first release](#before-the-first-release).
-Nothing has been uploaded. Issue: [#5964](https://github.com/getcommunityone/open-navigator/issues/5964).
+**The first release holds places and public bodies only, with no transcripts.** Officials and local decisions follow once
+they have been checked: see [Before the other tables](#before-the-first-release). Nothing has been uploaded. Issue: [#5964](https://github.com/getcommunityone/open-navigator/issues/5964).
 
 | | |
 |---|---|
-| **Tables** | Four datasets in six tables, joined on `jurisdiction_id` |
+| **Tables** | Four datasets in six tables, joined on `jurisdiction_id`. The first release has two of them |
 | **License** | Data CC BY 4.0; code and schemas MIT |
 | **Versions** | By month, `v2026.12`. A published version never changes; a fix is `v2026.12.1` |
 | **Code** | `packages/hosting/src/hosting/open_data/` |
@@ -75,9 +74,18 @@ topic tables are too.
 - **`verified_date` on a place is its oldest link check**, so a row never looks fresher than its stalest link. A link
   that failed its last check is left out. A website counts only when we checked that exact address: a check of another
   address says nothing about it.
-- **A website is left out when it isn't the government's own**: a directory, encyclopedia, league, chamber of commerce,
-  visitor site or job form. So is one that ended on a sign-in or "not found" page, and one we know only from the Texas
-  Municipal League or U.S. Conference of Mayors lists.
+- **A website is left out when it isn't the government's own main site**: a directory, encyclopedia, league, chamber of
+  commerce, visitor site, job form or payment page, or the site of one office such as the police, sheriff or clerk. The
+  same goes for the page the address leads to, and for one that ended on a sign-in, parked or "not found" page.
+- **A website needs a source we may republish**: the .gov registry, the Census Bureau, Wikidata, the federal schools
+  directory, a state's own directory, or our own check. About 2,000 places known only from Wikipedia, NACo or a league
+  are left out.
+- **A doubtful match is left out.** That is an address without the place's name that only Wikidata or one state page
+  gives, a county's site on a city or town, a town's site on the village inside it, and an address two towns of one state
+  both have.
+- **A website somebody else took over is left out.** Before a release, run
+  `python -m ingestion.jurisdiction_urls.check --read-page`: it opens every site that isn't on a government domain and
+  records a gambling, adult or parked page as a failed check ([details](../data-sources/jurisdiction-url-checks.md)).
 - **Term dates only when the source gives the day.** Writing January 1 for a bare year would be a made-up day.
 - **Two date columns for data centers.** One `effective_or_expiration_date` column couldn't say which date it held.
 - **`approved` and `denied` stages are for one project's application.** Every other data center stage is about the rules.
@@ -86,18 +94,21 @@ topic tables are too.
 - **No party, phone, photo or biography for officials.** A release doesn't need them.
 - **Bodies with only a default name are left out**, because no record names them. So are bodies whose name was only
   guessed from video titles, because such a title can hold a resident's full name.
+- **A body needs a body's name.** Vendor calendars also list meetings ("Work Session"), staff offices ("City Clerk") and
+  test entries ("DO NOT USE"). The rule is the macro `is_public_body_name`, and the release check has the same one.
 - **Student and youth members are left out**, because they may be minors.
 
 </details>
 
 ## Before the first release
 
-These need work or an owner decision. Until then the tables can't be filled honestly.
+Places and public bodies are ready. These hold back officials and the three topic tables, or leave a column empty.
 
 | What | Why it blocks | What to do |
 |---|---|---|
 | No decision has been checked | The seed `decision_review` is empty, so the topic tables are empty | Check the leads against each government's own agenda or minutes, best first, and add a row for each |
-| The new tables haven't run on real data | They were tested on made-up rows only | Build them with `dbt build --select tag:open_data`, then read the counts and 20 rows of each |
+| No official can be shown | No current official has both a government page and a check date | Check the pages; don't loosen the rule |
+| No meeting portal has been checked | So the agenda, platform and video columns are empty | Run the meeting source check, then rebuild |
 | Outcomes and stages are free text in gold | AI wrote them | The person checking picks the allowed label; anything unclear is `not_recorded` |
 | Dollar amounts are heard, not read | `meeting_decision_item.amount_usd` is the largest amount spoken near the item | Don't use it. Fill amounts only from the linked record |
 | OCD IDs are partial | They come from the Open States jurisdiction ID, which many places lack | Load the [Open Civic Data list](https://github.com/opencivicdata/ocd-division-ids) and join on its Census GEOIDs |
@@ -110,13 +121,16 @@ We can only license what is ours to share. A row built from another project's li
 | Source | License on record | In a release? |
 |---|---|---|
 | Census Bureau | Public domain | Yes |
-| Governments' own pages | Public record | Yes, as facts and a link |
+| Governments' own pages, state directories | Public record | Yes, as facts and a link |
+| .gov domain registry, Wikidata | CC0 | Yes |
+| Federal schools directory (NCES) | Public domain | Yes |
 | Open States people, CivicPatch, LocalView | CC0 | Yes, with credit |
 | Siting Radar's upcoming CSV, datacentertracker.org | CC BY 4.0 | As a lead. If a row is copied, credit them in the card |
 | Open Publica | Free API, no license named | Lead only, unless they agree |
 | CivicSearch | Usage limits, no data license | No |
 | DeFlock and OpenStreetMap cameras | ODbL (share-alike) | No. Never fill `camera_count` from them |
-| Texas Municipal League, U.S. Conference of Mayors | None on record; the second refuses automated reading | No |
+| State municipal leagues, U.S. Conference of Mayors, National Association of Counties (NACo) | None on record; the Conference of Mayors refuses automated reading | No |
+| Wikipedia | CC BY-SA (share-alike) | No. An address counts only when another source we may use gives it |
 
 Licenses are as recorded in [Data and Citations](../data-sources/citations.md) and each source's page. Confirm each one
 again on the day of the release.
@@ -124,9 +138,13 @@ again on the day of the release.
 ## Build and check
 
 ```bash
-python -m hosting.open_data.build_release --source data --out releases/v2026.12 --version v2026.12
+python -m hosting.open_data.build_release --source data --out releases/v2026.12 --version v2026.12 \
+  --tables us_local_jurisdictions_portals us_local_governing_bodies
 python -m hosting.open_data.validate_release releases/v2026.12
 ```
+
+`--tables` names what goes in; without it, all six do. Each set of tables has its own card and notebook, so a page never
+describes a table that isn't there: the two-table ones are in `templates/places/`. The check warns which tables are left out.
 
 Export each dbt table to `data/<table>.csv` first. The build reads those files, writes the release and runs the check. A bad row stops it before anything is
 written. The check exits 1 when it finds any of these:
@@ -137,6 +155,8 @@ written. The check exits 1 when it finds any of these:
 - a missing source or date, or a source on a site that only describes the record
 - a repeated primary key, or a `jurisdiction_id` or `governing_body_id` that isn't in its table
 - CSV and Parquet that differ, or a file the manifest doesn't list
+- a website of one office, or one given to two towns of a state
+- a body name that is a meeting, a staff office or a test entry
 
 A link on a host we don't know is a warning: open it and look. The check doesn't open links itself, and it can't tell
 whether a record says what the row says. A person has to check that.
@@ -155,10 +175,10 @@ releases.
 
 ```text
 us-local-government-actions/
-├── README.md, CONTRIBUTING.md, requirements.txt    from templates/github/
+├── README.md, CONTRIBUTING.md, requirements.txt    from templates/github/ (or templates/places/github/)
 ├── LICENSE                                         MIT, for code
 ├── LICENSE-DATA                                    the full CC BY 4.0 text
-├── data/<table>.csv                                six files; the only ones people edit
+├── data/<table>.csv                                one file per table; the only ones people edit
 ├── open_data/                                      a copy of this package folder
 └── .github/
     ├── PULL_REQUEST_TEMPLATE.md
@@ -172,7 +192,7 @@ release, not committed. A fix made there has to be loaded back into the warehous
 </details>
 
 <details>
-<summary>Hugging Face: one dataset repository, six configs</summary>
+<summary>Hugging Face: one dataset repository, one config per table</summary>
 
 ```text
 CommunityOne/us-local-government-actions/
@@ -193,8 +213,9 @@ table. The card's counts and column lists come from the release itself.
 <details>
 <summary>Kaggle: the CSV files and a starter notebook</summary>
 
-`dataset-metadata.json` holds the description. The notebook joins the three topics to places and officials and draws a
-county map that shows where we have an action on file. Set the owner name in `dataset-metadata.json` first.
+`dataset-metadata.json` holds the description. The two-table notebook joins bodies to
+places. The full one joins the three topics to places and officials and draws a county map that shows where we have an
+action on file. Set the owner name in `dataset-metadata.json` first.
 
 </details>
 
@@ -202,7 +223,7 @@ county map that shows where we have an action on file. Set the owner name in `da
 
 Each upload needs the owner's yes (`AGENTS.md`).
 
-1. Build and check. Open at least 20 random source links per topic and compare each row with its record.
+1. Build and check. Open at least 20 random source links per topic, and 20 websites, and compare each row with its page.
 2. Attach the release folder to a GitHub release named for the version.
 3. Upload to Hugging Face as private, look at it, then make it public:
 
