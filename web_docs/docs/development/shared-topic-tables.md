@@ -7,7 +7,8 @@ sidebar_label: Shared topic tables
 # Shared topic tables
 
 Issues: [#6033](https://github.com/getcommunityone/open-navigator/issues/6033) (the plan),
-[#6040](https://github.com/getcommunityone/open-navigator/issues/6040) (decisions). Owner's question, 1 January 2027: why do
+[#6040](https://github.com/getcommunityone/open-navigator/issues/6040) (decisions),
+[#6053](https://github.com/getcommunityone/open-navigator/issues/6053) (comments). Owner's question, 1 January 2027: why do
 data centers have tables of their own, when every main topic should have the same?
 
 Data centers was the first topic built in depth, so 30 tables start with `data_center_`. The rule from now on: **a table that
@@ -20,7 +21,8 @@ any other single topic, unless the thing itself exists only for that topic (a da
 |---|---|---|---|
 | 1 | `topic_decision` | `data_center_decision` | Done (#6040). `data_center_decision` is now its data center rows |
 | 2 | `topic_upcoming` (exists) | Nothing to build | Hearings on every topic are already here (see below) |
-| 3 | `topic_comment` | `data_center_comment`, `_comment_place`, `_public_comment` | Planned |
+| 3 | `topic_comment` | `data_center_comment` | Done (#6053). `data_center_comment` is now its data center rows |
+| 3b | To decide | `data_center_comment_place`, `data_center_public_comment` | Places named in a comment could cover every topic; `data_center_public_comment` moves with step 4 |
 | 4 | `topic_meeting_position` | `data_center_meeting_position` | Planned, after steps 1 and 3 |
 | 5 | `topic_meeting_lean`, `topic_openpublica_comment`, `topic_transcript_link` and `topic_passage`, `topic_document_link` (all exist) | `data_center_meeting_lean`, `_openpublica_comment`, `_meeting_mention`, `_agenda_item` | Planned: the site reads the shared table, then the repeat is retired |
 | Later | To decide | `data_center_project` and its tables, `_community_action`, `_community_event`, `_public_record` | Other topics could have these too, but nothing loads them yet |
@@ -66,6 +68,26 @@ recorded meetings ([Trend measures](trend-measures.md)).
 **Not on the site yet.** The topic page's own decision list (`/api/topics/{topic}/decisions`) still searches `event_decision`
 directly and also lists passing mentions, so its totals differ. It moves to this table before any count from here is shown.
 
-**Rebuilding.** No scheduled job builds these tables yet; build them by name. `data_center_decision` is on the
+## Comments (`topic_comment`)
+
+One row per topic and public comment, from `meeting_comment`, with why the comment counts (`match_basis`):
+
+- **`own_words`:** the comment names the topic with one of its keywords.
+- **`same_block`:** it doesn't, but it raises one of the topic's own concerns in a comment period where at least two people, and
+  at least a third of those who spoke, name the topic. Speakers often just say "this project".
+
+`same_block` needs a list of the topic's concerns in the `comment_concern_terms` seed, and only data centers have one. Add a list
+and the topic gets the rule at the next build. Until then a topic's comments are undercounted in this way, so don't compare
+topics with each other by these counts.
+
+School board recordings and recordings that aren't a meeting are left out. The table holds no comment text and no speaker name.
+Open Publica's comments are in `topic_openpublica_comment`, so a full count needs both, as `topic_place_comment` does.
+
+On 1 January 2027 the old and the new query gave the same 2,601 data center rows, with no column different.
+
+## Rebuilding
+
+No scheduled job builds these tables yet; build them by name. `data_center_decision` is on the
 [protected list](bronze-rebuild-plan-2026-11-30.md), because its inputs can lose rows, so compare row counts before and after.
 Build `topic_decision` first, then `data_center_decision` and `data_center_meeting_position` together.
+Build `topic_comment` before `data_center_comment`, which is protected too.
