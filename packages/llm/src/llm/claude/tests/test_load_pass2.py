@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime
 
+import pytest
 from llm.claude import load_pass2 as lp
 
 TRANSCRIPT = (
@@ -34,6 +35,36 @@ def _write(tmp_path, stamp, passed=True):
 def test_run_at_from_name(tmp_path):
     f = _write(tmp_path, "20261210T235106Z")
     assert lp.run_at_from_name(f) == datetime(2026, 12, 10, 23, 51, 6, tzinfo=UTC)
+
+
+def test_batch_hash_suffix_accepted_and_missing_stamp_rejected(tmp_path):
+    d = tmp_path / "batch123"
+    d.mkdir()
+    (d / "transcribe-1-snapped.txt").write_text(TRANSCRIPT)
+    f = d / "pass2-v5-20270101T221453Z-231896240da-report.json"
+    f.write_text(
+        json.dumps(
+            {
+                "video_id": "batch123",
+                "prompt_version": "pass2-v5",
+                "transcript": "/elsewhere/batch123/transcribe-1-snapped.txt",
+                "passed": True,
+                "model_used": "claude-haiku-5-5",
+                "cost_usd": 0.005,
+            }
+        )
+    )
+    assert lp.run_at_from_name(f) == datetime(2027, 1, 1, 22, 14, 53, tzinfo=UTC)
+    reports, turns, problems = lp.collect(tmp_path, include_failed=False)
+    assert problems == []
+    assert len(reports) == 1
+    assert reports[0]["source_file"] == "batch123/pass2-v5-20270101T221453Z-231896240da-report.json"
+    assert len(turns) == 2
+
+    bad = d / "pass2-old-report.json"
+    bad.write_text("{}")
+    with pytest.raises(ValueError, match="no run stamp in the file name"):
+        lp.run_at_from_name(bad)
 
 
 def test_turns_numbered_in_time_order_and_names_kept(tmp_path):
