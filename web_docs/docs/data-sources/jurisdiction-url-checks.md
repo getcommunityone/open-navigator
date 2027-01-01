@@ -38,6 +38,11 @@ An address that timed out or dropped the connection is tried again on the next r
 site that answered 403 or dropped the connection gets one request over the home line, still as `open-navigator`. One that
 fails there too is saved with `source = 'home_line'` and isn't tried again for 30 days. It won't start when no VPN is up.
 
+**archive.org is the last place to look.** `python -m ingestion.jurisdiction_urls.archive_copy` reads the Internet Archive's newest
+copy of each site that refused or dropped every visit, one at a time, largest places first. A copy from the last six months
+that names the place is saved with `source = 'archive_named'`, and any other answer with `archive_read`. Both carry
+`error = 'archive_copy: <date>'`, so neither counts as a site that worked.
+
 `--titles` saves each title, with the answer in `names_its_place`, so a person can look for pages that name another place.
 
 Code: `packages/ingestion/src/ingestion/jurisdiction_urls/check.py`.

@@ -24,13 +24,19 @@ latest_source as (
 
 -- the last check of each address itself; one of another address (a neighbour's site, an old one) says nothing about it.
 -- A site on a government domain that answers "no automated visits" is up, and nobody else can hold that name.
+-- When a site won't answer us at all, archive.org's recent copy that names the place stands in (source archive_named), and
+-- the row carries the copy's date, not the day we looked.
 address_check as materialized (
     select distinct on (jurisdiction_id, {{ bare_url('url') }})
-        jurisdiction_id, {{ bare_url('url') }} as address, checked_at, final_url,
-        is_working or ({{ is_government_domain('url') }} and coalesce(status_code in (401, 403, 406, 429), false)) as is_working
-    from {{ ref('stg_jurisdiction_url_check') }}
+        jurisdiction_id, {{ bare_url('url') }} as address, final_url,
+        case
+            when source = 'archive_named' then (substring(error from '[0-9]{4}-[0-9]{2}-[0-9]{2}') || ' 00:00+00')::timestamptz
+            else checked_at
+        end as checked_at,
+        is_working or source = 'archive_named' or ({{ is_government_domain('url') }} and coalesce(status_code in (401, 403, 406, 429), false)) as is_working
+    from {{ ref('stg_jurisdiction_url_check') }} as stg_jurisdiction_url_check
     where is_checked or error = 'host_blocked'
-    order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
+    order by jurisdiction_id, {{ bare_url('url') }}, stg_jurisdiction_url_check.checked_at desc
 ),
 
 -- the last time we read the page itself. Somebody else can buy a lapsed address, and only the page shows it, so the page
@@ -39,9 +45,9 @@ address_check as materialized (
 page_check as materialized (
     select distinct on (jurisdiction_id, {{ bare_url('url') }})
         jurisdiction_id, {{ bare_url('url') }} as address,
-        is_working and source = 'page_named' as is_working
+        (is_working and source = 'page_named') or source = 'archive_named' as is_working
     from {{ ref('stg_jurisdiction_url_check') }}
-    where is_checked and source in ('page_read', 'page_named')
+    where is_checked and source in ('page_read', 'page_named', 'archive_read', 'archive_named')
     order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
 ),
 

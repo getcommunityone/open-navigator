@@ -48,6 +48,8 @@ INSERT INTO jurisdictions VALUES
     ('unnamed_9900026', '9900026', 'Unnamed', 'city', 'ZZ', 'Testland', 'https://unnamed.org', true),
     ('refuses_9900027', '9900027', 'Refuses', 'city', 'ZZ', 'Testland', 'https://refuses.gov', true),
     ('closed_9900028', '9900028', 'Closed', 'city', 'ZZ', 'Testland', 'https://closed.org', true),
+    ('archived_9900029', '9900029', 'Archived', 'city', 'ZZ', 'Testland', 'https://archived.org', true),
+    ('oldcopy_9900030', '9900030', 'Oldcopy', 'city', 'ZZ', 'Testland', 'https://oldcopy.org', true),
     ('first_99001', '99001', 'First County', 'county', 'ZZ', 'Testland', null, true),
     ('second_99002', '99002', 'Second County', 'county', 'ZZ', 'Testland', null, true);
 CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
@@ -82,7 +84,10 @@ ALTER TABLE stg_jurisdiction_url_check ADD COLUMN error text;
 -- both sites turn automated visits away: on a government name that still shows the site is up
 INSERT INTO stg_jurisdiction_url_check VALUES
     ('refuses_9900027', 'https://refuses.gov', '2026-12-21T00:00Z', false, false, null, 'page_read', 403, 'host_blocked'),
-    ('closed_9900028', 'https://closed.org', '2026-12-21T00:00Z', true, false, null, 'page_read', 403, null);
+    ('closed_9900028', 'https://closed.org', '2026-12-21T00:00Z', true, false, null, 'page_read', 403, null),
+    ('archived_9900029', 'https://archived.org', '2026-12-21T00:00Z', true, false, null, 'home_line', 403, null),
+    ('archived_9900029', 'https://archived.org', '2026-12-22T00:00Z', true, false, 'https://archived.org/', 'archive_named', 200, 'archive_copy: 2026-10-17'),
+    ('oldcopy_9900030', 'https://oldcopy.org', '2026-12-22T00:00Z', true, false, 'https://oldcopy.org/', 'archive_read', 200, 'archive_copy: 2024-06-19');
 CREATE TEMP TABLE open_data_left_out (left_out_id text, jurisdiction_id text, what text, address text, reason text,
     governing_body_id text);
 INSERT INTO open_data_left_out VALUES
@@ -250,11 +255,13 @@ def test_only_governments_with_a_working_link(built):
     # Hamlet, a village with the site of the town around it; Bought, whose page was taken over, whatever an ordinary check said
     # later; Unread; Inner, a page inside another site; Elsewhere, which now leads to a page that isn't its own; the second
     # Samename, whose address doesn't say which one it is; Reviewed, on the reviewed list; Closed, which turns us away and isn't on a
-    # government name.
-    # Kept: Refuses, a government name that turns automated visits away. League and Encyclopedia. A government's own address is a public fact, whoever's list we found it in.
+    # government name; Oldcopy, known only from archive.org's copy of 2024.
+    # Kept: Refuses, a government name that turns automated visits away; Archived, whose recent copy on
+    # archive.org names it, dated the day of that copy. League and Encyclopedia. A government's own address is a public fact, whoever's list we found it in.
     assert _rows(built, "SELECT jurisdiction_id, ocd_id, fips, website_url, agenda_portal_url, platform, "
                         "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals ORDER BY 1") == [
         ("agreed_9900013", None, None, "https://agr.org", None, None, None, "2026-12-20"),
+        ("archived_9900029", None, None, "https://archived.org", None, None, None, "2026-10-17"),
         ("encyclopedia_9900009", None, None, "https://encyclopedia.org", None, None, None, "2026-12-20"),
         ("league_9900008", None, None, "https://league.example.org", None, None, None, "2026-12-20"),
         ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),

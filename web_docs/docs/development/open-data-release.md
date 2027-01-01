@@ -82,6 +82,9 @@ topic tables are too.
   from those lists, never their text or other fields.
 - **A government name that turns automated visits away counts as up.** A `.gov` site that answers 403 is running, and nobody
   else can hold that name. Any other address has to open and name its place.
+- **A site that won't answer us is looked up on archive.org.** After `check --read-page` and `check --read-page --home-line`, run
+  `python -m ingestion.jurisdiction_urls.archive_copy`. A copy from the last six months that names the place counts, and
+  `verified_date` is the day of the copy.
 - **A doubtful match is left out.** That is an address without the place's name that only one list gives and whose page
   doesn't name the place either, a county's site on a city or town, a town's site on the village inside it, and an address two towns of one state
   both have.
