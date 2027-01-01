@@ -179,3 +179,23 @@ schema:
       mustBe: 0
       dimension: conformity
       severity: error
+  - id: person_id
+    name: person_id
+    logicalType: string
+    physicalType: text
+    description: Unique roster-confirmed sitting official id (person_government.person_id) for /person/<id>; null unless uniquely matched official (#6027).
+  - id: representing_organization
+    name: representing_organization
+    logicalType: string
+    physicalType: text
+    description: Stated business (including local business), company, or organization the speaker explicitly owns or speaks on behalf of (#6027); null for officials and private residents speaking for themselves.
+  - id: representative_role
+    name: representative_role
+    logicalType: string
+    physicalType: text
+    description: Short stated role for representing_organization (owner, attorney, representative, etc.).
+  - id: master_org_id
+    name: master_org_id
+    logicalType: string
+    physicalType: text
+    description: Deterministic mdm_organization match for /organizations/<master_org_id>; null if unmatched (stated local business name is still preserved).
