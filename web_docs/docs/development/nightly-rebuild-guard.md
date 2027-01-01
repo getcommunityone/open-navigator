@@ -261,6 +261,12 @@ is skipped. The topics call waits up to an hour, because the meeting half has al
 failure. It names no dbt target, so it never builds Neon or Lakebase. A failure, or a stop by systemd at its 4-hour
 limit, writes the run's line in `data/cache/topic_nightly/runs.jsonl` and then sends one job alert (step and time only).
 
+**A database restart gets one second try (#5883).** On 31 December 2026 Ubuntu's automatic update restarted PostgreSQL in
+the middle of the meetings step, and the night ended there. The job now asks the database when it last started, before
+each dbt step and again when one fails. If it restarted, or doesn't answer, the job waits up to 10 minutes for it and runs
+that step once more; `retried` in the runs file names the step. A second failure, or any other failure, stops the run and
+sends the alert as before. The second try counts toward the unit's 4-hour limit.
+
 Two changes made the nightly build possible (#4582):
 
 - **Cleaned transcripts are scanned again (#5193).** The scan log keeps each transcript's length. When a clean-up
