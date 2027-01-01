@@ -26,7 +26,7 @@ sample of its decisions by hand.
 ## The rules
 
 - **Requests only.** Changes to the zoning rules themselves, pauses on permits, and committee items are left out.
-- **Denials** use the main view and the other views on record. **Approvals** use only the other views, and only when they are
+- **Denials** use the main view on record, the reasoning behind the denial. **Approvals** use only the other views, and only when they are
   objections: "approve with higher limits" is not one.
 - **Each share says what it is out of.** Most approvals have no objection on record, so the page counts out of the approvals
   that have one, and says how many have none.
