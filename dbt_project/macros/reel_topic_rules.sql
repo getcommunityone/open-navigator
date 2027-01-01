@@ -82,3 +82,8 @@
 {% macro reel_unsafe_speech_pattern() -%}
 '\y(porn\w*|xxx|nsfw|nud(e|es|ity|ist|ists)|topless|strip ?(club|clubs|tease|per|pers|show)|striptease|sex (show|party|club|work|toys?)|sexually explicit|erotic\w*|escort (service|services|agency)|adult (entertainment|film|films|video|videos|only|store)|adults[ -]only|onlyfans|fetish\w*|bdsm|gore (film|films|movie|movies|video|videos|fest)|snuff film|how to (kill|hang) yourself|pro[ -]ana|white (power|pride)|online casino|free crypto|payday loans?|f+u+c+k+\w*|motherf\w*|(bull)?shit\w*|bitch\w*|ass ?holes?|bastards?|dick(head|heads)?|pussy|cunt\w*|whores?|sluts?|(god)?damn\w*|piss(ed)? off|n[i1]gg\w*|f[a4]gg?(ot|ots)?|k[i1]kes?|sp[i1]cs?|ch[i1]nks?|wetbacks?|retard(ed|s)?|trann(y|ies)|(kill|shoot|hang|lynch|stab|beat) (him|her|them|you|those|these|all)|should be (shot|hanged|hung|killed|lynched)|go back to (your|their) (own )?country|rap(e|ed|es|ing|ist|ists)|molest\w*|pedophil\w*|suicid\w*|genocid\w*)\y'
 {%- endmacro %}
+
+{# A recording the page can play from the source itself: a direct http(s) link to a video file (#5988). #}
+{% macro is_direct_video_file(url) -%}
+coalesce({{ url }} ~* '^https?://[^[:space:]]+\.(mp4|m4v|webm|mov)(\?|$)', false)
+{%- endmacro %}

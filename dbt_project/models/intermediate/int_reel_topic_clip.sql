@@ -19,8 +19,11 @@
 
     SOURCES: YouTube recordings (player = 'youtube', media_url = null; government from meeting_video_jurisdiction) and
     Open Publica recordings with a direct http(s) video_url (player = 'file', media_url = meeting_openpublica.video_url;
-    government from meeting_openpublica.jurisdiction_id). When both sources hold the same meeting, YouTube wins
-    (meeting_source_map, openpublica_youtube_mirror, meeting_openpublica.video_id, and the near-duplicate tie-breaker).
+    government from meeting_openpublica.jurisdiction_id), and recordings on a city's own meeting portal whose video is a file
+    (<platform>:<meeting_uid>, CivicClerk today; player = 'file'; government, body, date and file from
+    stg_bronze_platform_meeting, #5988). When both sources hold the same meeting, YouTube wins
+    (meeting_source_map, openpublica_youtube_mirror, meeting_openpublica.video_id, and the near-duplicate tie-breaker). The city's
+    own portal wins over Open Publica's copy.
 
     RULES (AGENTS.md, "Minors and students", "Privacy and data ethics" and "Content safety"). A minute is left out when:
       - the topic isn't said often enough in it (reel_topic_said_enough), or is a held-back topic (macros/reel_topic_rules.sql);
@@ -49,13 +52,16 @@ with jev_screen as (
 allowed as (
     select
         m.video_id, m.topic_id, m.n_mentions, m.matched_phrases, m.start_seconds, m.end_seconds,
-        case when m.video_id like 'openpublica:%' then 'file'::text else 'youtube'::text end as player,
-        case when m.video_id like 'openpublica:%' then nullif(btrim(mo.video_url), '') else null::text end as media_url,
+        case when m.video_id like '%:%' then 'file'::text else 'youtube'::text end as player,
+        case when m.video_id like 'openpublica:%' then nullif(btrim(mo.video_url), '') else pm.video_url end as media_url,
         j.jurisdiction_id,
-        coalesce(nullif(btrim(b.body_name), ''), nullif(btrim(mo.body_name), '')) as body_name,
+        -- a portal names the body itself; meeting_body_type has only its title to go by
+        coalesce(pm.body_name, nullif(btrim(b.body_name), ''), nullif(btrim(mo.body_name), '')) as body_name,
         case
             when m.video_id like 'openpublica:%'
                 then coalesce(mo.meeting_date, l.event_date)
+            when pm.platform_meeting_id is not null
+                then l.event_date
             when {{ date_in_title('l.event_title') }} between l.event_date - 60 and l.event_date + 7
                 then {{ date_in_title('l.event_title') }}
             else l.event_date
@@ -67,8 +73,14 @@ allowed as (
     left join {{ ref('meeting_openpublica') }} as mo
         on m.video_id like 'openpublica:%'
        and mo.meeting_id = split_part(m.video_id, ':', 2)
+    left join {{ ref('stg_bronze_platform_meeting') }} as pm
+        on pm.platform || ':' || pm.meeting_uid = m.video_id
     inner join {{ ref('jurisdictions') }} as j
-        on j.jurisdiction_id = case when m.video_id like 'openpublica:%' then mo.jurisdiction_id else g.jurisdiction_id end
+        on j.jurisdiction_id = case
+            when m.video_id like 'openpublica:%' then mo.jurisdiction_id
+            when pm.platform_meeting_id is not null then pm.jurisdiction_id
+            else g.jurisdiction_id
+        end
     inner join {{ ref('meeting_body_type') }} as b on b.video_id = m.video_id
     left join jev_screen as jv
         on jv.video_id = m.video_id
@@ -84,6 +96,7 @@ allowed as (
               and nullif(btrim(mo.video_url), '') ~* '\.(mp4|m4v|webm|mov)(\?|$)'
               and not coalesce(mo.in_our_archive, false)
           )
+          or {{ is_direct_video_file('pm.video_url') }}
       )
       -- Accept by word count (reel_topic_said_enough) OR Jev blind-checked probability (#5743).
       -- Every safety rule below still applies equally; Jev never overrides one, and minute_text must be present.
@@ -99,7 +112,7 @@ allowed as (
       and m.end_seconds - m.start_seconds >= 15
       and b.body_type is distinct from 'school_board'
       and coalesce(j.jurisdiction_type, '') !~* 'school'
-      and concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, mo.body_name, l.event_title, mo.title) !~* {{ decision_clip_school_name_pattern() }}
+      and concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, mo.body_name, pm.body_name, l.event_title, mo.title) !~* {{ decision_clip_school_name_pattern() }}
       and concat_ws(' ', l.event_title, mo.title, said.minute_text) !~* {{ decision_clip_youth_pattern() }}
       and said.minute_text !~* {{ reel_young_age_pattern() }}
       and said.minute_text !~* {{ first_person_status_regex() }}
@@ -128,6 +141,17 @@ allowed as (
           where sm.source_id = m.video_id
             and sm.meeting_key <> sm.source_id
             and sm.meeting_key ~ '^[A-Za-z0-9_-]{11}$'
+      )
+      -- and the city's own portal wins over Open Publica's copy, when the portal's recording has the topic too (#5988)
+      and not exists (
+          select 1 from {{ ref('meeting_source_map') }} as sm
+          inner join {{ ref('stg_bronze_platform_meeting') }} as own
+              on own.platform || ':' || own.meeting_uid = sm.meeting_key
+          inner join {{ ref('int_topic_busiest_minute') }} as om
+              on om.video_id = sm.meeting_key and om.topic_id = m.topic_id
+          where m.video_id like 'openpublica:%'
+            and sm.source_id = m.video_id
+            and {{ is_direct_video_file('own.video_url') }}
       )
       and not exists (
           select 1 from {{ ref('openpublica_youtube_mirror') }} as ym

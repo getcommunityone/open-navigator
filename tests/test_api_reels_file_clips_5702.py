@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any
 
@@ -54,3 +55,16 @@ def test_youtube_clip_defaults_to_youtube_player_and_null_media_url(monkeypatch)
 def test_columns_read_player_and_media_url_safely() -> None:
     assert "to_jsonb(c) ->> 'player' AS player" in reels._COLUMNS
     assert "to_jsonb(c) ->> 'media_url' AS media_url" in reels._COLUMNS
+
+
+def test_a_portal_clip_names_its_meeting_page(monkeypatch) -> None:
+    """The id is the one stg_bronze_platform_meeting makes: md5(platform | meeting_uid) (#5988)."""
+    monkeypatch.setattr(reel_search, "_served", {"officials": None, "clips": {}})
+    row = _file_row(video_id="civicclerk:town.portal:12", media_url="https://media.example.gov/town/12.mp4")
+    item = _get(monkeypatch, _Conn([row], total=1), kinds="topic").json()["items"][0]
+    assert item["player"] == "file"
+    assert item["platform_meeting_id"] == hashlib.md5(b"civicclerk|town.portal:12").hexdigest()
+
+
+def test_other_clips_name_no_portal_page() -> None:
+    assert [reels.platform_meeting_id(v) for v in ("abcdefghijk", "openpublica:op123", "ia:item")] == [None, None, None]

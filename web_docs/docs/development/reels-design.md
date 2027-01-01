@@ -26,8 +26,9 @@ newest topic meetings on 28 December 2026.
 Issues [#5698](https://github.com/getcommunityone/open-navigator/issues/5698) and
 [#5702](https://github.com/getcommunityone/open-navigator/issues/5702). Few meetings have an AI read, so decision clips
 come from few places. A topic clip needs only the recording's captions: it is the minute of a meeting in which one of our
-topics is said most, covering timed meetings since January 2025 (`topic_minute_since` = `2025-01-01`) from both YouTube and
-Open Publica MP4 recordings on archive.org.
+topics is said most, covering timed meetings since January 2025 (`topic_minute_since` = `2025-01-01`) from YouTube,
+Open Publica MP4 recordings on archive.org, and video files on a city's own meeting portal
+([#5988](https://github.com/getcommunityone/open-navigator/issues/5988)).
 
 - **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
   vote and no summary, because we have read none.
@@ -61,6 +62,11 @@ Open Publica MP4 recordings on archive.org.
   `.webm`, `.mov`) play directly in `FileReelPlayer.tsx` (`<video>` seeking to `start_seconds` and pausing at `end_seconds`),
   without downloading or re-hosting video, and their headline links to `/meetings/openpublica/:id`. Audio-only Open Publica
   recordings are left out.
+- **Video files on a city's own meeting portal (`player: 'file'`, #5988).** A recording keyed `<platform>:<meeting_uid>` makes clips
+  when its `video_url` is a direct video file (`is_direct_video_file`). Today that is CivicClerk. Granicus, Swagit and Vimeo give a
+  player page, so they make none. The government, body and file come from `stg_bronze_platform_meeting`, every safety rule is the
+  same, the video plays from the city's own address, and the headline opens `/meetings/platform/:id`. YouTube's copy of the
+  meeting wins over the portal's, and the portal's wins over Open Publica's. Stockbridge, GA was the first.
 - **The date** is the meeting page's, or `meeting_openpublica.meeting_date` for Open Publica. Without a page it is the date in
   the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
@@ -105,7 +111,7 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `discussion_end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (the video file of a `file` clip, on archive.org or the city's own portal; null for YouTube), `platform_meeting_id` (the meeting page of a portal's recording, else null), `start_seconds`, `end_seconds`, `discussion_end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
 `meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
 when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
