@@ -69,9 +69,29 @@ def test_robots_disallow_not_fetched():
             return httpx.Response(200, text="User-agent: *\nDisallow: /")
         return httpx.Response(200)
 
-    [r] = _run([c.Candidate("j", "https://a.gov/page", "x")], handler, _fast())
+    [r] = _run([c.Candidate("j", "https://a.org/page", "x")], handler, _fast())
     assert r.error == "robots" and r.status_code is None
     assert seen == ["/robots.txt"]
+
+
+@pytest.mark.parametrize("url", ["https://a.gov/", "https://www.co.a.pa.us/"])
+def test_a_government_site_is_public_whatever_its_robots_file_says(url, monkeypatch):
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(c.asyncio, "sleep", sleep)
+
+    def handler(req, delay="7"):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text=f"User-agent: *\nCrawl-delay: {delay}\nDisallow: /")
+        return httpx.Response(200)
+
+    [r] = _run([c.Candidate("j", url, "x")], handler, _fast())
+    assert (r.status_code, r.error) == (200, None) and 7.0 in waits  # the wait it asks for is kept
+    [r] = _run([c.Candidate("j", url, "x")], lambda req: handler(req, "600"), _fast())
+    assert r.error == "robots"
 
 
 def test_429_blocks_host_for_rest_of_run():
@@ -321,16 +341,18 @@ def test_a_page_read_says_whether_the_page_names_its_place():
 def test_a_page_read_takes_the_sites_never_checked_too():
     # Only a site on a government domain that we have checked, or one that failed for good, has nothing left to read.
     shown = [(f"{n}_1", f"https://{n}", n.split(".")[0], "city") for n in
-             ("new.org", "new.gov", "works.org", "works.gov", "gone.org", "slow.org", "named.org", "closed.org", "later.org")]
+             ("new.org", "new.gov", "works.org", "works.gov", "gone.org", "slow.org", "named.org", "closed.org", "later.org", "robots.gov", "robots.org")]
     checks = [
-        ("works.org_1", "http://www.works.org/", True, None, False, False),
-        ("works.gov_1", "https://works.gov", True, None, False, False),
-        ("gone.org_1", "https://gone.org", False, None, False, False),
-        ("slow.org_1", "https://slow.org", True, None, False, False),
-        ("named.org_1", "https://named.org", True, None, True, False),
-        ("closed.org_1", "https://closed.org", False, None, False, True),
-        ("later.org_1", "https://later.org", True, None, False, False),
-        ("later.org_1", "https://later.org", False, None, False, True),
+        ("works.org_1", "http://www.works.org/", True, None, False, False, False),
+        ("works.gov_1", "https://works.gov", True, None, False, False, False),
+        ("gone.org_1", "https://gone.org", False, None, False, False, False),
+        ("slow.org_1", "https://slow.org", True, None, False, False, False),
+        ("named.org_1", "https://named.org", True, None, True, False, False),
+        ("closed.org_1", "https://closed.org", False, None, False, True, False),
+        ("later.org_1", "https://later.org", True, None, False, False, False),
+        ("later.org_1", "https://later.org", False, None, False, True, False),
+        ("robots.gov_1", "https://robots.gov", False, None, True, True, True),
+        ("robots.org_1", "https://robots.org", False, None, True, True, True),
     ]
 
     class Result(list):
@@ -354,7 +376,7 @@ def test_a_page_read_takes_the_sites_never_checked_too():
             return Conn()
 
     assert [x.jurisdiction_id for x in c.load_pages_to_read(Engine(), 30)] == [
-        "new.org_1", "new.gov_1", "works.org_1", "slow.org_1", "later.org_1"]
+        "new.org_1", "new.gov_1", "works.org_1", "slow.org_1", "later.org_1", "robots.gov_1"]
 
 
 def test_the_home_line_is_tried_once_and_only_after_a_page_read(capsys):

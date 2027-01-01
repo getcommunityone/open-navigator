@@ -102,7 +102,9 @@ class Row(BaseModel):
         prefix = STATE_FIPS.get(self.state_code)
         if prefix is None:
             raise ValueError("state_code is not a U.S. state or territory")
-        if not self.geoid.startswith(prefix):
+        # Bureau of Indian Education schools have a federal number (59...) in whichever state they stand; no state has 59
+        is_indian_education = re.fullmatch(r"59\d{5}", self.geoid) and getattr(self, "jurisdiction_type", "school_district") == "school_district"
+        if not self.geoid.startswith(prefix) and not is_indian_education:
             raise ValueError("geoid is not in state_code")
         if self.fips and not self.fips.startswith(prefix):
             raise ValueError("fips is not in state_code")

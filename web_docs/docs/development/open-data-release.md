@@ -88,17 +88,18 @@ topic tables are too.
 - **A doubtful match is left out.** That is an address without the place's name that only one list gives and whose page
   doesn't name the place either, a county's site on a city or town, a town's site on the village inside it,
   a town's front page on its school district, and an address two towns of one state
-  both have.
+  both have, unless it is plainly one's: the other town is merged with it in the Census, the address holds its full name, or it
+  says `township` or `city of`.
 - **A website somebody else took over is left out.** Before a release, run
   `python -m ingestion.jurisdiction_urls.check --read-page`: it opens every site that isn't on a government domain, and every site we have never checked, and
   asks the page for proof that it is the right one ([details](../data-sources/jurisdiction-url-checks.md)). A page that
   doesn't name the place, or that we couldn't read (a bot check, no answer), leaves the place out.
 - **A Bureau of Indian Education school shows its real state.** The federal list files these schools under `BI`, which isn't a
-  state, so we take the state in the school's own address (`public_school`).
+  state, so we take the state in the school's own address (`public_school`). Its `geoid` is the federal number, which starts with 59 in every state.
 - **What a review finds wrong goes on a list.** The seed `open_data_left_out` names each website or body that no rule can
   catch, with the reason. It only ever takes rows out. On 2026-12-31 a review of all 2,861 websites outside government
-  domains found 17 to leave out, and a review of 1,509 body names found 38. On 2027-01-01 a check of the 19,766 places added
-  since then (the state and the owner each page names, then a read of the unclear titles) found 17 more.
+  domains found 17 to leave out, and a review of 1,509 body names found 38. On 2027-01-01 a check of the 20,015 places added
+  since then (the state and the owner each page names, then a read of the unclear titles) found 18 more.
 - **A government address can be empty too.** `--read-page` doesn't open `.gov`, `.mil` and state `.us` addresses. All 5,333
   in the release were opened once on 2026-12-31. 79 came out: 75 were parked, empty, hacked, one office's or only a login,
   three were another government's, and one more was parked. Open them again before each release (#5964). About 1 in 10

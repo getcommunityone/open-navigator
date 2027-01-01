@@ -53,8 +53,19 @@ INSERT INTO jurisdictions VALUES
     ('testville_schools_9900031', '9900031', 'Testville Schools', 'school_district', 'ZZ', 'Testland',
      'https://testville.gov', true),
     ('dayschool_9900032', '9900032', 'Day School', 'school_district', 'BI', null, 'https://dayschool.gov', false),
+    ('merged_9900033', '9900033', 'Merged', 'city', 'ZZ', 'Testland', 'https://merged.gov', true),
+    ('merged_9900000034', '9900000034', 'Merged', 'town', 'ZZ', 'Testland', 'https://merged.gov', true),
+    ('lakecity_9900035', '9900035', 'Lake City', 'city', 'ZZ', 'Testland', 'https://lake-city.gov', true),
+    ('lakevalley_9900000036', '9900000036', 'Lake Valley', 'town', 'ZZ', 'Testland', 'https://lake-city.gov', true),
+    ('orchard_9900037', '9900037', 'Orchard', 'city', 'ZZ', 'Testland', 'https://orchardtwp.gov', true),
+    ('orchard_9900000038', '9900000038', 'Orchard', 'town', 'ZZ', 'Testland', 'https://orchardtwp.gov', true),
+    ('huron_9900000039', '9900000039', 'Huron', 'town', 'ZZ', 'Testland', 'https://hurontownship.gov', true),
+    ('huron_9900000040', '9900000040', 'Huron Charter', 'town', 'ZZ', 'Testland', 'https://hurontownship.gov', true),
     ('first_99001', '99001', 'First County', 'county', 'ZZ', 'Testland', null, true),
     ('second_99002', '99002', 'Second County', 'county', 'ZZ', 'Testland', null, true);
+-- the Census counts Merged town as one government with Merged city
+ALTER TABLE jurisdictions ADD COLUMN funcstat text;
+UPDATE jurisdictions SET funcstat = CASE jurisdiction_id WHEN 'merged_9900000034' THEN 'C' ELSE 'A' END;
 CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
     is_checked boolean, is_working boolean, final_url text);
 INSERT INTO stg_jurisdiction_url_check VALUES
@@ -89,6 +100,14 @@ INSERT INTO stg_jurisdiction_url_check VALUES
     ('refuses_9900027', 'https://refuses.gov', '2026-12-21T00:00Z', false, false, null, 'page_read', 403, 'host_blocked'),
     ('testville_schools_9900031', 'https://testville.gov', '2026-12-21T00:00Z', true, true, 'https://testville.gov/', null, 200, null),
     ('dayschool_9900032', 'https://dayschool.gov', '2026-12-21T00:00Z', true, true, 'https://dayschool.gov/', null, 200, null),
+    ('merged_9900033', 'https://merged.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
+    ('merged_9900000034', 'https://merged.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
+    ('lakecity_9900035', 'https://lake-city.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
+    ('lakevalley_9900000036', 'https://lake-city.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
+    ('orchard_9900037', 'https://orchardtwp.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
+    ('orchard_9900000038', 'https://orchardtwp.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
+    ('huron_9900000039', 'https://hurontownship.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
+    ('huron_9900000040', 'https://hurontownship.gov', '2026-12-21T00:00Z', true, true, null, null, 200, null),
     ('closed_9900028', 'https://closed.org', '2026-12-21T00:00Z', true, false, null, 'page_read', 403, null),
     ('archived_9900029', 'https://archived.org', '2026-12-21T00:00Z', true, false, null, 'home_line', 403, null),
     ('archived_9900029', 'https://archived.org', '2026-12-22T00:00Z', true, false, 'https://archived.org/', 'archive_named', 200, 'archive_copy: 2026-10-17'),
@@ -263,6 +282,8 @@ def test_only_governments_with_a_working_link(built):
     # later; Unread; Inner, a page inside another site; Elsewhere, which now leads to a page that isn't its own; the second
     # Samename, whose address doesn't say which one it is; Reviewed, on the reviewed list; Closed, which turns us away and isn't on a
     # government name; Oldcopy, known only from archive.org's copy of 2024.
+    # Of two places with one address, the one it plainly belongs to keeps it: Merged city (its town is the same government),
+    # Lake City (not Lake Valley) and Orchard township. Twins can't be told apart, nor can Huron and Huron Charter.
     # Kept: Refuses, a government name that turns automated visits away; Archived, whose recent copy on
     # archive.org names it, dated the day of that copy. League and Encyclopedia. A government's own address is a public fact, whoever's list we found it in.
     assert _rows(built, "SELECT jurisdiction_id, ocd_id, fips, website_url, agenda_portal_url, platform, "
@@ -271,8 +292,11 @@ def test_only_governments_with_a_working_link(built):
         ("archived_9900029", None, None, "https://archived.org", None, None, None, "2026-10-17"),
         ("dayschool_9900032", None, None, "https://dayschool.gov", None, None, None, "2026-12-21"),
         ("encyclopedia_9900009", None, None, "https://encyclopedia.org", None, None, None, "2026-12-20"),
+        ("lakecity_9900035", None, None, "https://lake-city.gov", None, None, None, "2026-12-21"),
         ("league_9900008", None, None, "https://league.example.org", None, None, None, "2026-12-20"),
+        ("merged_9900033", None, None, "https://merged.gov", None, None, None, "2026-12-21"),
         ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),
+        ("orchard_9900000038", None, None, "https://orchardtwp.gov", None, None, None, "2026-12-21"),
         ("parish_9900011", None, None, "https://bayoupolicejury.com", None, None, None, "2026-12-20"),
         ("refuses_9900027", None, None, "https://refuses.gov", None, None, None, "2026-12-21"),
         ("same_9900100023", None, "99001", "https://samename-firstzz.gov", None, None, None, "2026-12-20"),

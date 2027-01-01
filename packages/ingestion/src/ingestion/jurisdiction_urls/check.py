@@ -35,6 +35,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
 ROBOTS_TOKEN = "open-navigator"
+#: a site that asks for a longer wait than this is left alone
+MAX_CRAWL_DELAY_S = 60.0
 TIMEOUT_S = 15.0
 MIN_HOST_INTERVAL_S = 2.0
 MAX_CONCURRENT_HOSTS = 8
@@ -323,7 +325,11 @@ class UrlChecker:
             if host in self.blocked:
                 return result(self.blocked[host], None, "host_blocked")
             if rp is not None and not rp.can_fetch(ROBOTS_TOKEN, cand.url):
-                return result(None, None, "robots")
+                # a government's own site is public record, so Disallow doesn't stop us there; its Crawl-delay still counts (#2736)
+                delay = float(rp.crawl_delay(ROBOTS_TOKEN) or 0)
+                if not GOVERNMENT_HOST.search(host) or delay > MAX_CRAWL_DELAY_S:
+                    return result(None, None, "robots")
+                await asyncio.sleep(delay)
             try:
                 read = self.read_page or (cand.jurisdiction_id, bare(cand.url)) in self.reread
                 method = "GET" if read else "HEAD"
@@ -530,7 +536,7 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
         ).all()
         last: dict[tuple[str, str], tuple[bool, str]] = {}
         read: set[tuple[str, str]] = set()
-        for jid, url, works, final, recent, turned_away in conn.execute(
+        for jid, url, works, final, recent, turned_away, by_robots in conn.execute(
             text(
                 # one page read that got no answer is tried again: a slow server isn't a dead site
                 f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '' "
@@ -538,11 +544,13 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
                 f"(source = '{PAGE_NAMED}' AND checked_at > now() - make_interval(days => :d)) "
                 # a run that stopped early and starts again leaves alone what it asked already
                 "OR checked_at > now() - interval '12 hours', "
-                "coalesce(error, '') IN ('robots', 'host_blocked') "
+                "coalesce(error, '') IN ('robots', 'host_blocked'), coalesce(error, '') = 'robots' "
                 f"FROM {TABLE} ORDER BY checked_at"
             ),
             {"d": resume_days or 0},
         ):
+            if by_robots and GOVERNMENT_HOST.search(host_of(url)):
+                continue  # its robots.txt no longer stops us, so the site hasn't been asked yet
             key = (jid, bare(url))
             if not turned_away:
                 last[key] = (bool(works), final or url)

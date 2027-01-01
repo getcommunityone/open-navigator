@@ -56,6 +56,10 @@ place as materialized (
     select
         j.jurisdiction_id, j.jurisdiction_type, j.state_code, j.display_name, j.website_url,
         {{ bare_url('j.website_url') }} as address,
+        -- "Huron" and "Huron Charter" are one name: an address holding huron can be either's
+        regexp_replace(regexp_replace(lower(j.display_name), ' (charter|township|charter township)$', ''), '[^a-z]', '', 'g') as squashed_name,
+        -- Census status: merged with another government (C), a stand-in (F), inactive (I), no government (N), statistics only (S)
+        coalesce(j.funcstat, 'A') not in ('C', 'F', 'I', 'N', 'S') as is_separate,
         regexp_replace(regexp_replace(lower(county.display_name), ' (county|parish|borough)$', ''), '[^a-z]', '', 'g') as county_word
     from {{ ref('jurisdictions') }} as j
     left join {{ ref('jurisdiction_county') }} as jc on jc.jurisdiction_id = j.jurisdiction_id
@@ -84,11 +88,14 @@ address_source as materialized (
     group by 1, 2
 ),
 
--- every address some source gives to a place's namesake
+-- every address some source gives to a place's namesake, unless the address is plainly this place's
 namesake_address as materialized (
     select distinct n.jurisdiction_id, other.address
     from namesake as n
     inner join address_source as other on other.jurisdiction_id = n.other_id
+    inner join place as me on me.jurisdiction_id = n.jurisdiction_id
+    inner join place as them on them.jurisdiction_id = n.other_id
+    where not {{ has_the_better_claim('other.address', 'me', 'them') }}
 ),
 
 -- the government's own main site, as far as we can tell without reading it
@@ -149,13 +156,17 @@ own_site as materialized (
       and not (j.jurisdiction_type in ('city', 'town') and j.display_name !~* 'county' and a.address ~ '^[^/]*county')
 ),
 
--- two cities or towns of one state can't both own an address, and we can't tell whose it is, so neither gets it
+-- two cities or towns of one state can't both own an address. The one with the better claim keeps it; when we can't tell
+-- whose it is, neither does
 contested_address as materialized (
-    select state_code, address
-    from own_site
-    where jurisdiction_type in ('city', 'town')
-    group by 1, 2
-    having count(*) > 1
+    select distinct a.jurisdiction_id
+    from own_site as a
+    inner join own_site as b
+        on b.state_code = a.state_code and b.address = a.address and b.jurisdiction_id <> a.jurisdiction_id
+    inner join place as me on me.jurisdiction_id = a.jurisdiction_id
+    inner join place as them on them.jurisdiction_id = b.jurisdiction_id
+    where a.jurisdiction_type in ('city', 'town') and b.jurisdiction_type in ('city', 'town')
+      and not {{ has_the_better_claim('a.address', 'me', 'them') }}
 ),
 
 -- the federal list files Bureau of Indian Education schools under BI, which isn't a state: take the state the school stands in
@@ -177,10 +188,7 @@ linked as (
     from {{ ref('jurisdictions') }} as j
     left join own_site as w
         on w.jurisdiction_id = j.jurisdiction_id
-        and not exists (
-            select 1 from contested_address as c
-            where j.jurisdiction_type in ('city', 'town') and c.state_code = w.state_code and c.address = w.address
-        )
+        and not exists (select 1 from contested_address as c where c.jurisdiction_id = w.jurisdiction_id)
     left join latest_source as agenda on agenda.jurisdiction_id = j.jurisdiction_id and not agenda.is_video
     left join latest_source as video on video.jurisdiction_id = j.jurisdiction_id and video.is_video
     where j.geoid is not null
