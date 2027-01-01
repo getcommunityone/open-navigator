@@ -229,14 +229,16 @@ async def _collect(answer: NearHome, kinds: Sequence[Kind], sql_of: Any, args: t
         logger.warning("near home: the database could not be reached ({})", type(e).__name__)
         answer.unavailable.extend(kinds)
         return
-    if "decision" in kinds:
-        await ensure_officials()
 
     async def _one(kind: Kind) -> list[Any]:
         async with pool.acquire() as conn:
             return await fetch_places(conn, sql_of(kind), *args)
 
-    results = await asyncio.gather(*(_one(kind) for kind in kinds), return_exceptions=True)
+    # The names an official may keep are read beside the query, not before it (#6054). Both are in before a name is shown.
+    names = [ensure_officials()] if "decision" in kinds else []
+    results = await asyncio.gather(*(_one(kind) for kind in kinds), *names, return_exceptions=True)
+    if names and isinstance(failed := results.pop(), BaseException):
+        raise failed
     for kind, res in zip(kinds, results, strict=True):
         if isinstance(res, BaseException):
             if not isinstance(res, (asyncpg.PostgresError, OSError)):

@@ -226,3 +226,38 @@ def test_look_ups_are_rate_limited_and_never_cached() -> None:
 def test_decisions_are_newest_first_and_places_nearest_first() -> None:
     assert "ORDER BY day DESC NULLS LAST, miles" in nh.mile_sql("decision")
     assert "ORDER BY miles, name" in nh.mile_sql("food")
+
+
+def test_the_names_officials_keep_are_read_beside_the_decisions_and_used_after(monkeypatch) -> None:  # #6054
+    happened: list[str] = []
+
+    async def go() -> nh.NearHome:
+        asked = asyncio.Event()
+
+        class Slow(Conn):
+            async def fetch(self, sql: str, *args: Any) -> list[dict]:
+                asked.set()
+                return [row("d1")]
+
+        class Pool:
+            @asynccontextmanager
+            async def acquire(self):
+                yield Slow()
+
+        async def pool():
+            return Pool()
+
+        async def officials():
+            await asyncio.wait_for(asked.wait(), 2)  # never set when the query waits for the names
+            happened.append("names read")
+
+        monkeypatch.setattr(nh, "get_db_pool", pool)
+        monkeypatch.setattr(nh, "ensure_officials", officials)
+        monkeypatch.setattr(nh, "decision_name", lambda r: happened.append("name shown") or "Test decision")
+        answer = nh.NearHome(matched=True)
+        await nh.collect_around(answer, LAT, LON, 1.0, kinds=["decision"])
+        return answer
+
+    answer = asyncio.run(go())
+    assert happened == ["names read", "name shown"]
+    assert answer.counts == {"decision": 1} and [i.id for i in answer.items] == ["d1"]

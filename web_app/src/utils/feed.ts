@@ -199,7 +199,28 @@ export function feedHref(params: URLSearchParams, to: { view?: FeedView; topic?:
   if (to.topic) next.set(TOPIC_PARAM, to.topic)
   else if (to.view && to.view !== 'foryou' && to.view !== 'decided') next.set(FEED_PARAM, to.view)
   const q = next.toString()
-  return q ? `/?${q}` : '/'
+  return q ? `/?${q}` : TOWNS_HREF
+}
+
+/**
+ * The reader's own towns, asked for (#6054). Home's plain address opens a signed-in reader with a saved neighborhood on My
+ * block, so their towns' list needs one of its own.
+ */
+export const TOWNS_HREF = '/?scope=towns'
+
+/** Home with nothing asked for: no place, no list and no filter. The one address that may open on My block. */
+const isPlainHome = (params: URLSearchParams) => ['state', 'city', 'scope', ...HOME_FEED_PARAMS].every((k) => !params.get(k))
+
+/** Whether My block may be the list on show, so the saved area is worth reading: asked for, or on Home's plain address. */
+export const mayBeBlock = (params: URLSearchParams, townPicked: boolean) => isBlock(params) || (isPlainHome(params) && !townPicked)
+
+/**
+ * Whether My block is the list on show (#6054). Asked for, it always is. On Home's plain address it is for a signed-in reader,
+ * and while their saved area is read, so their towns never flash first. With no neighborhood saved, or when it can't be read,
+ * they get their towns. `townPicked`: a town was just picked in the header, and it is that town's list they asked for.
+ */
+export function showsBlock(params: URLSearchParams, o: { signedIn: boolean; townPicked: boolean; area: { isError: boolean; data?: { following: boolean } } }): boolean {
+  return isBlock(params) || (mayBeBlock(params, o.townPicked) && o.signedIn && !o.area.isError && o.area.data?.following !== false)
 }
 
 /** "My block" (#5624). The address says only which list is on, never where the reader lives. */

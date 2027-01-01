@@ -11,6 +11,7 @@ mark in words, as the last step before a reader sees it (#5560).
 
 from __future__ import annotations
 
+import functools
 import re
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -48,19 +49,23 @@ def build_official_index(
     """({place_key: name keys}, {state_code: name keys of state-level officials})."""
     by_place: dict[str, set[str]] = {}
     by_state: dict[str, set[str]] = {}
+    # Each name and each place is worked out once: a government has dozens of rows, and every request waits for the first
+    # list after a start or a data change (#6054).
+    name_of = functools.cache(official_name_key)
+    place_of = functools.cache(place_key)
     for r in official_rows:
-        key = official_name_key(r["full_name"] or "")
+        key = name_of(r["full_name"] or "")
         if not key:
             continue
         if (r.get("office") if isinstance(r, dict) else r["office"]) == "government":
-            pk = place_key(r["state_code"], r["jurisdiction"])
+            pk = place_of(r["state_code"], r["jurisdiction"])
             if pk:
                 by_place.setdefault(pk, set()).add(key)
         elif r["state_code"]:
             by_state.setdefault(str(r["state_code"]).upper(), set()).add(key)
     for r in member_rows:
-        key = official_name_key(r["full_name"] or "")
-        pk = place_key(r["state_code"], r["jurisdiction"])
+        key = name_of(r["full_name"] or "")
+        pk = place_of(r["state_code"], r["jurisdiction"])
         if key and pk:
             by_place.setdefault(pk, set()).add(key)
     return ({k: frozenset(v) for k, v in by_place.items()}, {k: frozenset(v) for k, v in by_state.items()})
