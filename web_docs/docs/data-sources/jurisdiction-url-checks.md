@@ -21,9 +21,10 @@ python -m ingestion.jurisdiction_urls.check --read-page --resume 30 --hosts 16 -
 
 **`--read-page` finds sites somebody else took over.** A lapsed town address can be bought, and one we linked to had become
 a gambling page (#5976). This opens the website each place shows when it worked last time and isn't on a `.gov`, `.mil` or
-state `.us` name, which can't be bought. It looks for these in the title and description. A gambling, adult,
+state `.us` name, which can't be bought. A site we have never checked is opened too, government names included, and the
+largest places come first. It looks for these in the title and description. A gambling, adult,
 pharmacy or for-sale page is recorded with `error = 'taken_over: <why>'`, so it counts as a failed check and the address is
-dropped at the next build. About 5,800 sites take an hour or less.
+dropped at the next build. About 5,500 sites take half an hour with `--hosts 16`.
 
 **It also asks the page for proof of whose it is.** No list of bad words catches everything: one town's old address now
 sells fish dryers. When the page's title, description or visible text holds the place's name, as words, and a word for its
@@ -32,6 +33,15 @@ names a chamber, a visitor site, a development group or a "guide" doesn't count,
 keeps `source = 'page_read'`. That isn't a failed check, because a bot check or a page drawn by a script can still be the
 right site, so our own site keeps the link. The open data takes only `page_named`. The page's text is read and not kept.
 An address that timed out or dropped the connection is tried again on the next run.
+
+**`--read-page --home-line` gives a refused site one more try.** Many governments refuse an address that belongs to a VPN. Each
+site that answered 403 or dropped the connection gets one request over the home line, still as `open-navigator`. One that
+fails there too is saved with `source = 'home_line'` and isn't tried again for 30 days. It won't start when no VPN is up.
+
+**archive.org is the last place to look.** `python -m ingestion.jurisdiction_urls.archive_copy` reads the Internet Archive's newest
+copy of each site that refused or dropped every visit, one at a time, largest places first. A copy from the last six months
+that names the place is saved with `source = 'archive_named'`, and any other answer with `archive_read`. Both carry
+`error = 'archive_copy: <date>'`, so neither counts as a site that worked.
 
 `--titles` saves each title, with the answer in `names_its_place`, so a person can look for pages that name another place.
 

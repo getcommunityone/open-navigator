@@ -26,8 +26,9 @@ newest topic meetings on 28 December 2026.
 Issues [#5698](https://github.com/getcommunityone/open-navigator/issues/5698) and
 [#5702](https://github.com/getcommunityone/open-navigator/issues/5702). Few meetings have an AI read, so decision clips
 come from few places. A topic clip needs only the recording's captions: it is the minute of a meeting in which one of our
-topics is said most, covering timed meetings since January 2025 (`topic_minute_since` = `2025-01-01`) from both YouTube and
-Open Publica MP4 recordings on archive.org.
+topics is said most, covering timed meetings since January 2025 (`topic_minute_since` = `2025-01-01`) from YouTube,
+Open Publica MP4 recordings on archive.org, and video files on a city's own meeting portal
+([#5988](https://github.com/getcommunityone/open-navigator/issues/5988)).
 
 - **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
   vote and no summary, because we have read none.
@@ -61,6 +62,11 @@ Open Publica MP4 recordings on archive.org.
   `.webm`, `.mov`) play directly in `FileReelPlayer.tsx` (`<video>` seeking to `start_seconds` and pausing at `end_seconds`),
   without downloading or re-hosting video, and their headline links to `/meetings/openpublica/:id`. Audio-only Open Publica
   recordings are left out.
+- **Video files on a city's own meeting portal (`player: 'file'`, #5988).** A recording keyed `<platform>:<meeting_uid>` makes clips
+  when its `video_url` is a direct video file (`is_direct_video_file`). Today that is CivicClerk. Granicus, Swagit and Vimeo give a
+  player page, so they make none. The government, body and file come from `stg_bronze_platform_meeting`, every safety rule is the
+  same, the video plays from the city's own address, and the headline opens `/meetings/platform/:id`. YouTube's copy of the
+  meeting wins over the portal's, and the portal's wins over Open Publica's. Stockbridge, GA was the first.
 - **The date** is the meeting page's, or `meeting_openpublica.meeting_date` for Open Publica. Without a page it is the date in
   the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
@@ -105,7 +111,7 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `discussion_end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (the video file of a `file` clip, on archive.org or the city's own portal; null for YouTube), `platform_meeting_id` (the meeting page of a portal's recording, else null), `start_seconds`, `end_seconds`, `discussion_end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
 `meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
 when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
@@ -604,11 +610,16 @@ The rest is about `decision_clip` with the rules of #5591, which took it from 2,
   words it has filtered (`api/reel_search.py`) until it reads the list of officials again, each hour. The first search on a
   word most clips have ("the") waits for that, 0.7 to 1.6 seconds; the same words again took 0.1 to 0.8 seconds over 2,325
   clips, and 0.5 to 1.9 seconds when the machine was busiest (local, 29 December 2026). Many more clips will need an index over the filtered words.
-- **Some clips start before their item** ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December
-  2026). The start is where the AI read says the discussion begins, and it can be a minute or more early. Moving it to the
-  first caption that names the item was checked on 30 clips: right in 20, wrong in 7, unclear in 3. The pass mark was 27, so
-  no start moved.
-- **Without timed captions, a wrong start under 12 hours stays.** We hold no words to check it against.
+- **A clip starts where the recording's own words introduce its item**
+  ([#5989](https://github.com/getcommunityone/open-navigator/issues/5989), 1 January 2027). The AI read gave every start
+  before, and it was often wrong: 1,960 of the 2,242 clips came from transcripts with no times at all, so their starts were
+  guesses, and of the 282 with times about half didn't start on their item. `int_decision_spoken_start` now finds the item in
+  the timed words by rule, with no AI. Read by eye on 36 starts it moved: 35 right, 1 unclear. (#5591's simpler rule, the
+  first caption that names the item, got 20 of 30.)
+- **No timed words, no clip.** A decision whose recording has no timed words, or whose words don't say where it is, stays on
+  its decision and meeting pages and is not a clip. It joins Reels the night after its captions arrive:
+  `python -m scrapers.youtube.fetch_localview_captions --decision-recordings` asks YouTube for them, about 13 seconds each.
+- **How long the discussion runs is still the AI read's length**, cut at the next clip.
 - **A small state is hard to tap on a phone's map.** The State menu beside it makes the same choice.
 - **Not in the panel:** who spoke when. The prototype has a row for each kind of speaker and a curve of when people said a
   word. The page's clips don't carry either (#5590).

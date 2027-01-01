@@ -175,6 +175,10 @@ class ReadReason(BaseModel):
         "resident",
         description="resident, applicant (the applicant, developer or someone speaking for them), or official (a sitting official speaking in their public role, #5967).",
     )
+    decision_context: Literal["vote", "discussion"] | None = Field(
+        None,
+        description="Whether speakers spoke in a meeting with a recorded vote on the topic ('vote') or general discussion without a vote ('discussion') (#5982).",
+    )
     reason_id: str
     label: str
     family: str | None = None
@@ -724,6 +728,8 @@ _REASONS_COLUMNS = (
     _REASONS_COLUMNS_V1
     + ", p.topic_place_reason_id, p.moral_evaluation, p.cause, p.everyday_frame"
 )
+# #5982: vote (decision) vs general discussion split, added to the same rows.
+_REASONS_COLUMNS_V2 = _REASONS_COLUMNS + ", p.decision_context"
 _REASONS_SQL_TEMPLATE = """
     SELECT {columns}
     FROM topic_place_reason p
@@ -733,7 +739,9 @@ _REASONS_SQL_TEMPLATE = """
            OR ($2::text IS NOT NULL AND ((p.place_level = 'state' AND p.place_key = $2::text)
                                          OR (p.place_level = 'county' AND p.state_code = $2::text))))
 """
-_REASONS_SQL = _REASONS_SQL_TEMPLATE.format(columns=_REASONS_COLUMNS)
+_REASONS_SQL = _REASONS_SQL_TEMPLATE.format(columns=_REASONS_COLUMNS_V2)
+#: A serving copy published before #5982 has no decision_context column.
+_REASONS_SQL_NO_CONTEXT = _REASONS_SQL_TEMPLATE.format(columns=_REASONS_COLUMNS)
 #: A serving copy published before #3595 has no card columns: the reasons still show, without cards.
 _REASONS_SQL_V1 = _REASONS_SQL_TEMPLATE.format(columns=_REASONS_COLUMNS_V1)
 
@@ -1083,6 +1091,7 @@ def shape_reasons(rows: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     listed.sort(
         key=lambda r: (
+            r.get("decision_context") or "",
             r["side"],
             r.get("voice") or "resident",
             -int(r.get("speakers") or 0),
@@ -1090,9 +1099,11 @@ def shape_reasons(rows: list[dict[str, Any]]) -> dict[str, Any]:
             r["reason_id"],
         )
     )
-    taken: dict[tuple[str, str], int] = {}
+    taken: dict[tuple[str, str, str], int] = {}
     for r in listed:
-        key = (r["side"], r.get("voice") or "resident")
+        ctx = r.get("decision_context") or ""
+        voice = r.get("voice") or "resident"
+        key = (ctx, r["side"], voice)
         if taken.get(key, 0) >= REASONS_PER_SIDE:
             continue
         taken[key] = taken.get(key, 0) + 1
@@ -1100,7 +1111,8 @@ def shape_reasons(rows: list[dict[str, Any]]) -> dict[str, Any]:
         reasons.append(
             ReadReason(
                 side=r["side"],
-                voice=key[1],
+                voice=voice,
+                decision_context=r.get("decision_context"),
                 reason_id=r["reason_id"],
                 label=r["label"],
                 family=r.get("family_label"),
@@ -1245,16 +1257,28 @@ async def _reason_rows(
     try:
         rows = [dict(r) for r in await conn.fetch(_REASONS_SQL, chosen, state_code)]
     except asyncpg.exceptions.UndefinedColumnError as e:
-        logger.warning("topic question readings: reason cards not published ({})", e)
+        logger.warning(
+            "topic question readings: decision_context not published ({})", e
+        )
         try:
-            return [
-                dict(r) for r in await conn.fetch(_REASONS_SQL_V1, chosen, state_code)
+            rows = [
+                dict(r)
+                for r in await conn.fetch(_REASONS_SQL_NO_CONTEXT, chosen, state_code)
             ]
-        except _NOT_PUBLISHED as e2:
+        except asyncpg.exceptions.UndefinedColumnError as e2:
             logger.warning(
-                "topic question readings: side reasons not published ({})", e2
+                "topic question readings: reason cards not published ({})", e2
             )
-            return []
+            try:
+                return [
+                    dict(r)
+                    for r in await conn.fetch(_REASONS_SQL_V1, chosen, state_code)
+                ]
+            except _NOT_PUBLISHED as e3:
+                logger.warning(
+                    "topic question readings: side reasons not published ({})", e3
+                )
+                return []
     except asyncpg.exceptions.UndefinedTableError as e:
         # #3566: the side-reason tags are not in this serving copy yet; the counts and quotes stand.
         logger.warning("topic question readings: side reasons not published ({})", e)

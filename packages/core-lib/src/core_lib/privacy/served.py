@@ -116,13 +116,36 @@ def redact_text(
     out = default_redactor().redact(
         text, official_names=officials_for(state_code, jurisdiction, officials), school=school
     )
-    if school and out:
-        # Only this government's own officials keep a bare first name; a state-level official's does not.
-        pk = place_key(state_code, jurisdiction) if state_code else None
-        keep = {k.split(" ", 1)[0] for k in officials[0].get(pk, ())} if pk else set()
-        place_words = re.findall(r"[A-Za-z]+", jurisdiction or "")
-        out = redact_school_given_names(out, keep=keep, place_words=place_words) or ""
-    return out
+    return _without_students([out], state_code, jurisdiction, officials)[0] if school and out else out
+
+
+def _without_students(
+    texts: list[str], state_code: str | None, jurisdiction: str | None, officials: Officials
+) -> list[str]:
+    """Texts from a school's meeting without a standalone given first name; "" when one shares a sentence with a religion."""
+    # Only this government's own officials keep a bare first name; a state-level official's does not.
+    pk = place_key(state_code, jurisdiction) if state_code else None
+    keep = {k.split(" ", 1)[0] for k in officials[0].get(pk, ())} if pk else set()
+    place_words = re.findall(r"[A-Za-z]+", jurisdiction or "")
+    return [redact_school_given_names(t, keep=keep, place_words=place_words) or "" for t in texts]
+
+
+def redact_cues(
+    texts: list[str],
+    state_code: str | None = None,
+    jurisdiction: str | None = None,
+    school: bool | None = None,
+    *,
+    officials: Officials = NO_OFFICIALS,
+) -> list[str]:
+    """A timed transcript's lines by the rules of ``redact_text``, one string per line (#5911). They are read as one text, so
+    a name split over two lines is still found."""
+    if school is None:
+        school = is_school_board(jurisdiction)
+    out = default_redactor().redact_segments(
+        texts, official_names=officials_for(state_code, jurisdiction, officials), school=school
+    )
+    return _without_students(out, state_code, jurisdiction, officials) if school else out
 
 
 def hide_same_addresses(said: dict[str, str], served: dict[str, str]) -> dict[str, str]:

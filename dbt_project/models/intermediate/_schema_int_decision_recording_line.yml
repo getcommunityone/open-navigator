@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: int_decision_recording_line
+    description: >
+      The timed words of each recording with a decision's discussion window (#5989), one row per caption line. Read by
+      int_decision_spoken_start to find where each decision is discussed. The words are as captioned, names included:
+      internal, never published or served.
+    columns:
+      - name: video_id
+        description: "The recording. With line_no, the primary key."
+        data_tests: [not_null]
+      - name: line_no
+        description: "The line's place in the recording, from 1, in time order."
+        data_tests: [not_null]
+      - name: start_seconds
+        description: "When the line starts, in seconds from the start of the recording."
+        data_tests: [not_null]
+      - name: cue_text
+        description: "The words, as captioned."
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, line_no]
+
+unit_tests:
+  - name: int_decision_recording_line_reads_timed_words_5989
+    description: >
+      Lines come in time order in either shape of a caption; a blank line, a line with no time, a transcript with no
+      times, another kind of document and a recording with no discussion window give nothing; the fuller transcript wins.
+    model: int_decision_recording_line
+    given:
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 1, video_id: 'video000001'}
+          - {event_meeting_id: 2, video_id: 'video000002'}
+          - {event_meeting_id: 3, video_id: 'video000003'}
+      - input: ref('stg_decision_media_anchor')
+        rows:
+          - {analysis_id: 1, window_start_seconds: 10}
+          - {analysis_id: 2, window_start_seconds: 10}
+          - {analysis_id: 3, window_start_seconds: null}
+      - input: ref('event_documents')
+        format: sql
+        rows: |
+          select 1 as event_document_id, 'video000001' as video_id, 'transcript' as document_type, '[{"start": 5, "text": "second"}, {"s": 1.5, "t": "first"}, {"start": 9, "text": " "}, {"start": "end", "text": "no time"}]'::jsonb as segments
+          union all select 2, 'video000001', 'transcript', '[{"start": 3, "text": "a shorter copy"}]'::jsonb
+          union all select 3, 'video000001', 'agenda', '[{"start": 1, "text": "item 1"}, {"start": 2, "text": "a"}, {"start": 3, "text": "b"}, {"start": 4, "text": "c"}, {"start": 5, "text": "d"}]'::jsonb
+          union all select 4, 'video000002', 'transcript', null::jsonb
+          union all select 5, 'video000003', 'transcript', '[{"start": 1, "text": "no window"}]'::jsonb
+    expect:
+      rows:
+        - {video_id: 'video000001', line_no: 1, start_seconds: 1.5, cue_text: 'first'}
+        - {video_id: 'video000001', line_no: 2, start_seconds: 5, cue_text: 'second'}

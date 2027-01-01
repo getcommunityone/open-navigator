@@ -23,6 +23,7 @@ json.loads() it here.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import re
@@ -56,11 +57,13 @@ from api.record_place import record_place, recording_details
 from api.routes import openpublica_meetings
 from api.routes.search_postgres import get_db_pool
 from core_lib.privacy import default_redactor, is_school_board
+from core_lib.privacy.served import redact_cues
 from api.privacy_redaction import (
     DECISION_JSON_FIELDS,
     SNIPPET_FIELDS,
     TEXT_FIELDS,
     WithDecisionSentence,
+    current_officials_snapshot,
     ensure_officials,
     officials_for,
     redact_payload,
@@ -156,7 +159,7 @@ async def _openpublica_transcript_fallback(
         return MeetingTranscript(video_id=video_id, has_transcript=False)
     span.set_attribute("meeting.openpublica_fallback", True)
     try:
-        op = await openpublica_meetings.get_openpublica_transcript(op_id)
+        op = await openpublica_meetings.unredacted_transcript(op_id)
     except HTTPException as exc:
         span.set_attribute("meeting.openpublica_fallback_status", exc.status_code)
         if exc.status_code == 503:
@@ -172,21 +175,27 @@ async def _openpublica_transcript_fallback(
         raw_cues.append(TranscriptCue(start=start_f, text=s.text.strip()))
     if not raw_cues:
         return MeetingTranscript(video_id=video_id, has_transcript=False)
-    state_code = (row.get("state_code") if row is not None else None) or op.state_code
-    jurisdiction_name = (row.get("jurisdiction_name") if row is not None else None) or op.jurisdiction_name
-    jurisdiction_type = row.get("jurisdiction_type") if row is not None else None
-    event_title = (row.get("event_title") if row is not None else None) or op.body_name
-    await ensure_officials()
-    cleaned = default_redactor().redact_segments(
-        [c.text for c in raw_cues],
-        official_names=officials_for(state_code, jurisdiction_name),
-        school=is_school_board(jurisdiction_name, jurisdiction_type, event_title),
+    # What both sources know of the place. Either one alone may not say that it is a school district (#5911).
+    known = row if row is not None else {}
+    state_code = known.get("state_code") or op.state_code
+    jurisdiction_name = known.get("jurisdiction_name") or op.jurisdiction_name
+    school = is_school_board(
+        jurisdiction_name, op.jurisdiction_name, known.get("jurisdiction_type"), op.jurisdiction_type,
+        known.get("event_title"), op.body_name,
     )
-    segments = [
-        TranscriptCue(start=c.start, text=t)
-        for c, t in zip(raw_cues, cleaned)
-        if t.strip() and not is_unsafe_speech(t)
-    ]
+    await ensure_officials()
+    officials = current_officials_snapshot()
+
+    def work() -> list[TranscriptCue]:
+        cleaned = redact_cues([c.text for c in raw_cues], state_code, jurisdiction_name, school, officials=officials)
+        return [
+            TranscriptCue(start=c.start, text=t)
+            for c, t in zip(raw_cues, cleaned)
+            if t.strip() and not is_unsafe_speech(t)
+        ]
+
+    # Once, and in a thread: a long meeting takes the filter a while, and other requests go on meanwhile.
+    segments = await asyncio.to_thread(work)
     span.set_attribute("meeting.segment_count", len(segments))
     return MeetingTranscript(
         video_id=video_id,

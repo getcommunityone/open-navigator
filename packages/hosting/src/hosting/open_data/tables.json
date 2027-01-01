@@ -56,7 +56,7 @@
         },
         "website_url": {
           "type": "text",
-          "description": "The government's main website, when it worked at the last check and a source we may republish gives it.",
+          "description": "The government's main website, when it was up at the last check. Some government sites turn automated visits away.",
           "required": false
         },
         "agenda_portal_url": {
@@ -76,7 +76,7 @@
         },
         "verified_date": {
           "type": "date",
-          "description": "Oldest check among the links shown in this row, as a day in UTC.",
+          "description": "Oldest check among the links shown in this row, as a day in UTC. For a site that won't answer us, the day of archive.org's copy.",
           "required": true
         }
       }

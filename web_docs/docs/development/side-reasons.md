@@ -35,9 +35,9 @@ There is one reason list for the whole site. The meeting digest (#3556) uses the
 | seed `question_reason` → `topic_question_reason` | one row per question, side and reason | `reason_id` = `<proposition_slug>:<side>:<reason_slug>` | the label (six words or fewer, neutral wording), include and exclude rules, an example quote, display order, `list_version`, `added_on`, `retired_on`, `replaced_by_id` |
 | `bronze.bronze_meeting_side_reason` | one row per tagging of a side | (`meeting_reading_side_id`, `classifier_version`, `list_version`, `tagged_at`) | the classifier's checked answer as `tag` jsonb, cost and source file |
 | `meeting_reading_side_reason` | one row per side and rank (at most 2) | (`meeting_reading_side_id`, `reason_rank`) | `reason_kind` (reason, other, no_reason_given, off_topic), `reason_id`, `evidence_quote` (gold only), `evidence_quote_served`, `evidence_start_seconds`, `speaker_check`, and (#3595) the side's `cause` and `moral_evaluation` |
-| `intermediate.int_topic_place_reason_speaker` (view) | one row per side, rank and map level | (`meeting_reading_side_id`, `reason_rank`, `place_level`) | each tag placed nationally, in its state and its county, with voice and `reason_key`, shared by the two tables below |
-| `topic_place_reason` | one row per question, place, side, voice and reason (one card) | md5 of those | distinct speakers and meetings, one example quote with its speaker and video; (#3595) the card's `moral_evaluation` and `cause`, `card_side_id`, `policy_frame_id`, `everyday_frame` |
-| `topic_place_reason_person` (#3595) | one row per card, meeting and speaker | md5(`topic_place_reason_id`, `video_id`, `speaker_label`) | the people behind a card: `person_rank`, `speaker_display` ("First L." or null), place, their own served quote and second, their own cause and moral evaluation |
+| `intermediate.int_topic_place_reason_speaker` (view) | one row per side, rank and map level | (`meeting_reading_side_id`, `reason_rank`, `place_level`) | each tag placed nationally, in its state and its county, with voice, `reason_key`, and `decision_context` (#5982: `'vote'` vs `'discussion'`), shared by the two tables below |
+| `topic_place_reason` | one row per question, place, `decision_context`, side, voice and reason (one card) | md5 of those | distinct speakers and meetings, one example quote with its speaker and video; (#3595) the card's `moral_evaluation` and `cause`, `card_side_id`, `policy_frame_id`, `everyday_frame`; (#5982) `decision_context` |
+| `topic_place_reason_person` (#3595) | one row per card, meeting and speaker | md5(`topic_place_reason_id`, `video_id`, `speaker_label`) | the people behind a card: `person_rank`, `speaker_display` ("First L." or null), place, their own served quote and second, their own cause and moral evaluation, and (#5982) `decision_context` |
 
 Foreign keys: `topic_question_reason.proposition_slug` → `topic_question` (now unique), `family_slug` →
 `reason_family`, `replaced_by_id` → `topic_question_reason` (added by a post-hook, because a self reference in a dbt
@@ -123,7 +123,7 @@ alone are left out of the gate and reported, because the speech often gives the 
 `GET /api/topics/{topic}/question-readings?question=<slug>` adds, for the scope and for each state or county area:
 
 - `reasons[]`: `side`, `reason_id`, `label`, `family`, `speakers`, `meetings`, `quote`, `speaker_display`, `video_id`, `video_url`,
-  `start_seconds`, `voice` (`resident`, `applicant`, or `official`, #5967), up to 8 per `(side, voice)`, ordered by speakers. One quote per reason, chosen
+  `start_seconds`, `voice` (`resident`, `applicant`, or `official`, #5967), `decision_context` (`'vote'` when the meeting has a recorded vote on the topic in `meeting_reading_vote` excluding `no_vote`/`unclear`, else `'discussion'`, #5982), up to 8 per `(decision_context, side, voice)`, ordered by speakers. One quote per reason, chosen
   so each side gets its own speakers' words;
 - `question_kind` (#5967): `'general'` for general topic questions or `'decision'` for specific project, site, permit, or tax-break decisions (on both `QuestionRef` and `TopicQuestionReadings`; null on older serving copies without the column);
 - `no_reason_speakers` `{for, against}`: residents who spoke but gave no reason;
@@ -148,11 +148,15 @@ cards (#3595, the owner's screenshot of 14 December 2026):
   group's moral judgment in bold, the cause in smaller text, then "Name · Place · and N others →". The arrow opens the
   people, each with their own checked quote and a Watch video link to the moment. A card with no judgment served shows
   the reason list's words instead, never made-up text; one with no people served shows the plain count ("8 people");
-- "N people gave no reason." under each side, counted and shown, never hidden;
+- "N people gave no reason." under each side when unsplit (when sections are split by `decision_context`, the unsplit
+  `no_reason_speakers` count stays behind the ⓘ so it is never duplicated across sections);
 - the applicant's reasons on their own card, the person shown as "The applicant" (one speaker is enough, since the
   applicant is usually one party);
 - sitting officials' reasons on their own card (`"Official"` / `"Officials"` pill, one speaker is enough, #5967), never
-  mixed with residents or applicants, and a `"General topic question"` or `"Project / decision"` pill next to the question;
+  mixed with residents or applicants;
+- two separate sections when `decision_context` is served (#5982): **Reasons from votes (decisions)** (meetings with a
+  recorded vote on the topic) and **Reasons from general discussion** (meetings without a recorded vote), replacing the
+  older slug-based question pill so the split always reflects real votes. Empty sections are omitted;
 - behind the ⓘ: how many gave no reason or another reason, the list version, and that counts are speakers per meeting
   (a regular commenter counts once per meeting), not people;
 - nothing at all when the place isn't comparable under the [trend measures](trend-measures.md) rule, when the question has

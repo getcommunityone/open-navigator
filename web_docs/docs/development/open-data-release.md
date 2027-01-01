@@ -77,19 +77,28 @@ topic tables are too.
 - **A website is left out when it isn't the government's own main site**: a directory, encyclopedia, league, chamber of
   commerce, visitor site, job form or payment page, or the site of one office such as the police, sheriff or clerk. The
   same goes for the page the address leads to, and for one that ended on a sign-in, parked or "not found" page.
-- **A website needs a source we may republish**: the .gov registry, the Census Bureau, Wikidata, the federal schools
-  directory, a state's own directory, or our own check. About 2,000 places known only from Wikipedia, NACo or a league
-  are left out.
-- **A doubtful match is left out.** That is an address without the place's name that only Wikidata or one state page
-  gives, a county's site on a city or town, a town's site on the village inside it, and an address two towns of one state
+- **A government's own website address is a public fact** (owner, 2026-12-31). It goes in whoever's list we found it in,
+  Wikipedia, NACo and the state leagues included. What counts is whether the address is right. We take only the address
+  from those lists, never their text or other fields.
+- **A government name that turns automated visits away counts as up.** A `.gov` site that answers 403 is running, and nobody
+  else can hold that name. Any other address has to open and name its place.
+- **A site that won't answer us is looked up on archive.org.** After `check --read-page` and `check --read-page --home-line`, run
+  `python -m ingestion.jurisdiction_urls.archive_copy`. A copy from the last six months that names the place counts, and
+  `verified_date` is the day of the copy.
+- **A doubtful match is left out.** That is an address without the place's name that only one list gives and whose page
+  doesn't name the place either, a county's site on a city or town, a town's site on the village inside it,
+  a town's front page on its school district, and an address two towns of one state
   both have.
 - **A website somebody else took over is left out.** Before a release, run
-  `python -m ingestion.jurisdiction_urls.check --read-page`: it opens every site that isn't on a government domain and
+  `python -m ingestion.jurisdiction_urls.check --read-page`: it opens every site that isn't on a government domain, and every site we have never checked, and
   asks the page for proof that it is the right one ([details](../data-sources/jurisdiction-url-checks.md)). A page that
   doesn't name the place, or that we couldn't read (a bot check, no answer), leaves the place out.
+- **A Bureau of Indian Education school shows its real state.** The federal list files these schools under `BI`, which isn't a
+  state, so we take the state in the school's own address (`public_school`).
 - **What a review finds wrong goes on a list.** The seed `open_data_left_out` names each website or body that no rule can
   catch, with the reason. It only ever takes rows out. On 2026-12-31 a review of all 2,861 websites outside government
-  domains found 17 to leave out, and a review of 1,509 body names found 38.
+  domains found 17 to leave out, and a review of 1,509 body names found 38. On 2027-01-01 a check of the 19,766 places added
+  since then (the state and the owner each page names, then a read of the unclear titles) found 17 more.
 - **A government address can be empty too.** `--read-page` doesn't open `.gov`, `.mil` and state `.us` addresses. All 5,333
   in the release were opened once on 2026-12-31. 79 came out: 75 were parked, empty, hacked, one office's or only a login,
   three were another government's, and one more was parked. Open them again before each release (#5964). About 1 in 10
@@ -137,8 +146,8 @@ We can only license what is ours to share. A row built from another project's li
 | Open Publica | Free API, no license named | Lead only, unless they agree |
 | CivicSearch | Usage limits, no data license | No |
 | DeFlock and OpenStreetMap cameras | ODbL (share-alike) | No. Never fill `camera_count` from them |
-| State municipal leagues, U.S. Conference of Mayors, National Association of Counties (NACo) | None on record; the Conference of Mayors refuses automated reading | No |
-| Wikipedia | CC BY-SA (share-alike) | No. An address counts only when another source we may use gives it |
+| State municipal leagues, U.S. Conference of Mayors, National Association of Counties (NACo) | None on record; the Conference of Mayors refuses automated reading | Only a government's own website address, which is a public fact. Nothing else from their lists |
+| Wikipedia | CC BY-SA (share-alike) | Only a government's own website address, which is a public fact. None of its text |
 
 Licenses are as recorded in [Data and Citations](../data-sources/citations.md) and each source's page. Confirm each one
 again on the day of the release.

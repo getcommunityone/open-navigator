@@ -77,6 +77,14 @@ describe('a served clip as a reel', () => {
       decisionUrl: null,
     })
   })
+  it('opens our own page for a recording on a city’s meeting portal (#5988)', () => {
+    const portal: ReelClip = {
+      ...clip, kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'civicclerk:town.portal:12',
+      player: 'file', media_url: 'https://media.example.gov/town/12.mp4', platform_meeting_id: 'abc123', start_seconds: 90, end_seconds: 150,
+    }
+    expect(reelFromClip(portal)).toMatchObject({ player: 'file', meetingUrl: '/meetings/platform/abc123?t=90' })
+    expect(reelFromClip({ ...portal, platform_meeting_id: null })).toBeNull()
+  })
   it('has a tally only with both counts', () => {
     expect(voteTally(4, 0)).toBe('4–0')
     expect([voteTally(4, null), voteTally(null, 1), voteTally(null, null)]).toEqual([null, null, null])

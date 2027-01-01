@@ -42,6 +42,8 @@ BLOCK_STATUSES = frozenset({403, 429})
 TABLE = "bronze.bronze_jurisdiction_url_check"
 # The source of a check that read the page: the second when the page also names its place and reads like a government's.
 PAGE_READ, PAGE_NAMED = "page_read", "page_named"
+# A page read over the home line, after the VPN was refused, that failed too. One that worked is saved as any page read.
+HOME_LINE = "home_line"
 
 DDL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
@@ -294,7 +296,7 @@ class UrlChecker:
             elif resp.status_code == 200:
                 rp = RobotFileParser()
                 rp.parse(resp.text.splitlines())
-        except httpx.HTTPError:
+        except (httpx.HTTPError, httpx.InvalidURL):
             rp = None  # unreachable robots.txt: the page check will record the failure
         self._robots[key] = rp
         return rp
@@ -344,7 +346,7 @@ class UrlChecker:
                 )
             except httpx.TimeoutException:
                 return result(error="timeout")
-            except httpx.HTTPError as exc:
+            except (httpx.HTTPError, httpx.InvalidURL) as exc:  # one mistyped address must not end the run
                 failed = result(error=f"{type(exc).__name__}: {exc}"[:300])
         # Some governments answer only at "www." (houstontx.gov had no address of its own on 2026-12-30).
         if NO_ADDRESS.search(failed.error or "") and not host.startswith("www."):
@@ -514,45 +516,78 @@ def load_candidates(
 
 
 def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
-    """The website each place shows, when it worked last time and isn't on a government domain.
+    """The website each place shows, when it isn't on a government domain and worked last time, or was never checked.
 
-    Only these can be taken over: a .gov, .mil or state .us name can't be bought.
+    Only these can be taken over: a .gov, .mil or state .us name can't be bought, so one is read only when it was never
+    checked. The largest places come first, so a run that stops early has read the sites most people use.
     """
     with engine.connect() as conn:
         shown = conn.execute(
             text(
                 "SELECT jurisdiction_id, website_url, display_name, jurisdiction_type FROM public.jurisdictions "
-                "WHERE website_url IS NOT NULL ORDER BY jurisdiction_id"
+                "WHERE website_url IS NOT NULL ORDER BY population DESC NULLS LAST, jurisdiction_id"
             )
         ).all()
         last: dict[tuple[str, str], tuple[bool, str]] = {}
         read: set[tuple[str, str]] = set()
-        for jid, url, works, final, recent in conn.execute(
+        for jid, url, works, final, recent, turned_away in conn.execute(
             text(
                 # one page read that got no answer is tried again: a slow server isn't a dead site
                 f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '' "
                 f"OR (source = '{PAGE_READ}' AND error ~ '^(timeout|ConnectError|RemoteProtocolError|ReadError)'), final_url, "
-                f"source = '{PAGE_NAMED}' AND checked_at > now() - make_interval(days => :d) "
-                f"FROM {TABLE} WHERE coalesce(error, '') NOT IN ('robots', 'host_blocked') ORDER BY checked_at"
+                f"(source = '{PAGE_NAMED}' AND checked_at > now() - make_interval(days => :d)) "
+                # a run that stopped early and starts again leaves alone what it asked already
+                "OR checked_at > now() - interval '12 hours', "
+                "coalesce(error, '') IN ('robots', 'host_blocked') "
+                f"FROM {TABLE} ORDER BY checked_at"
             ),
             {"d": resume_days or 0},
         ):
             key = (jid, bare(url))
-            last[key] = (bool(works), final or url)
+            if not turned_away:
+                last[key] = (bool(works), final or url)
+            else:  # an earlier check stands; with none, the site has still been asked
+                last.setdefault(key, (False, url))
             if recent:
                 read.add(key)
     return [
         Candidate(jid, normalize_url(url), PAGE_READ, name or "", kind or "")
         for jid, url, name, kind in shown
         if normalize_url(url)
-        and last.get((jid, bare(url)), (False, ""))[0]
+        and last.get((jid, bare(url)), (True, ""))[0]
         and (jid, bare(url)) not in read
         # a government name that now leads somewhere else is read as well
         and not (
-            GOVERNMENT_HOST.search(host_of(normalize_url(url)))
+            (jid, bare(url)) in last
+            and GOVERNMENT_HOST.search(host_of(normalize_url(url)))
             and GOVERNMENT_HOST.search(host_of(last[(jid, bare(url))][1]))
         )
     ]
+
+
+def load_refused(engine) -> list[Candidate]:
+    """The website each place shows, when the VPN's last try was refused or cut off and the home line hasn't tried it.
+
+    Many governments refuse a VPN address, so each gets one try over the home line (owner, #2555). A failure is
+    saved with the source ``home_line``, and isn't tried again for 30 days.
+    """
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "WITH last AS (SELECT DISTINCT ON (jurisdiction_id, site) jurisdiction_id, site, status_code, error, source "
+                "FROM (SELECT *, regexp_replace(lower(url), '^https?://(www\\.)?|/+$', '', 'g') AS site "
+                f"FROM {TABLE} WHERE checked_at > now() - make_interval(days => 30)) AS c "
+                "ORDER BY jurisdiction_id, site, checked_at DESC) "
+                "SELECT j.jurisdiction_id, j.website_url, j.display_name, j.jurisdiction_type FROM public.jurisdictions AS j "
+                "JOIN last ON last.jurisdiction_id = j.jurisdiction_id "
+                "AND last.site = regexp_replace(lower(j.website_url), '^https?://(www\\.)?|/+$', '', 'g') "
+                f"WHERE last.source IS DISTINCT FROM '{HOME_LINE}' AND (last.status_code = 403 "
+                "OR (last.status_code IS NULL AND last.error ~ '^(timeout|ConnectError|RemoteProtocolError|ReadError)' "
+                "AND last.error !~* '(errno -2|errno -5|name or service not known|no address associated)')) "
+                "ORDER BY j.population DESC NULLS LAST, j.jurisdiction_id"
+            )
+        ).all()
+    return [Candidate(jid, normalize_url(url), PAGE_READ, name or "", kind or "") for jid, url, name, kind in rows if normalize_url(url)]
 
 
 def load_taken_over(engine) -> set[tuple[str, str]]:
@@ -629,7 +664,17 @@ async def amain(args: argparse.Namespace) -> None:
     if not args.dry_run:
         ensure_table(engine)
     # With --several-sites, sites are counted before the ones already checked are dropped.
-    if args.read_page:
+    transport = None
+    if args.home_line:
+        from scrapers.discovery.scrape_http import interface_bound_transport
+        from scrapers.net.direct import direct_interface, is_excluded_host
+
+        iface = direct_interface()
+        if not iface:
+            raise SystemExit("No VPN is up, or the home line can't be found: a second try would take the same route.")
+        transport = interface_bound_transport(iface)
+        cands = [c for c in load_refused(engine) if not is_excluded_host(c.url)]
+    elif args.read_page:
         cands = load_pages_to_read(engine, args.resume)
     else:
         cands = load_candidates(
@@ -656,13 +701,33 @@ async def amain(args: argparse.Namespace) -> None:
         len(cands),
         len({host_of(c.url) for c in cands}),
     )
+    if args.titles:  # the rows are added as each batch is saved, so a run that stops early keeps them
+        with args.titles.open("w", newline="") as f:
+            csv.writer(f).writerow(["jurisdiction_id", "url", "status_code", "final_url", "error", "title", "names_its_place"])
     async with httpx.AsyncClient(
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
         timeout=TIMEOUT_S,
         limits=httpx.Limits(max_connections=32),
+        transport=transport,
     ) as client:
-        on_batch = None if args.dry_run else (lambda rows: write_batch(engine, rows))
+        def save_titles(rows: list[CheckResult]) -> None:
+            if not args.titles:
+                return
+            with args.titles.open("a", newline="") as f:
+                csv.writer(f).writerows(
+                    [r.jurisdiction_id, r.url, r.status_code, r.final_url, r.error,
+                     checker.titles.get((r.jurisdiction_id, r.url), ""), r.source == PAGE_NAMED]
+                    for r in rows
+                )
+
+        def save(rows: list[CheckResult]) -> None:
+            if args.home_line:
+                rows = [r if r.status_code and r.status_code < 400 else replace(r, source=HOME_LINE) for r in rows]
+            write_batch(engine, rows)
+            save_titles(rows)
+
+        on_batch = save_titles if args.dry_run else save
         checker = UrlChecker(client, read_page=args.read_page)
         if not args.read_page:
             try:
@@ -670,13 +735,6 @@ async def amain(args: argparse.Namespace) -> None:
             except ProgrammingError:  # a dry run before the first check: no history table yet
                 checker.reread = set()
         results = await run_checks(cands, client, on_batch, checker=checker, hosts=args.hosts)
-    if args.titles:
-        with args.titles.open("w", newline="") as f:
-            out = csv.writer(f)
-            out.writerow(["jurisdiction_id", "url", "status_code", "final_url", "error", "title", "names_its_place"])
-            for r in results:
-                title = checker.titles.get((r.jurisdiction_id, r.url), "")
-                out.writerow([r.jurisdiction_id, r.url, r.status_code, r.final_url, r.error, title, r.source == PAGE_NAMED])
     logger.success(
         "Checked {:,} URLs{}: {}",
         len(results),
@@ -710,6 +768,11 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="open the website each place shows, when it isn't on a government domain, and record a takeover as a failure",
     )
+    p.add_argument(
+        "--home-line",
+        action="store_true",
+        help="with --read-page: one more try, outside the VPN, for each site that refused or dropped the VPN's request",
+    )
     p.add_argument("--hosts", type=int, choices=range(1, 17), default=MAX_CONCURRENT_HOSTS, metavar="1-16",
                    help="how many different hosts to ask at once (default 8); one request at a time each")
     p.add_argument("--titles", type=Path, metavar="FILE", help="with --read-page: save each page's title as CSV")
@@ -725,8 +788,8 @@ def main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     if args.read_page and (args.states or args.several_sites or args.no_address):
         p.error("--read-page picks its own addresses: don't use it with --states, --several-sites or --no-address")
-    if args.titles and not args.read_page:
-        p.error("--titles needs --read-page")
+    if (args.titles or args.home_line) and not args.read_page:
+        p.error("--titles and --home-line need --read-page")
     load_dotenv(Path(__file__).resolve().parents[5] / ".env")
     asyncio.run(amain(args))
 

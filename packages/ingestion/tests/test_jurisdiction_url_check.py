@@ -316,3 +316,70 @@ def test_a_page_read_says_whether_the_page_names_its_place():
 
     found = {r.jurisdiction_id: (r.source, r.error) for r in asyncio.run(go())}
     assert found == {"a.org": ("page_named", None), "b.org": ("page_read", None)}
+
+
+def test_a_page_read_takes_the_sites_never_checked_too():
+    # Only a site on a government domain that we have checked, or one that failed for good, has nothing left to read.
+    shown = [(f"{n}_1", f"https://{n}", n.split(".")[0], "city") for n in
+             ("new.org", "new.gov", "works.org", "works.gov", "gone.org", "slow.org", "named.org", "closed.org", "later.org")]
+    checks = [
+        ("works.org_1", "http://www.works.org/", True, None, False, False),
+        ("works.gov_1", "https://works.gov", True, None, False, False),
+        ("gone.org_1", "https://gone.org", False, None, False, False),
+        ("slow.org_1", "https://slow.org", True, None, False, False),
+        ("named.org_1", "https://named.org", True, None, True, False),
+        ("closed.org_1", "https://closed.org", False, None, False, True),
+        ("later.org_1", "https://later.org", True, None, False, False),
+        ("later.org_1", "https://later.org", False, None, False, True),
+    ]
+
+    class Result(list):
+        def all(self):
+            return list(self)
+
+    answers = [Result(shown), Result(checks)]
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def execute(self, *_):
+            return answers.pop(0)
+
+    class Engine:
+        def connect(self):
+            return Conn()
+
+    assert [x.jurisdiction_id for x in c.load_pages_to_read(Engine(), 30)] == [
+        "new.org_1", "new.gov_1", "works.org_1", "slow.org_1", "later.org_1"]
+
+
+def test_the_home_line_is_tried_once_and_only_after_a_page_read(capsys):
+    seen = []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def execute(self, statement, *_):
+            seen.append(str(statement))
+            return type("R", (), {"all": lambda self: [("a_1", "https://a.gov", "A", "city")]})()
+
+    engine = type("E", (), {"connect": lambda self: Conn()})()
+    assert [x.url for x in c.load_refused(engine)] == ["https://a.gov"]
+    assert "IS DISTINCT FROM 'home_line'" in seen[0] and "last.status_code = 403" in seen[0]
+    with pytest.raises(SystemExit):
+        c.main(["--home-line"])
+    assert "need --read-page" in capsys.readouterr().err
+
+
+def test_a_mistyped_address_is_a_failed_check_not_the_end_of_the_run():
+    rows = _run([c.Candidate("a", "https://http:www.a.org", "x"), c.Candidate("b", "https://b.org", "x")],
+                lambda request: httpx.Response(200))
+    assert {r.jurisdiction_id: r.status_code for r in rows} == {"a": None, "b": 200}

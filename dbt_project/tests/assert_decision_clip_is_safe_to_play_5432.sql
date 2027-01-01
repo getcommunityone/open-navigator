@@ -4,8 +4,8 @@
 #5432: no clip is from a school meeting (a student may be on video), from a recording that shows students at an event
 or is not a meeting, shorter than 15 seconds, or without a YouTube video id. Playback stops 15 to 60 seconds after it
 starts and never past the window; no moment appears twice; each meeting's clips are numbered 1, 2, 3 with no gap.
-#5591: playback starts inside the window, never after the recording's last caption, and never more than 12 hours into a
-recording we hold no timed captions for.
+#5591: playback starts inside the window and never after the recording's last caption.
+#5989: every clip starts where the recording's own timed words put its decision; no timed words, no clip.
 #5949: playing on past the clip's own minute (discussion_end_seconds) never enters a youth moment.
 
 It repeats every exclusion the model applies, reading the meeting and its linked government afresh, with the word
@@ -25,13 +25,20 @@ with numbered as (
 ),
 
 youth_moment as (
-    select m.video_id, a.window_start_seconds, a.window_end_seconds
+    select m.video_id, w.window_start_seconds, w.window_end_seconds
     from {{ ref('stg_decision_media_anchor') }} as a
     inner join {{ ref('event_decision') }} as d
         on d.analysis_id = a.analysis_id and d.decision_id = a.decision_id
     inner join {{ ref('event_meeting') }} as m
         on m.event_meeting_id = a.analysis_id
+    left join {{ ref('int_decision_spoken_start') }} as s
+        on s.decision_media_anchor_id = a.decision_media_anchor_id
+    cross join lateral (values
+        (a.window_start_seconds, a.window_end_seconds),
+        (s.spoken_start_seconds, s.spoken_end_seconds)
+    ) as w(window_start_seconds, window_end_seconds)
     where concat_ws(' ', d.headline, d.outcome, d.decision_statement) ~* {{ decision_clip_youth_pattern() }}
+      and w.window_start_seconds is not null
 )
 
 select c.event_decision_id, c.video_id, c.jurisdiction_name, c.body_name
@@ -71,7 +78,12 @@ where concat_ws(' ', c.jurisdiction_name, j.name, m.jurisdiction_name, c.body_na
    or c.clip_start_seconds is null
    or c.clip_start_seconds not between c.window_start_seconds and c.window_end_seconds
    or c.clip_start_seconds > lc.last_caption_seconds
-   or (lc.video_id is null and c.clip_start_seconds > 12 * 3600)
+   or lc.video_id is null
+   or not exists (
+       select 1 from {{ ref('int_decision_spoken_start') }} as s
+       inner join {{ ref('event_decision') }} as d on d.analysis_id = s.analysis_id and d.decision_id = s.decision_id
+       where d.event_decision_id::text = c.event_decision_id and s.spoken_start_seconds = c.clip_start_seconds
+   )
    or c.clip_end_seconds - c.clip_start_seconds not between 15 and 60
    or c.clip_end_seconds > c.window_end_seconds
    or c.clips_at_moment > 1

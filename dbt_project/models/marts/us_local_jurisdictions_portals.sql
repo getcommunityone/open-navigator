@@ -22,13 +22,21 @@ latest_source as (
     order by jurisdiction_id, is_video, last_ok_at desc, url
 ),
 
--- the last check of each address itself; one of another address (a neighbour's site, an old one) says nothing about it
+-- the last check of each address itself; one of another address (a neighbour's site, an old one) says nothing about it.
+-- A site on a government domain that answers "no automated visits" is up, and nobody else can hold that name.
+-- When a site won't answer us at all, archive.org's recent copy that names the place stands in (source archive_named), and
+-- the row carries the copy's date, not the day we looked.
 address_check as materialized (
     select distinct on (jurisdiction_id, {{ bare_url('url') }})
-        jurisdiction_id, {{ bare_url('url') }} as address, checked_at, is_working, final_url
-    from {{ ref('stg_jurisdiction_url_check') }}
-    where is_checked
-    order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
+        jurisdiction_id, {{ bare_url('url') }} as address, final_url,
+        case
+            when source = 'archive_named' then (substring(error from '[0-9]{4}-[0-9]{2}-[0-9]{2}') || ' 00:00+00')::timestamptz
+            else checked_at
+        end as checked_at,
+        is_working or source = 'archive_named' or ({{ is_government_domain('url') }} and coalesce(status_code in (401, 403, 406, 429), false)) as is_working
+    from {{ ref('stg_jurisdiction_url_check') }} as stg_jurisdiction_url_check
+    where is_checked or error = 'host_blocked'
+    order by jurisdiction_id, {{ bare_url('url') }}, stg_jurisdiction_url_check.checked_at desc
 ),
 
 -- the last time we read the page itself. Somebody else can buy a lapsed address, and only the page shows it, so the page
@@ -37,9 +45,9 @@ address_check as materialized (
 page_check as materialized (
     select distinct on (jurisdiction_id, {{ bare_url('url') }})
         jurisdiction_id, {{ bare_url('url') }} as address,
-        is_working and source = 'page_named' as is_working
+        (is_working and source = 'page_named') or source = 'archive_named' as is_working
     from {{ ref('stg_jurisdiction_url_check') }}
-    where is_checked and source in ('page_read', 'page_named')
+    where is_checked and source in ('page_read', 'page_named', 'archive_read', 'archive_named')
     order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
 ),
 
@@ -63,14 +71,12 @@ namesake as materialized (
     where a.jurisdiction_type in ('city', 'town') and b.jurisdiction_type in ('city', 'town')
 ),
 
--- who gives each address. We may republish it when one of these does: the .gov registry, the Census Bureau, Wikidata
--- (CC0), the federal schools directory, a state's own directory, or our own check. Wikipedia, the National Association of
--- Counties, the state leagues and the U.S. Conference of Mayors give no license that lets us.
+-- who gives each address. A government's own website address is a public fact, so it counts whoever's list we found it in
+-- (owner, 2026-12-31). The source only says how sure we can be that the address is this government's.
 address_source as materialized (
     select
         jurisdiction_id,
         {{ bare_url('website_url') }} as address,
-        bool_or(website_source in ('gsa', 'census_cog', 'wikidata', 'nces_directory', 'state_directory', 'override', 'owner_lookup')) as may_republish,
         bool_or(website_source in ('gsa', 'census_cog', 'nces_directory', 'override', 'owner_lookup')) as is_registry,
         count(distinct website_source) as source_count
     from {{ ref('int_jurisdiction_websites') }}
@@ -93,7 +99,6 @@ own_site as materialized (
     inner join address_source as a on a.jurisdiction_id = j.jurisdiction_id and a.address = w.address
     left join page_check as page on page.jurisdiction_id = j.jurisdiction_id and page.address = w.address
     where w.is_working
-      and a.may_republish
       -- nobody else can buy a government name, so only other addresses need their page read
       and (
           ({{ is_government_domain('j.website_url') }} and coalesce({{ is_government_domain('w.final_url') }}, true))
@@ -123,11 +128,23 @@ own_site as materialized (
       -- nor may it pass the reader on to one
       and not coalesce({{ is_not_a_government_site('w.final_url') }}, false)
       and not coalesce({{ is_one_office_site('w.final_url') }}, false)
-      -- one list that anyone can edit, or one link on a state page, isn't enough for an address without the place's name
-      and (a.is_registry or a.source_count > 1 or {{ holds_place_name('j.website_url', 'j.display_name') }})
+      -- one list that anyone can edit, or one link on a state page, isn't enough for an address without the place's name,
+      -- unless the page itself names the place
+      and (
+          a.is_registry or a.source_count > 1 or coalesce(page.is_working, false)
+          or {{ holds_place_name('j.website_url', 'j.display_name') }}
+      )
       -- a village can have the same name as the town around it, and another government's site is not its own
       and not {{ is_surrounding_town_site('j.website_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}
       and not coalesce({{ is_surrounding_town_site('w.final_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}, false)
+      -- a school district listed under its town's front page has no site of its own on record
+      and not (
+          j.jurisdiction_type = 'school_district'
+          and exists (
+              select 1 from place as town
+              where town.jurisdiction_type in ('city', 'town') and town.state_code = j.state_code and town.address = a.address
+          )
+      )
       -- a county's site is not the site of a city or town in it
       and not (j.jurisdiction_type in ('city', 'town') and j.display_name !~* 'county' and a.address ~ '^[^/]*county')
 ),
@@ -139,6 +156,15 @@ contested_address as materialized (
     where jurisdiction_type in ('city', 'town')
     group by 1, 2
     having count(*) > 1
+),
+
+-- the federal list files Bureau of Indian Education schools under BI, which isn't a state: take the state the school stands in
+school_state as (
+    select nces_district_id, min(state_code) as state_code, min(state) as state_name
+    from {{ ref('public_school') }}
+    where state_code <> 'BI' and state is not null
+    group by 1
+    having count(distinct state_code) = 1
 ),
 
 linked as (
@@ -167,8 +193,8 @@ select
     regexp_replace(i.open_states_jurisdiction_id, '^ocd-jurisdiction/(.+)/[^/]+$', 'ocd-division/\1')::text as ocd_id,
     l.geoid::text                                                                       as geoid,
     c.county_geoid::text                                                                as fips,
-    l.state_code::text                                                                  as state_code,
-    l.state_name::text                                                                  as state,
+    coalesce(s.state_code, l.state_code)::text                                          as state_code,
+    coalesce(s.state_name, l.state_name)::text                                                                  as state,
     l.display_name::text                                                                as display_name,
     l.jurisdiction_type::text                                                           as jurisdiction_type,
     l.working_website_url::text                                                         as website_url,
@@ -177,6 +203,8 @@ select
     l.video_archive_url::text                                                           as video_archive_url,
     (least(l.website_day, l.agenda_day, l.video_day) at time zone 'UTC')::date          as verified_date
 from linked as l
+left join school_state as s on l.state_code = 'BI' and s.nces_district_id = l.geoid
 left join {{ ref('int_jurisdictions') }} as i on i.jurisdiction_id = l.jurisdiction_id
 left join {{ ref('jurisdiction_county') }} as c on c.jurisdiction_id = l.jurisdiction_id
 where least(l.website_day, l.agenda_day, l.video_day) is not null
+  and (l.state_code <> 'BI' or s.state_code is not null)

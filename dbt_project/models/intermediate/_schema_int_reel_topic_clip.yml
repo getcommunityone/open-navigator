@@ -5,7 +5,7 @@ models:
   - name: int_topic_busiest_minute
     description: >
       The minute of a recording in which a curated topic is said most, for every timed topic link of a YouTube or Open Publica
-      recording (with a direct http(s) video_url and no YouTube copy) since topic_minute_since. One row per recording and topic.
+      recording (with a direct http(s) video_url and no YouTube copy), or a meeting portal's own video file, since topic_minute_since. One row per recording and topic.
       minute_text is what is said in that minute; it is only for the safety rules of int_reel_topic_clip and is never served.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
@@ -13,7 +13,7 @@ models:
             combination_of_columns: [video_id, topic_id]
     columns:
       - name: video_id
-        description: "The recording's YouTube id or 'openpublica:<meeting_id>'. Primary key with topic_id."
+        description: "The recording's YouTube id, 'openpublica:<meeting_id>' or a meeting portal's '<platform>:<meeting_uid>'. Primary key with topic_id."
         data_tests: [not_null]
       - name: topic_id
         description: "The curated topic (civicsearch_topic.topic_id)."
@@ -48,7 +48,7 @@ models:
             combination_of_columns: [video_id, topic_id]
     columns:
       - name: video_id
-        description: "The recording's YouTube id or 'openpublica:<meeting_id>'. Primary key with topic_id."
+        description: "The recording's YouTube id, 'openpublica:<meeting_id>' or a meeting portal's '<platform>:<meeting_uid>'. Primary key with topic_id."
         data_tests: [not_null]
       - name: topic_id
         description: "The curated topic (civicsearch_topic.topic_id)."
@@ -60,14 +60,14 @@ models:
         description: "True when this row makes the clip."
         data_tests: [not_null]
       - name: player
-        description: "'youtube' or 'file' (Open Publica MP4)."
+        description: "'youtube' or 'file' (Open Publica MP4, or a meeting portal's own video file)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['youtube', 'file']
       - name: media_url
-        description: "Direct http(s) video URL for Open Publica 'file' clips; null for YouTube."
+        description: "Direct http(s) video URL of a 'file' clip; null for YouTube."
 
 # One fixture per rule, so removing any one of them fails here whatever the warehouse holds today.
 unit_tests:
@@ -77,7 +77,8 @@ unit_tests:
       a longer word that only starts like the phrase does not; a held-back topic is skipped; 2025-01-01 is included while
       2024-12-31 is skipped; an Open Publica recording with a direct http(s) video_url reads segments from
       stg_openpublica__transcript, while one without video_url or mapped to YouTube in meeting_source_map /
-      openpublica_youtube_mirror is skipped.
+      openpublica_youtube_mirror is skipped. A meeting portal's recording is read when its video is a file, and skipped when
+      it is only a player page or has a YouTube copy.
     model: int_topic_busiest_minute
     overrides:
       macros:
@@ -98,6 +99,14 @@ unit_tests:
           - {video_id: 'openpublica:op_msm', topic_id: 100001, event_date: '2025-06-01', start_seconds: 10}
           - {video_id: 'openpublica:op_mir', topic_id: 100001, event_date: '2025-06-01', start_seconds: 10}
           - {video_id: 'ia:not_yet', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
+          - {video_id: 'civicclerk:town.portal:1', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
+          - {video_id: 'civicclerk:town.portal:2', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
+          - {video_id: 'granicus:town.portal:3', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
+      - input: ref('stg_bronze_platform_meeting')
+        rows:
+          - {platform: 'civicclerk', meeting_uid: 'town.portal:1', video_url: 'https://media.example.gov/town/one.mp4'}
+          - {platform: 'civicclerk', meeting_uid: 'town.portal:2', video_url: 'https://media.example.gov/town/two.mp4'}
+          - {platform: 'granicus', meeting_uid: 'town.portal:3', video_url: 'https://town.granicus.com/player/clip/3'}
       - input: ref('meeting_openpublica')
         rows:
           - {meeting_id: 'op_ok', video_url: 'https://archive.org/download/test/op_ok.mp4'}
@@ -107,6 +116,7 @@ unit_tests:
       - input: ref('meeting_source_map')
         rows:
           - {source_id: 'openpublica:op_msm', meeting_key: 'video000001'}
+          - {source_id: 'civicclerk:town.portal:2', meeting_key: 'video000001'}
       - input: ref('openpublica_youtube_mirror')
         rows:
           - {meeting_id: 'op_mir', video_id: 'video000001'}
@@ -125,6 +135,13 @@ unit_tests:
           select 3, 'video000003', 'transcript', 100, 'x'::tsvector, '[{"start": 5, "text": "data center"}]'::jsonb
           union all
           select 4, 'openpublica:op_ok', 'transcript', 100, 'x'::tsvector, null::jsonb
+          union all
+          select 5, 'civicclerk:town.portal:1', 'transcript', 100, 'x'::tsvector,
+                 '[{"start": 50, "text": "the data center"}, {"start": 500, "text": "goodbye"}]'::jsonb
+          union all
+          select 6, 'civicclerk:town.portal:2', 'transcript', 100, 'x'::tsvector, '[{"start": 5, "text": "data center"}]'::jsonb
+          union all
+          select 7, 'granicus:town.portal:3', 'transcript', 100, 'x'::tsvector, '[{"start": 5, "text": "data center"}]'::jsonb
       - input: ref('stg_openpublica__transcript')
         format: sql
         rows: |
@@ -137,6 +154,7 @@ unit_tests:
         - {video_id: 'video000001', topic_id: 100001, n_mentions: 4, n_phrases: 3, start_seconds: 396, end_seconds: 456}
         - {video_id: 'video000002', topic_id: 100001, n_mentions: 0, n_phrases: 0, start_seconds: null, end_seconds: null}
         - {video_id: 'openpublica:op_ok', topic_id: 100001, n_mentions: 4, n_phrases: 2, start_seconds: 96, end_seconds: 156}
+        - {video_id: 'civicclerk:town.portal:1', topic_id: 100001, n_mentions: 1, n_phrases: 1, start_seconds: 46, end_seconds: 106}
 
   - name: int_reel_topic_clip_holds_out_unsafe_moments_5698
     description: >
@@ -200,7 +218,14 @@ unit_tests:
             ('openpublica:opmir01', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
             ('openpublica:oprecap', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
             ('openpublica:opdup01', 100001, 7, 100, 160, 'staff said the data center plan uses water'),
-            ('zkeep000001', 100001, 7, 100, 160, 'staff said the data center plan uses water')
+            ('zkeep000001', 100001, 7, 100, 160, 'staff said the data center plan uses water'),
+            ('civicclerk:p:keep', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('civicclerk:p:school', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('civicclerk:p:ytcopy', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('civicclerk:p:home', 100001, 5, 100, 160, 'my name is pat and i live at oak street'),
+            ('civicclerk:p:noplace', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('granicus:p:page', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('openpublica:oporig1', 100001, 11, 100, 160, 'staff said the data center plan uses water')
           ) as v(video_id, topic_id, n_mentions, start_seconds, end_seconds, minute_text)
       - input: ref('topic_transcript_link')
         rows:
@@ -246,16 +271,35 @@ unit_tests:
           - {video_id: 'openpublica:oprecap', topic_id: 100001, event_title: 'Mayor''s Minutes', event_date: '2025-05-10'}
           - {video_id: 'openpublica:opdup01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2025-08-01'}
           - {video_id: 'zkeep000001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2025-08-02'}
+          - {video_id: 'civicclerk:p:keep', topic_id: 100001, event_title: 'Regular Meeting', event_date: '2026-01-10'}
+          - {video_id: 'civicclerk:p:school', topic_id: 100001, event_title: 'Regular Meeting', event_date: '2026-02-10'}
+          - {video_id: 'civicclerk:p:ytcopy', topic_id: 100001, event_title: 'Regular Meeting', event_date: '2026-03-10'}
+          - {video_id: 'civicclerk:p:home', topic_id: 100001, event_title: 'Regular Meeting', event_date: '2026-04-10'}
+          - {video_id: 'civicclerk:p:noplace', topic_id: 100001, event_title: 'Regular Meeting', event_date: '2026-05-10'}
+          - {video_id: 'granicus:p:page', topic_id: 100001, event_title: 'Regular Meeting', event_date: '2026-06-10'}
+          - {video_id: 'openpublica:oporig1', topic_id: 100001, event_title: 'Regular Meeting', event_date: '2026-07-10'}
+      # a city's own meeting portal (#5988)
+      - input: ref('stg_bronze_platform_meeting')
+        rows:
+          - {platform_meeting_id: 'pm0', platform: 'civicclerk', meeting_uid: 'p:keep', jurisdiction_id: 'portaltown', body_name: 'City Council', video_url: 'https://media.example.gov/town/keep.mp4'}
+          - {platform_meeting_id: 'pm1', platform: 'civicclerk', meeting_uid: 'p:school', jurisdiction_id: 'portaltown', body_name: 'Board of Education', video_url: 'https://media.example.gov/town/school.mp4'}
+          - {platform_meeting_id: 'pm2', platform: 'civicclerk', meeting_uid: 'p:ytcopy', jurisdiction_id: 'portaltown', body_name: 'City Council', video_url: 'https://media.example.gov/town/ytcopy.mp4'}
+          - {platform_meeting_id: 'pm3', platform: 'civicclerk', meeting_uid: 'p:home', jurisdiction_id: 'portaltown', body_name: 'City Council', video_url: 'https://media.example.gov/town/home.mp4'}
+          - {platform_meeting_id: 'pm4', platform: 'civicclerk', meeting_uid: 'p:noplace', jurisdiction_id: null, body_name: 'City Council', video_url: 'https://media.example.gov/town/noplace.mp4'}
+          - {platform_meeting_id: 'pm5', platform: 'granicus', meeting_uid: 'p:page', jurisdiction_id: 'portaltown', body_name: 'City Council', video_url: 'https://town.granicus.com/player/clip/9'}
       - input: ref('meeting_openpublica')
         rows:
           - {meeting_id: 'opkeep1', jurisdiction_id: 'optown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/opkeep1.mp4', video_id: null}
           - {meeting_id: 'opmsm01', jurisdiction_id: 'optown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/opmsm01.mp4', video_id: null}
           - {meeting_id: 'opmir01', jurisdiction_id: 'optown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/opmir01.mp4', video_id: null}
           - {meeting_id: 'oprecap', jurisdiction_id: 'optown', body_name: 'City Council', title: 'Mayor''s Minutes', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/oprecap.mp4', video_id: null}
+          - {meeting_id: 'oporig1', jurisdiction_id: 'portaltown', body_name: 'City Council', title: 'Regular Meeting', meeting_date: '2026-01-10', video_url: 'https://archive.org/download/test/oporig1.mp4', video_id: null}
           - {meeting_id: 'opdup01', jurisdiction_id: 'duptown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-08-01', video_url: 'https://archive.org/download/test/opdup01.mp4', video_id: null}
       - input: ref('meeting_source_map')
         rows:
           - {source_id: 'openpublica:opmsm01', meeting_key: 'keep0000001'}
+          - {source_id: 'openpublica:oporig1', meeting_key: 'civicclerk:p:keep'}
+          - {source_id: 'civicclerk:p:ytcopy', meeting_key: 'keep0000001'}
       - input: ref('openpublica_youtube_mirror')
         rows:
           - {meeting_id: 'opmir01', video_id: 'keep0000001'}
@@ -301,6 +345,7 @@ unit_tests:
           - {jurisdiction_id: 'town', name: 'Springfield', jurisdiction_type: 'city'}
           - {jurisdiction_id: 'optown', name: 'Riverdale', jurisdiction_type: 'city'}
           - {jurisdiction_id: 'duptown', name: 'Lakeside', jurisdiction_type: 'city'}
+          - {jurisdiction_id: 'portaltown', name: 'Brookfield', jurisdiction_type: 'city'}
           - {jurisdiction_id: 'district', name: 'Springfield', jurisdiction_type: 'school_district'}
           - {jurisdiction_id: 'isd', name: 'Springfield ISD', jurisdiction_type: 'city'}
       - input: ref('meeting_body_type')
@@ -345,6 +390,13 @@ unit_tests:
           - {video_id: 'openpublica:oprecap', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Riverdale'}
           - {video_id: 'openpublica:opdup01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Lakeside'}
           - {video_id: 'zkeep000001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Lakeside'}
+          - {video_id: 'civicclerk:p:keep', body_type: 'council', body_name: 'Regular Meeting', jurisdiction_name: 'Brookfield'}
+          - {video_id: 'civicclerk:p:school', body_type: 'council', body_name: 'Regular Meeting', jurisdiction_name: 'Brookfield'}
+          - {video_id: 'civicclerk:p:ytcopy', body_type: 'council', body_name: 'Regular Meeting', jurisdiction_name: 'Brookfield'}
+          - {video_id: 'civicclerk:p:home', body_type: 'council', body_name: 'Regular Meeting', jurisdiction_name: 'Brookfield'}
+          - {video_id: 'civicclerk:p:noplace', body_type: 'council', body_name: 'Regular Meeting', jurisdiction_name: 'Brookfield'}
+          - {video_id: 'granicus:p:page', body_type: 'council', body_name: 'Regular Meeting', jurisdiction_name: 'Brookfield'}
+          - {video_id: 'openpublica:oporig1', body_type: 'council', body_name: 'Regular Meeting', jurisdiction_name: 'Brookfield'}
       - input: ref('int_school_board_recording')
         rows:
           - {video_id: 'schoollist1'}
@@ -375,6 +427,8 @@ unit_tests:
         - {video_id: 'keep0000003', topic_id: 100001, reel_id: 'topic-a9320d1b79b76317ea26aedb7ac45166', is_clip: true, player: 'youtube', media_url: null}
         - {video_id: 'openpublica:opkeep1', topic_id: 100001, reel_id: 'topic-85dcab5e1aeccfc4019cc683be5a083c', is_clip: true, player: 'file', media_url: 'https://archive.org/download/test/opkeep1.mp4'}
         - {video_id: 'zkeep000001', topic_id: 100001, reel_id: 'topic-a1cb3a91dd5c9110d466934b20f796bb', is_clip: true, player: 'youtube', media_url: null}
+        # a city's own portal: its video file plays, and its copy on Open Publica gives way
+        - {video_id: 'civicclerk:p:keep', topic_id: 100001, reel_id: 'topic-76f91940a89682a2bd94f5c5bc82a6f5', is_clip: true, player: 'file', media_url: 'https://media.example.gov/town/keep.mp4'}
 
   - name: int_reel_topic_clip_accepts_jev_screened_minute_5743
     description: >
@@ -419,6 +473,8 @@ unit_tests:
           - {video_id: 'jevunsafe01', jurisdiction_id: 'town'}
           - {video_id: 'jevschool01', jurisdiction_id: 'town'}
           - {video_id: 'jevnulltxt1', jurisdiction_id: 'town'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
       - input: ref('meeting_openpublica')
         rows: []
       - input: ref('meeting_source_map')
