@@ -1,57 +1,33 @@
 ---
 pr: 5955
+issue: 5954
 branch: feat/5954-meeting-reel-export
 title: "feat(reels): make a short vertical video of one meeting decision"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 8bc744b3b9553a85593689e3acf4a649d4d0995a
-verdict: approve
+reviewer: claude-code
+head_sha: 85343b215cfb2a532ba2f6f5fa851cf223f4caea
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(reels): make a short vertical video of one meeting decision
+## What I checked
 
-## Summary
+- Two independent readers went through the first version and confirmed six faults. One was blocking: the download skipped the YouTube VPN guard and the shared turn-taking. All six are fixed, and a third reader tried to break each fix and could not.
+- Since then: a refused piece ends the download instead of being asked for again, and the docs say residents are labelled by role or as "First L.".
+- The closing card, drawn from the committed plan: the neutral line is readable and clear of the app's buttons.
+- "6 yes, 0 no" for the Tuscaloosa plan follows from the minutes and the recording, and the card now names both as its source.
+- `packages/ingestion/tests/test_reel_export.py` passes.
 
-Automated review (#648) for PR #5955 on `feat/5954-meeting-reel-export`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `packages/ingestion/pyproject.toml`
-- `packages/ingestion/src/ingestion/meetings/reel_export.py`
-- `packages/ingestion/src/ingestion/meetings/reel_plans/u9ip5bJeEaQ.yaml`
-- `packages/ingestion/tests/test_reel_export.py`
-- `uv.lock`
-- `web_docs/docs/development/reels-design.md`
-
-## CI Status
-
-See the PR checks on `8bc744b3b955`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
+## 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+## Nits
 
-None from automated heuristics.
+- The word lists are a backstop. A person still reads the copy, and watches and listens to the whole clip before posting.
+- The real YouTube download was not run with the new safeguards, only faked in tests.
+- Any MP4 made before this change lacks the neutral line: render it again before posting.
 
-### 🔵 Nit (Minor)
+## Privacy, safety and spending
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The tool publishes nothing and runs only when a person starts it. No paid model. School meetings, minors, home addresses and unsafe words are refused with the Reels page's own rules.
