@@ -179,13 +179,13 @@ function TopicRow({ buttons: { first, rest }, chosen, params }: { buttons: Retur
  * The topics with a decision on record in this scope, and the whole short list, which names the topic in the address even
  * when the place has none. Both are in the list's own order: it is no ranking.
  */
-function useTopics(scope: FeedScope): { here: DecisionTopic[]; all: DecisionTopic[] } {
-  const all = useQuery({ queryKey: ['decision-topics', 'national'], queryFn: () => fetchDecisionTopics(), staleTime: HOUR, retry: 1 }).data ?? []
+function useTopics(scope: FeedScope, enabled = true): { here: DecisionTopic[]; all: DecisionTopic[] } {
+  const all = useQuery({ queryKey: ['decision-topics', 'national'], queryFn: () => fetchDecisionTopics(), enabled, staleTime: HOUR, retry: 1 }).data ?? []
   const asks = scope.mode === 'following'
     ? placeSources(scope.sources).map((p) => ({ jurisdictionId: p.jurisdictionId }))
     : scope.place ? [{ state: scope.place.stateCode, city: scope.place.city ?? undefined }] : []
-  const answers = useQueries({ queries: asks.map((ask) => ({ queryKey: ['decision-topics', ask], queryFn: () => fetchDecisionTopics(ask), staleTime: HOUR, retry: 1 })) })
-  if (asks.length === 0) return { here: all, all }
+  const answers = useQueries({ queries: asks.map((ask) => ({ queryKey: ['decision-topics', ask], queryFn: () => fetchDecisionTopics(ask), enabled, staleTime: HOUR, retry: 1 })) })
+  if (!enabled || asks.length === 0) return { here: all, all }
   const have = new Set(answers.flatMap((a) => a.data ?? []).map((t) => t.slug))
   return { here: all.filter((t) => have.has(t.slug)), all }
 }
@@ -409,13 +409,13 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   // A reader with a town has no National: everyone's list reads "Everywhere", as on Reels (#5637).
   const everyone = scope.mode === 'all' && !scope.place
   const label = everyone && own.town ? 'Everywhere' : feedScopeLabel(scope)
-  const { here, all } = useTopics(scope)
+  const block = Boolean(own.town) && isBlock(params)
+  const { here, all } = useTopics(scope, !block)
   const topicLabel = topic ? (all.find((t) => t.slug === topic)?.label ?? topic.replace(/-/g, ' ')) : null
   const mine = placeSources(sources)
   const oneTown = scope.mode === 'following' && placeSources(scope.sources).length === 1 ? placeSources(scope.sources)[0]! : null
   const { asks, newest } = feedAsks(scope, view, topic, sources)
   const listKey = `${label}|${topic ?? view}`
-  const block = Boolean(own.town) && isBlock(params)
   const under = between.afterFirst && <div className="mt-4 flex flex-col gap-4">{between.afterFirst}{between.afterSecond}</div>
   const nothing = (
     <>
