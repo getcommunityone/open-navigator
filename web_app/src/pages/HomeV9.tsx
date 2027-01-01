@@ -20,6 +20,8 @@ import MissionStrip from '../components/MissionStrip'
 import Notice from '../components/Notice'
 import SiteFooter from '../components/SiteFooter'
 import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
+import { useAuth } from '../contexts/AuthContext'
+import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { useMyTowns, useOwnTowns, useReaderPlace } from '../hooks/useMyTowns'
 import { useTopicStories } from '../hooks/useTopicStories'
 import NeutralLineNote from '../components/NeutralLineNote'
@@ -34,7 +36,7 @@ import { SAY_PATH } from '../components/say/sayWords'
 import { movedHomeSection } from '../utils/homeSections'
 import { ownTown } from '../utils/myTowns'
 import { reelsTabLabel } from '../utils/reels'
-import { addressPlace, feedSources, homeShape, homeState, NATIONAL_HREF } from '../utils/feed'
+import { addressPlace, feedSources, homeShape, homeState, isBlock, NATIONAL_HREF } from '../utils/feed'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 const INK = '#1c1917'
@@ -122,6 +124,9 @@ export default function HomeV9() {
   const routerLocation = useLocation()
   // A place carried in the address (?state=&city=) sets the feed's scope (#975; CLAUDE.md: filters carry over via the URL).
   const [urlParams] = useSearchParams()
+  const { user } = useAuth()
+  // #6021: start My block's neighborhood request in parallel with follows/places/topics, sharing BlockFeed's cache key.
+  useMyNeighborhood(isBlock(urlParams) ? user?.id : null, 'decision')
   useDocumentTitle(null)
 
   // ── Real data ──

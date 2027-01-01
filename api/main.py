@@ -2305,6 +2305,23 @@ async def startup_event():
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Topic places warm-up not started: {e}")
 
+    # #6021: pre-warm the officials redaction index in the background so the first request after boot never stalls ~2s.
+    if (
+        not os.getenv("PYTEST_CURRENT_TEST")
+        and os.getenv("API_WARM_OFFICIALS_ON_STARTUP", "true").strip().lower() not in ("0", "false", "no")
+    ):
+        async def _warm_officials() -> None:
+            try:
+                from api.privacy_redaction import ensure_officials
+
+                await ensure_officials()
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"Officials redaction pre-warm skipped: {e}")
+
+        import asyncio
+
+        asyncio.create_task(_warm_officials())
+
     logger.info("")
     logger.info("="*80)
     logger.info(f"✅ API READY{_ready_note}")
