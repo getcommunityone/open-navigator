@@ -4,33 +4,25 @@ style: sides
 topic: License plate cameras
 place: Roseville, CA
 date: 2026-12-02
+decision:
+  date: null
+  result: We found no council vote on the cameras in the 2026 meetings we’ve read.
+  source: https://archive.org/details/openpublica-roseville-california-civicclerk-rosevilleca-2975
 hook:
 - Do plate cameras
 - make a city safer?
 - “No study, no evidence.”
 clips:
 - source: https://archive.org/download/openpublica-roseville-california-civicclerk-rosevilleca-2975/civicclerk-rosevilleca-2975.ia.mp4
-  start: 1893.0
-  end: 1927.3
+  start: 1899.15
+  end: 1911.95
   side: against
   label: Against the cameras
   who: Resident at public comment
-  left: 0.614
+  left: 0.565
   top: 0.195
   zoom: 1.588
   captions:
-  - start: 1893
-    end: 1894.4
-    words: So tonight I want to talk about facts.
-  - start: 1894.4
-    end: 1896.3
-    words: So let's look at what we actually know.
-  - start: 1896.35
-    end: 1898.35
-    words: Let's stay away from feelings for just a second.
-  - start: 1898.4
-    end: 1899.15
-    words: Fact one.
   - start: 1899.2
     end: 1902.4
     words: We know that Roseville has produced zero peer-reviewed evidence
@@ -46,38 +38,42 @@ clips:
   - start: 1909.45
     end: 1911.9
     words: Eight years actually, but no study, no evidence.
-  - start: 1911.95
-    end: 1912.65
-    words: Fact two.
-  - start: 1912.7
-    end: 1915.8
-    words: We know that there is the Campbell Collaboration Study published in 2019.
-  - start: 1915.85
-    end: 1918.6
-    words: Forty years of international meta-analysis research
-  - start: 1918.6
-    end: 1921.4
-    words: that concluded CCTV and surveillance has no effect on violent crime
-  - start: 1921.4
-    end: 1924.0
-    words: and only a modest effect or a modest reduction
-  - start: 1924.0
-    end: 1926.5
-    words: in vehicle and property crime.
-  - start: 1926.55
-    end: 1927.3
-    words: That's real data.
+- source: https://archive.org/download/openpublica-roseville-california-civicclerk-rosevilleca-2974/civicclerk-rosevilleca-2974.mp4
+  start: 2186.25
+  end: 2201.2
+  side: for
+  label: For the cameras
+  who: Resident by phone
+  left: 0.9
+  top: 0
+  zoom: 1
+  day: 2026-11-04
+  captions:
+  - start: 2186.3
+    end: 2188.42
+    words: Why in the world would we ever take away
+  - start: 2188.42
+    end: 2192.97
+    words: a legitimate tool like ALPR and PTZ technology
+  - start: 2192.97
+    end: 2195.35
+    words: that is available in the marketplace
+  - start: 2195.35
+    end: 2197.6
+    words: that helps our law enforcement officers
+  - start: 2197.6
+    end: 2201.1
+    words: solve crimes and keep our community safe?
 local:
   title: In Roseville, CA
   note: What residents told the council
-  foot: We found no council vote on the cameras in the 2026 meetings we’ve read.
   for:
     label: For
     reason: Helps police solve crime
     quote: …helps our law enforcement officers solve crimes and keep our community safe
     who: Resident, Nov 4, 2026
     source: https://archive.org/download/openpublica-roseville-california-civicclerk-rosevilleca-2974/civicclerk-rosevilleca-2974.mp4
-    second: 2182.6
+    second: 2195.3
   against:
     label: Against
     reason: Searches without a warrant
@@ -109,6 +105,7 @@ closing:
   question: What's your town saying about plate cameras?
 sources:
 - https://archive.org/details/openpublica-roseville-california-civicclerk-rosevilleca-2975
+- https://archive.org/details/openpublica-roseville-california-civicclerk-rosevilleca-2974
 - https://www.youtube.com/watch?v=tUU8uqfTKzY
 - https://www.youtube.com/watch?v=Oy_SOzr-bFo
 - /api/topics/100004/question-readings on 2027-01-01 (license-plate-readers.q-cameras, 1,293 meetings read)

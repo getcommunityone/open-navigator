@@ -173,9 +173,16 @@ python -m ingestion.meetings.reel_export check  tuscaloosa-short-term-rentals
 python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --music guitar.mp3
 ```
 
-- **What it shows, in order:** a question over the first clip; one or more clips, each marked for, against or the vote, with
-  captions and the real meeting sound; a For/Against slide for the place; a For/Against slide for the country; then the closing
-  question, communityone.com and the neutral line. It is 60 seconds at most.
+- **What it shows, in order:** a question over the first clip; two or more clips, each marked for, against or the vote, with
+  captions and the real meeting sound; a For/Against slide for the place, ending in the decision; a For/Against slide for the
+  country; then the closing question, communityone.com and the neutral line. It is 60 seconds at most.
+- **When it was decided is on every clip** (owner, 1 January 2027, [#6051](https://github.com/getcommunityone/open-navigator/issues/6051)).
+  A stamp by our name says "Decided May 12, 2026", or "No vote found". The date of the sound is beside the speaker, because
+  people often speak on a different day from the vote. The place's slide ends in a panel with the date and the result. The plan's
+  `decision` gives `date` (or `null`), `result` and `source`, the public record.
+- **The second voice is from the other side** (owner, 1 January 2027, #6051). The first two clips must be one for and one
+  against, and a plan with one side is refused. When a town's recordings hold only one side, look in its other meetings, and give
+  that clip its own `day`. Roseville's second voice is from a month before the first.
 - **Both sides or neither.** A slide with only one side is refused. When we haven't read both sides of a question, it isn't made
   into one of these.
 - **Every quote has its proof.** The plan gives the recording and the second for each quote. `check` looks the words up in our
@@ -192,8 +199,10 @@ python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --
   one building site and a commissioner against another, so it wasn't made into a reel.
 - **The date comes from the meeting record** (`public.meeting_openpublica`, the agenda or the date on screen), never from a date
   said in the room. Tuscaloosa's camera meeting was November 17, 2026; the first date said in it was a 2025 notice on a house.
-- **What was decided is checked in the recording of the vote,** and the slide says only that: "The motion to turn the cameras
-  back on failed, 4 to 5." When we don't know how a later vote ended, the slide says where the item went next.
+- **The result is how it ended, not how one vote went** (#6051). Check the vote in its recording, then look through the body's
+  later meetings, and the election office when it went to voters. On 1 January 2027 three of eight plans had stopped too early:
+  Windsor's council passed the Broad Street money 5 to 4 and voters rejected it five weeks later; Mandan's hearing was followed by
+  a public vote; and Minneapolis went on from a 6 to 6 tie to adopt rules in December.
 - **The label says what the person said.** Someone who is "not against data centers" is labelled that way, not "For".
 - **Only the seconds used are fetched,** one request at a time, as `open-navigator`. archive.org cuts its own files. YouTube goes
   through the VPN guard and the shared lock. A 401, a 403, a 429 or a bot check stops it.
