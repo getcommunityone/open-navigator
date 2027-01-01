@@ -139,18 +139,25 @@ GOVERNMENT_HOST = re.compile(r"(?:\.gov|\.mil|\.[a-z]{2}\.us)$")
 # page that mentions a casino passes. Most takeovers are Indonesian gambling pages: togel, slot gacor, situs judi.
 TAKEN_OVER = {
     "gambling": re.compile(
-        r"\b(?:togel|toto ?(?:slot|macau|4d)|slot ?(?:online|gacor|demo|dana|qris)|slot88|gacor|situs|judi|bandar|maxwin|"
-        r"sbobet|(?:online|crypto|live) casino|casino (?:online|bonus|games|sites?)|sportsbook|betting|poker online|"
-        r"baccarat|nh[aà] c[aá]i|c[aá] c[uư][oợ]c|카지노|토토)\b",
+        r"\b(?:togel|toto ?(?:slot|macau|4d)|slots? ?(?:online|gacor|demo|dana|qris)|slots?[ -]?\d{2,}|slots real money|"
+        r"gacor|situs (?:judi|slot|togel|resmi|toto|bandar)|judi (?:online|bola|slot)|bandar (?:judi|togel|slot|resmi|bola)|"
+        r"maxwin|sbobet|(?:online|crypto|live) casino|casino (?:online|bonus|games|sites?)|sportsbook|"
+        r"betting (?:sites?|odds|tips|bonus)|(?:online|sports) betting (?:site|bonus|platform)|poker online|baccarat|"
+        r"nh[aà] c[aá]i|c[aá] c[uư][oợ]c|카지노|토토)\b",
         re.IGNORECASE,
     ),
-    "adult": re.compile(r"\b(?:porn\w*|xxx|escorts?|sex (?:cams?|videos?|toys?)|onlyfans|hentai)\b", re.IGNORECASE),
+    "adult": re.compile(
+        r"\b(?:porn\w*|xxx (?:videos?|movies?|sex)|escorts? (?:service|agency|girls?)|sex (?:cams?|videos?|toys?)|onlyfans|hentai)\b",
+        re.IGNORECASE,
+    ),
     "pharmacy or loans": re.compile(r"\b(?:viagra|cialis|payday loans?|online pharmacy)\b", re.IGNORECASE),
     "domain for sale": re.compile(
-        r"\bdomain(?: name)? (?:is |may be )?(?:for sale|available|expired|parked|parking)\b|\bbuy this domain\b|"
-        r"\bparked (?:domain|page)\b|\bhugedomains\b|\bthis domain\b",
+        r"\bdomain(?: name)?\b.{0,80}?\bfor sale\b|\bdomain(?: name)? (?:is |has |may be )?(?:available|expired|parked|parking)\b|"
+        r"\bbuy this domain\b|"
+        r"\b[\w-]+\.(?:com|org|net|us|info) is for sale\b|\bparked (?:domain|page)\b|\bhugedomains\b",
         re.IGNORECASE,
     ),
+    "account suspended": re.compile(r"\b(?:account|site|website|domain) (?:has been |is )?suspended\b", re.IGNORECASE),
 }
 
 
@@ -163,9 +170,11 @@ def page_words(page: str) -> tuple[str, str]:
     title = clean(re.search(r"<title[^>]*>(.*?)</title>", page, re.IGNORECASE | re.DOTALL))
     about = ""
     for tag in re.findall(r"<meta\b[^>]*>", page, re.IGNORECASE):
-        if re.search(r"""name\s*=\s*["']?description\b""", tag, re.IGNORECASE):
-            about = clean(re.search(r"""content\s*=\s*["']([^"']*)""", tag, re.IGNORECASE))
-            break
+        if re.search(r"""(?:name|property)\s*=\s*["']?(?:og:)?description\b""", tag, re.IGNORECASE):
+            # up to the same kind of quote that opened it, so an apostrophe doesn't cut it short
+            found = re.search(r"""content\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag, re.IGNORECASE)
+            if found:
+                about = f"{about} {' '.join(html.unescape(found[1] or found[2] or '').split())}".strip()
     return title, about
 
 
@@ -191,6 +200,8 @@ class UrlChecker:
     ):
         self.client = client
         self.read_page = read_page
+        # Addresses an earlier read found taken over: an ordinary check would pass them again, so read those too.
+        self.reread: set[tuple[str, str]] = set()
         self.titles: dict[tuple[str, str], str] = {}
         self.throttle = throttle or HostThrottle()
         self._robots: dict[str, RobotFileParser | None] = {}
@@ -241,7 +252,8 @@ class UrlChecker:
             if rp is not None and not rp.can_fetch(ROBOTS_TOKEN, cand.url):
                 return result(None, None, "robots")
             try:
-                method = "GET" if self.read_page else "HEAD"
+                read = self.read_page or (cand.jurisdiction_id, bare(cand.url)) in self.reread
+                method = "GET" if read else "HEAD"
                 resp = await self._request(method, cand.url)
                 if method == "HEAD" and (
                     resp.status_code in (403, 405, 501) or resp.status_code >= 500
@@ -250,7 +262,7 @@ class UrlChecker:
                 if resp.status_code in BLOCK_STATUSES:
                     self.blocked[host] = resp.status_code
                 why = None
-                if self.read_page and resp.is_success:
+                if read and resp.is_success:
                     self.titles[(cand.jurisdiction_id, cand.url)] = page_words(resp.text)[0]
                     if not GOVERNMENT_HOST.search(host_of(str(resp.url))):
                         why = taken_over(resp.text)
@@ -439,28 +451,45 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
                 "WHERE website_url IS NOT NULL ORDER BY jurisdiction_id"
             )
         ).all()
-        last: dict[tuple[str, str], bool] = {}
+        last: dict[tuple[str, str], tuple[bool, str]] = {}
         read: set[tuple[str, str]] = set()
-        for jid, url, works, recent in conn.execute(
+        for jid, url, works, final, recent in conn.execute(
             text(
-                f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '', "
+                f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '', final_url, "
                 f"source = 'page_read' AND checked_at > now() - make_interval(days => :d) "
                 f"FROM {TABLE} WHERE coalesce(error, '') NOT IN ('robots', 'host_blocked') ORDER BY checked_at"
             ),
             {"d": resume_days or 0},
         ):
             key = (jid, bare(url))
-            last[key] = bool(works)
+            last[key] = (bool(works), final or url)
             if recent:
                 read.add(key)
     return [
         Candidate(jid, normalize_url(url), "page_read")
         for jid, url in shown
-        if last.get((jid, bare(url)))
+        if normalize_url(url)
+        and last.get((jid, bare(url)), (False, ""))[0]
         and (jid, bare(url)) not in read
-        and normalize_url(url)
-        and not GOVERNMENT_HOST.search(host_of(normalize_url(url)))
+        # a government name that now leads somewhere else is read as well
+        and not (
+            GOVERNMENT_HOST.search(host_of(normalize_url(url)))
+            and GOVERNMENT_HOST.search(host_of(last[(jid, bare(url))][1]))
+        )
     ]
+
+
+def load_taken_over(engine) -> set[tuple[str, str]]:
+    """(place, address) pairs whose last page read found a takeover."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                f"SELECT jurisdiction_id, url, error FROM {TABLE} "
+                f"WHERE source = 'page_read' OR error LIKE 'taken_over:%' ORDER BY checked_at"
+            )
+        )
+        last = {(j, bare(u)): error or "" for j, u, error in rows}
+    return {key for key, error in last.items() if error.startswith("taken_over:")}
 
 
 def load_no_address(engine) -> set[tuple[str, str]]:
@@ -559,6 +588,11 @@ async def amain(args: argparse.Namespace) -> None:
     ) as client:
         on_batch = None if args.dry_run else (lambda rows: write_batch(engine, rows))
         checker = UrlChecker(client, read_page=args.read_page)
+        if not args.read_page:
+            try:
+                checker.reread = load_taken_over(engine)
+            except ProgrammingError:  # a dry run before the first check: no history table yet
+                checker.reread = set()
         results = await run_checks(cands, client, on_batch, checker=checker, hosts=args.hosts)
     if args.titles:
         with args.titles.open("w", newline="") as f:

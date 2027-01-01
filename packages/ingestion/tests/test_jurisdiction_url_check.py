@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import httpx
+import pytest
 from ingestion.jurisdiction_urls import check as c
 
 
@@ -226,3 +227,38 @@ def test_a_site_somebody_else_took_over_fails_the_check():
 def test_only_a_title_mostly_in_another_alphabet_is_flagged():
     assert c.taken_over(_page("Городской портал новостей")) == "title in another alphabet"
     assert c.taken_over(_page("Doña Ana County · Cañon City")) is None
+
+
+@pytest.mark.parametrize(
+    ("title", "about", "why"),
+    [
+        ("The domain name testville.example is for sale", "", "domain for sale"),
+        ("testville.com is for sale", "", "domain for sale"),
+        ("Slot777 Login", "", "gambling"),
+        ("Testville", "Testville's best togel dan slot online", "gambling"),
+        ("Account Suspended", "", "account suspended"),
+        ("Situs Address Search - Example County Assessor", "", None),
+        ("Meet Mayor Judi Example", "Call (xxx) xxx-xxxx", None),
+        ("Sports betting tax hearing", "Funeral escorts and permits", None),
+        ("Domain Road Park", "Parking and trails", None),
+    ],
+)
+def test_takeover_words(title, about, why):
+    assert c.taken_over(_page(title, about)) == why
+
+
+def test_an_ordinary_check_reads_a_page_that_was_taken_over_before():
+    """Otherwise the next ordinary check would only see that the address answers, and pass it."""
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, html=_page("Situs Slot Online"))
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            checker = c.UrlChecker(client, _fast())
+            checker.reread = {("j", "town.org")}
+            return await c.run_checks([c.Candidate("j", "http://www.town.org/", "wikidata")], client, checker=checker)
+
+    assert asyncio.run(go())[0].error == "taken_over: gambling"
