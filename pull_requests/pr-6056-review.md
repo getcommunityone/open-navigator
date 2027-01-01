@@ -5,7 +5,7 @@ title: "feat(reels): show when the decision was made, and put the other side sec
 author: jcbowyer
 reviewed_at: 2027-01-01
 reviewer: github-actions
-head_sha: fd194fff3d7b9433d0add57ee473232e556b6071
+head_sha: 36199cbe68c71b327e104cd1d325646ef1cdf662
 verdict: approve
 ---
 
@@ -28,11 +28,12 @@ Automated review (#648) for PR #6056 on `feat/6051-reel-decision-date`. Heuristi
 - `packages/ingestion/src/ingestion/meetings/reel_plans/sides/windsor-plate-cameras.yaml`
 - `packages/ingestion/src/ingestion/meetings/reel_sides.py`
 - `packages/ingestion/tests/test_reel_sides.py`
+- `pull_requests/pr-6056-review.md`
 - `web_docs/docs/development/reels-design.md`
 
 ## CI Status
 
-See the PR checks on `fd194fff3d7b`.
+See the PR checks on `36199cbe68c7`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
