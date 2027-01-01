@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: int_land_use_request
+    description: >
+      The decided zoning and land-use requests of the pilot places with the reasoning recorded against each (#6019).
+      One row per request decided at a meeting. Internal: objection_text can name people and is never published.
+    columns:
+      - name: event_decision_id
+        description: "The decision (event_decision.event_decision_id)."
+        data_tests: [not_null, unique]
+      - name: objection_text
+        description: "The reasoning against the request, in the meeting analysis's words, lower case. Null when none is on record."

@@ -25,6 +25,7 @@ import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import OfficialVotes from '../../components/place/OfficialVotes'
 import PlaceDecisionsList from '../../components/place/PlaceDecisionsList'
+import RequestArguments from '../../components/place/RequestArguments'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import TownDocuments from '../MeetingDocuments'
@@ -105,6 +106,7 @@ function MeetingsPage() {
           <div className="mt-10">
             <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           </div>
+          <RequestArguments jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           <PlaceDecisionsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           <ArchiveOrgMeetingsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
         </div>

@@ -1,0 +1,131 @@
+version: 2
+
+models:
+  - name: land_use_request
+    description: >
+      Decided zoning and land-use requests (rezonings, variances, short-term rentals and others) of the pilot places
+      (#6019), one row per request decided at a meeting. Contested decisions only: routine approvals passed without
+      discussion are not in event_decision.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      indexes:
+        - columns: [jurisdiction_id, outcome_code]
+          type: btree
+      tags: ['marts', 'meetings', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [event_decision_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: event_decision_id
+        description: "The decision (PK), event_decision.event_decision_id. event_decision is partitioned, so Postgres can't hold a one-column foreign key into it; the test checks it."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('event_decision')
+                field: event_decision_id
+      - name: jurisdiction_id
+        description: "The government that decided (jurisdictions.jurisdiction_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: state_code
+        description: "Two-letter state code of the government."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: meeting_date
+        description: "The day of the meeting."
+        data_type: date
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: headline
+        description: "The decision's headline, as the meeting analysis wrote it. The API redacts it before serving."
+        data_type: text
+      - name: request_type
+        description: "What was asked for: rezoning (annexations included), variance, short_term_rental, special_exception, subdivision or historic_district."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['rezoning', 'variance', 'short_term_rental', 'special_exception', 'subdivision', 'historic_district']
+      - name: outcome_code
+        description: "approved or denied. A planning commission's recommendation counts as its own decision."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['approved', 'denied']
+      - name: has_objection
+        description: "True when the record holds reasoning against the request."
+        data_type: boolean
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+
+  - name: land_use_request_argument
+    description: >
+      The arguments the record holds against each land-use request (#6019), one row per request and argument, found by
+      the patterns in the request_argument seed.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [event_decision_id, argument_slug]
+      - type: foreign_key
+        columns: [event_decision_id]
+        to: ref('land_use_request')
+        to_columns: [event_decision_id]
+      - type: foreign_key
+        columns: [argument_slug]
+        to: ref('request_argument')
+        to_columns: [argument_slug]
+    columns:
+      - name: event_decision_id
+        description: "The request (land_use_request.event_decision_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: argument_slug
+        description: "The argument (request_argument.argument_slug)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: label
+        description: "The argument in plain words, from the request_argument seed."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: display_order
+        description: "Order when counts tie, from 1 (request_argument)."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
