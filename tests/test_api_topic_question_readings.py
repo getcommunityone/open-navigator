@@ -71,6 +71,7 @@ class _Conn:
         no_decision_context_column=False,
         no_people_table=False,
         no_question_kind_column=False,
+        no_person_org_columns=False,
     ):
         self.topic = (
             topic if topic is not None else {"topic_id": 7, "query_id": "data-centers"}
@@ -95,6 +96,7 @@ class _Conn:
         self.no_decision_context_column = no_decision_context_column
         self.no_people_table = no_people_table
         self.no_question_kind_column = no_question_kind_column
+        self.no_person_org_columns = no_person_org_columns
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any):
@@ -164,6 +166,12 @@ class _Conn:
                 raise asyncpg.exceptions.UndefinedTableError(
                     'relation "topic_place_reason_person" does not exist'
                 )
+            if self.no_person_org_columns:
+                raise asyncpg.exceptions.UndefinedColumnError(
+                    'column "person_id" does not exist'
+                )
+            return self.people
+        if sql is tqr._REASON_PEOPLE_SQL_LEGACY:
             return self.people
         raise AssertionError(sql)
 
@@ -908,6 +916,7 @@ def test_cards_carry_moral_cause_frame_and_people(get) -> None:
     assert against["people"][0] == {
         "display": "Pat R.", "role": "resident", "place": "Tuscaloosa", "quote": "they track everyone who drives by",
         "video_id": "vid9", "video_url": "https://youtu.be/vid9", "start_seconds": 125,
+        "person_id": None, "representing_organization": None, "representative_role": None, "master_org_id": None,
     }  # fmt: skip
     assert against["people"][1]["display"] is None
     # nothing is made up: a card with no served judgment says so with null, not with invented words
@@ -1057,3 +1066,63 @@ def test_decision_context_caps_independently_and_falls_back(get) -> None:
     assert body["reasons"][0]["decision_context"] is None
     assert body["reasons"][0]["moral_evaluation"] == "Keep rules."
     assert any(c[0] is tqr._REASONS_SQL_NO_CONTEXT for c in old.calls)
+
+
+def test_reason_people_expose_official_id_and_orgs_with_legacy_fallback(get) -> None:
+    q = "data-centers.p2-siting"
+    conn = _Conn(
+        sided=[{"proposition_slug": q, "sided": 3, "divided": 1}],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[_card("national", "US", "for", f"{q}:for:jobs", 3, "c1", moral="Helps jobs.")],
+        people=[
+            {
+                **_person("c1", 1, "Mayor Smith", voice="official"),
+                "person_id": "off-smith",
+                "representing_organization": "Should Not Appear",
+                "representative_role": "owner",
+                "master_org_id": "org-ignored",
+            },
+            {
+                **_person("c1", 2, None, voice="applicant"),
+                "person_id": "should-not-appear",
+                "representing_organization": "Flock Safety",
+                "representative_role": "representative",
+                "master_org_id": "org-flock",
+            },
+            {
+                **_person("c1", 3, "Jane D.", voice="resident"),
+                "person_id": None,
+                "representing_organization": "Joe's Hardware",
+                "representative_role": "owner",
+                "master_org_id": None,
+            },
+        ],
+    )
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    body = get(conn, question=q).json()
+    people = body["reasons"][0]["people"]
+    assert people[0]["person_id"] == "off-smith"
+    assert people[0]["representing_organization"] is None
+    assert people[0]["master_org_id"] is None
+    assert people[1]["person_id"] is None
+    assert people[1]["representing_organization"] == "Flock Safety"
+    assert people[1]["master_org_id"] == "org-flock"
+    assert people[2]["representing_organization"] == "Joe's Hardware"
+    assert people[2]["representative_role"] == "owner"
+    assert people[2]["master_org_id"] is None
+
+    # Older serving copy without person_id / org columns falls back cleanly
+    legacy = _Conn(
+        sided=[{"proposition_slug": q, "sided": 3, "divided": 1}],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[_card("national", "US", "for", f"{q}:for:jobs", 3, "c1", moral="Helps jobs.")],
+        people=[_person("c1", 1, "Jane D.", voice="resident")],
+        no_person_org_columns=True,
+    )
+    clear_ttl_cache()
+    legacy_body = get(legacy, question=q).json()
+    assert legacy_body["reasons"][0]["people"][0]["person_id"] is None
+    assert legacy_body["reasons"][0]["people"][0]["representing_organization"] is None
+    assert any(c[0] is tqr._REASON_PEOPLE_SQL_LEGACY for c in legacy.calls)

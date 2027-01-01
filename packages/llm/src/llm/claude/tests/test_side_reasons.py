@@ -242,8 +242,11 @@ def test_system_prompt_asks_for_cause_and_judgment_never_invented() -> None:
         [lists[(Q, "for")], lists[(Q, "against")]],
     )  # fmt: skip
     assert '"cause": str|null' in text and '"moral_evaluation": str|null' in text
+    assert '"representing_organization": str|null' in text
+    assert '"representative_role": str|null' in text
+    assert '"org_evidence_quote": str|null' in text
     assert "Never add a judgment, cause or fact the speaker did not give" in text
-    assert sr.CLASSIFIER_VERSION == "side-reasons-v2"
+    assert sr.CLASSIFIER_VERSION == "side-reasons-v3"
 
 
 def test_check_answer_never_uses_the_other_sides_list() -> None:
@@ -520,3 +523,119 @@ def test_parser_default_speaker_groups_includes_official() -> None:
 def test_max_output_tokens_leaves_room_for_haiku_thinking() -> None:
     # Haiku 5.5 adaptive thinking + JSON truncated 453/527 calls at 600 tokens (#5974).
     assert sr.MAX_OUTPUT_TOKENS >= 1200
+
+
+def test_representing_organization_verified_verbatim_and_safe() -> None:
+    rl = _lists()[(Q, "for")]
+    turns = [
+        sr.Turn(
+            "T1",
+            1,
+            "S2",
+            "I own Joe's Hardware downtown and we support these cameras for safety.",
+            10,
+        ),
+        sr.Turn(
+            "T2",
+            2,
+            "S2",
+            "Our store sees break-ins and cameras help police respond.",
+            20,
+        ),
+    ]
+    kept = sr.check_answer(
+        {
+            "reasons": [
+                {
+                    "kind": "reason",
+                    "slug": "fights-crime",
+                    "evidence_quote": "cameras help police respond",
+                }
+            ],
+            "speaker_check": "resident",
+            "representing_organization": "Joe's Hardware",
+            "representative_role": "Owner",
+            "org_evidence_quote": "I own Joe's Hardware downtown",
+        },
+        rl,
+        turns,
+    )
+    assert kept["representing_organization"] == "Joe's Hardware"
+    assert kept["representative_role"] == "owner"
+    assert kept["org_evidence_quote"] == "I own Joe's Hardware downtown"
+    assert kept["org_evidence_turn_id"] == "T1"
+
+    # Unverified org evidence quote drops all org fields.
+    dropped_unverified = sr.check_answer(
+        {
+            "reasons": [{"kind": "no_reason_given"}],
+            "speaker_check": "applicant_or_agent",
+            "representing_organization": "Acme Builders LLC",
+            "representative_role": "attorney",
+            "org_evidence_quote": "I represent Acme Builders LLC tonight",
+        },
+        rl,
+        turns,
+    )
+    assert dropped_unverified["representing_organization"] is None
+    assert dropped_unverified["representative_role"] is None
+    assert dropped_unverified["org_evidence_quote"] is None
+    assert "organization without verbatim evidence quote" in [
+        d["why"] for d in dropped_unverified["dropped"]
+    ]
+
+    # Generic org labels, officials, [name] redactions, and unsafe content are rejected.
+    for bad_data, bad_turns in (
+        (
+            {
+                "reasons": [{"kind": "no_reason_given"}],
+                "speaker_check": "applicant_or_agent",
+                "representing_organization": "The applicant",
+                "representative_role": "representative",
+                "org_evidence_quote": "I own Joe's Hardware downtown",
+            },
+            turns,
+        ),
+        (
+            {
+                "reasons": [{"kind": "no_reason_given"}],
+                "speaker_check": "official_or_staff",
+                "representing_organization": "Joe's Hardware",
+                "representative_role": "owner",
+                "org_evidence_quote": "I own Joe's Hardware downtown",
+            },
+            turns,
+        ),
+        (
+            {
+                "reasons": [{"kind": "no_reason_given"}],
+                "speaker_check": "applicant_or_agent",
+                "representing_organization": "Joe's Hardware",
+                "representative_role": "owner",
+                "org_evidence_quote": "I represent [name] Hardware downtown today",
+            },
+            [sr.Turn("T1", 1, "S2", "I represent [name] Hardware downtown today.", 10)],
+        ),
+        (
+            {
+                "reasons": [{"kind": "no_reason_given"}],
+                "speaker_check": "applicant_or_agent",
+                "representing_organization": "free crypto scam LLC",
+                "representative_role": "owner",
+                "org_evidence_quote": "I own Joe's Hardware downtown",
+            },
+            turns,
+        ),
+    ):
+        res = sr.check_answer(bad_data, rl, bad_turns)
+        assert res["representing_organization"] is None
+        assert res["representative_role"] is None
+        assert res["org_evidence_quote"] is None
+
+    # Private residents speaking for themselves stay None.
+    resident = sr.check_answer(
+        {"reasons": [{"kind": "no_reason_given"}], "speaker_check": "resident"},
+        rl,
+        _turns(),
+    )
+    assert resident["representing_organization"] is None

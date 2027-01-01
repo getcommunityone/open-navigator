@@ -225,6 +225,9 @@ models:
       - name: loaded_at
         description: "When the report reached bronze (freshness)."
         data_type: timestamptz
+      - name: person_id
+        description: "Unique roster-confirmed sitting official id (person_government.person_id); null unless uniquely matched and role = official (#6027)."
+        data_type: text
   - name: meeting_reading_vote
     description: >
       What the body did on an agenda item (#3076). One row per (video_id, item_id) with a vote in the latest passed

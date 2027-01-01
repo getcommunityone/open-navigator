@@ -47,10 +47,9 @@ from typing import Any
 
 from loguru import logger
 
-#: v2 (#3595) adds cause and moral_evaluation; a side tagged under v1 is tagged again under v2, never twice under v2.
-#: #5967 intentionally keeps v2: build_user() is byte-identical for speaker_group='public' and the JSON schema is unchanged,
-#: so already-tagged public sides are never re-billed when adding speaker_group='official'.
-CLASSIFIER_VERSION = "side-reasons-v2"
+#: v2 (#3595) adds cause and moral_evaluation; v3 (#6027) adds representing_organization, representative_role,
+#: and org_evidence_quote so speaking businesses (including local businesses) and organizations are linked on the record.
+CLASSIFIER_VERSION = "side-reasons-v3"
 DEFAULT_MODEL = "claude-haiku-5-5"
 #: Output cap per call, thinking included; the cost cap reserves it, so the estimate is an upper bound.
 #: Haiku 5.5 adaptive thinking (effort="low") + JSON exceeds 600 tokens (453/527 truncated in #5974).
@@ -70,6 +69,48 @@ RETRIES = 1
 KINDS = ("reason", "other", "no_reason_given", "off_topic")
 SPEAKER_CHECKS = ("resident", "applicant_or_agent", "official_or_staff", "unclear")
 OFF_TOPIC = ("other_question", "procedure", "not_about_it")
+REPRESENTATIVE_ROLES = frozenset(
+    {
+        "owner",
+        "executive",
+        "employee",
+        "attorney",
+        "engineer",
+        "consultant",
+        "spokesperson",
+        "member",
+        "representative",
+    }
+)
+_GENERIC_ORG_NAMES = frozenset(
+    {
+        "the applicant",
+        "applicant",
+        "petitioner",
+        "the petitioner",
+        "the developer",
+        "developer",
+        "property owner",
+        "the property owner",
+        "a business",
+        "local business",
+        "small business",
+        "the city",
+        "city",
+        "the county",
+        "county",
+        "city council",
+        "town council",
+        "county commission",
+        "the town",
+        "the state",
+        "public",
+        "the public",
+        "residents",
+        "neighbors",
+    }
+)
+ORG_NAME_MAX_CHARS = 120
 
 DEFAULT_REASONS = Path("dbt_project/seeds/question_reason.csv")
 DEFAULT_OUT_DIR = Path("data/cache/side_reasons")
@@ -243,12 +284,22 @@ Rules:
 - speaker_check says who is speaking: "resident" (a member of the public speaking for themselves or neighbours),
   "applicant_or_agent" (the applicant, owner, developer, company, or someone speaking on their behalf),
   "official_or_staff" (an elected official, staff or consultant presenting), or "unclear". Judge only from the words.
+- representing_organization: the specific named business, local business (shop, restaurant, contractor, local developer),
+  company, vendor, chamber of commerce, law firm, nonprofit, or organization ONLY when the speaker explicitly states on
+  the record that they own, operate, represent, or speak on behalf of it (for example "I own Joe's Hardware",
+  "representing Flock Safety", "on behalf of the Downtown Merchants Association"). Strictly null for private residents
+  speaking for themselves (never infer an employer or workplace), null for generic labels like "the applicant" or
+  "the city", and null for sitting public officials speaking for the government.
+- representative_role: when representing_organization is set, one of {", ".join(sorted(REPRESENTATIVE_ROLES))}; else null.
+- org_evidence_quote: when representing_organization is set, {QUOTE_MIN_WORDS} to {QUOTE_MAX_WORDS} consecutive words
+  copied exactly from ONE turn proving they own or speak on behalf of that organization; else null.
 - Never guess a person's traits, health, religion, origin or motives. Tag what was said, not who said it.
 
 Return ONLY one JSON object, no markdown fences:
 {{"reasons": [{{"kind": "reason"|"other"|"no_reason_given"|"off_topic", "slug": str|null, "other_text": str|null,
 "off_topic": str|null, "evidence_quote": str|null, "evidence_turn_id": str|null}}], "cause": str|null,
-"moral_evaluation": str|null, "speaker_check": str}}"""
+"moral_evaluation": str|null, "speaker_check": str, "representing_organization": str|null,
+"representative_role": str|null, "org_evidence_quote": str|null}}"""
 
 
 def build_system_blocks(system: str) -> list[dict[str, Any]]:
@@ -304,16 +355,89 @@ def _short(text: Any, max_words: int) -> str | None:
     return " ".join(words[:max_words]) or None
 
 
+def _is_unsafe(text: str) -> bool:
+    """Exclude unsafe/explicit third-party text (#4997)."""
+    try:
+        from api.content_safety import is_unsafe_speech
+
+        return bool(is_unsafe_speech(text))
+    except ImportError:
+        return False
+
+
+def _clean_org_name(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = " ".join(value.split()).strip(" \"'.,;:")
+    if not cleaned or len(cleaned) > ORG_NAME_MAX_CHARS:
+        return None
+    if "[" in cleaned or "]" in cleaned:
+        return None
+    if cleaned.lower() in _GENERIC_ORG_NAMES:
+        return None
+    if _is_unsafe(cleaned):
+        return None
+    return cleaned
+
+
+def _check_org_attribution(
+    data: dict[str, Any], speaker_check: str, window: Sequence[Turn], dropped: list[dict[str, Any]]
+) -> tuple[str | None, str | None, str | None, str | None]:
+    raw_org = data.get("representing_organization")
+    if speaker_check == "official_or_staff":
+        if raw_org:
+            dropped.append({"why": "organization ignored for official_or_staff"})
+        return None, None, None, None
+    org = _clean_org_name(raw_org)
+    if not org:
+        if isinstance(raw_org, str) and raw_org.strip():
+            dropped.append(
+                {
+                    "why": "organization rejected as generic, redacted, or unsafe",
+                    "representing_organization": raw_org.strip()[:120],
+                }
+            )
+        return None, None, None, None
+    raw_role = data.get("representative_role")
+    role = (
+        raw_role.strip().lower()
+        if isinstance(raw_role, str) and raw_role.strip().lower() in REPRESENTATIVE_ROLES
+        else None
+    )
+    raw_org_quote = data.get("org_evidence_quote")
+    found = find_verbatim(str(raw_org_quote), window) if raw_org_quote else None
+    if not found:
+        dropped.append(
+            {
+                "why": "organization without verbatim evidence quote",
+                "representing_organization": org,
+            }
+        )
+        return None, None, None, None
+    matched_quote, turn = found
+    if "[name]" in matched_quote.lower() or _is_unsafe(matched_quote):
+        dropped.append(
+            {
+                "why": "organization evidence quote redacted or unsafe",
+                "representing_organization": org,
+            }
+        )
+        return None, None, None, None
+    return org, role, matched_quote, turn.turn_id
+
+
 def check_answer(
     data: dict[str, Any], reason_list: ReasonList, window: Sequence[Turn]
 ) -> dict[str, Any]:
     """The answer as the tag that is stored: ``{"reasons": [...], "speaker_check": str, "cause": str|None,
-    "moral_evaluation": str|None, "dropped": [...]}``.
+    "moral_evaluation": str|None, "representing_organization": str|None, "representative_role": str|None,
+    "org_evidence_quote": str|None, "org_evidence_turn_id": str|None, "dropped": [...]}``.
 
     Each kept reason has rank, kind, reason_id, reason_slug, other_text, off_topic_slug, evidence_quote,
     evidence_turn_id and evidence_start_seconds. An off-list slug becomes ``other``; a quote not found verbatim is
     dropped; no_reason_given and off_topic are kept only when no reason is. cause and moral_evaluation are kept only
-    when the main (rank 1) reason is a reason or other with a verbatim evidence quote (#3595)."""
+    when the main (rank 1) reason is a reason or other with a verbatim evidence quote (#3595).
+    representing_organization (#6027) is kept only with a verbatim org_evidence_quote from the speaker's turns."""
     dropped: list[dict[str, Any]] = []
     by_slug = {r.reason_slug: r for r in reason_list.reasons}
     kept: list[dict[str, Any]] = []
@@ -409,11 +533,18 @@ def check_answer(
             }
         )
         cause = moral = None
+    org, org_role, org_quote, org_turn_id = _check_org_attribution(
+        data, check, window, dropped
+    )
     return {
         "reasons": kept,
         "speaker_check": check,
         "cause": cause,
         "moral_evaluation": moral,
+        "representing_organization": org,
+        "representative_role": org_role,
+        "org_evidence_quote": org_quote,
+        "org_evidence_turn_id": org_turn_id,
         "dropped": dropped,
     }
 

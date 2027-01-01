@@ -94,7 +94,7 @@ Not built yet: storing these in `bronze_meeting_mention`, the `place_subject` ma
 
 What a public speaker says they are, from their own words, by code with no model call:
 `python -m llm.mentions.capacity --video-id <id>` (or `--dir`) writes `capacity.json` next to `mentions.json`
-(`packages/llm/src/llm/mentions/capacity.py`, version `capacity-v1`).
+(`packages/llm/src/llm/mentions/capacity.py`, version `capacity-v2` since #6027).
 
 - **Only self-statements in public turns.** A turn counts only when its Pass 1 role is `public` and the speaker says it
   in the first person ("I'm a homeowner", "I own a restaurant", "on behalf of the … Alliance"). Nothing is guessed from
@@ -120,12 +120,15 @@ What a public speaker says they are, from their own words, by code with no model
   row per `video_id`, `speaker_label`, `speaker_capacity`; PK `meeting_speaker_capacity_id` = md5 of the three. It reads
   the transcript of the meeting's latest passed Pass 2 read (the one `meeting_reading_turn` serves), and keeps a row only
   when its `evidence_turn_id` is a turn that model serves (FK `(video_id, evidence_turn_id)`), so flagged and student turns
-  give nothing. Columns: `speaker_org_name` (only for business owner, nonprofit and advocacy group, else null),
-  `master_org_id` (nullable FK to `mdm_organization`), `rule`, `jurisdiction_id`, `state_code`, `state`.
-- **Nonprofit match:** a named `advocacy_group` becomes `nonprofit` when its name, run through `normalize_org_name`
-  (lower case, no punctuation, no "the" or Inc/LLC), equals the `org_name_norm` of exactly one `mdm_organization` row with
-  `org_type = 'nonprofit'` and an EIN. No match, or two or more, keeps `advocacy_group` and a null `master_org_id`. A
-  unique match also sets `master_org_id` for `business_owner` and `nonprofit` rows.
+  give nothing. Columns: `speaker_org_name` (for `business_owner`, `nonprofit`, `advocacy_group`, `applicant` and
+  `developer`, else null; #6027 extends capture to named local businesses and company representative roles while keeping
+  private resident home-owner/neighbor statements org-free), `master_org_id` (nullable FK to `mdm_organization`),
+  `rule`, `jurisdiction_id`, `state_code`, `state`.
+- **Organization match (#6027):** a named `advocacy_group` becomes `nonprofit` when its name, run through
+  `normalize_org_name` (lower case, no punctuation, no "the" or Inc/LLC), equals the `org_name_norm` of exactly one
+  `mdm_organization` row with `org_type = 'nonprofit'` and an EIN. Otherwise, any stated business, local business, or
+  organization matches `mdm_organization` deterministically (unique same-state match, else unique national match; never
+  guessed when ambiguous). The stated `speaker_org_name` is preserved even when `master_org_id` is null.
 - **No sensitive value is served:** `accepted_values` tests on `speaker_capacity` (staging and mart) allow only the ten
   capacities above.
 - Still to build: the `speaker_capacity` / `speaker_org_name` columns on `meeting_reading_side`.

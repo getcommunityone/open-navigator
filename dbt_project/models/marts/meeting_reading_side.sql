@@ -104,13 +104,14 @@ roster as (
     select
         p.jurisdiction_id,
         lower(regexp_replace(trim(p.full_name), '^.*\s', '')) as last_name,
-        p.full_name
+        p.full_name,
+        p.person_id
     from {{ ref('person_government') }} as p
     where p.is_current and p.full_name is not null and p.jurisdiction_id is not null
 ),
 
 roster_unique as (
-    select jurisdiction_id, last_name, min(full_name) as full_name
+    select jurisdiction_id, last_name, min(full_name) as full_name, min(person_id) as person_id
     from roster
     group by jurisdiction_id, last_name
     having count(*) = 1
@@ -159,6 +160,7 @@ shown as (
     select
         n.*,
         r.full_name as roster_name,
+        case when n.role = 'official' then r.person_id end as person_id,
         case
             when n.heard_name ~ '^\S+\s+\S+'
              and lower(split_part(n.heard_name, ' ', 1)) not in (
@@ -260,7 +262,8 @@ select
     s.state_code::text                                                     as state_code,
     s.state::text                                                          as state,
     s.video_url::text                                                      as video_url,
-    s.loaded_at::timestamptz                                               as loaded_at
+    s.loaded_at::timestamptz                                               as loaded_at,
+    s.person_id::text                                                      as person_id
 from filtered as s
 left join {{ ref('civicsearch_topic') }} as t
     on t.query_id = split_part(s.proposition_slug, '.', 1) and t.source = 'curated'
@@ -279,5 +282,6 @@ select
     f.quote_name_filter, f.turn_id, f.start_seconds, f.speaker_label, f.speaker_meeting_label, f.speaker_group,
     f.speaker_gave_address,
     f.speaker_display,
-    f.speaker_roster_confirmed, f.jurisdiction_id, f.state_code, f.state, f.video_url, f.loaded_at
+    f.speaker_roster_confirmed, f.jurisdiction_id, f.state_code, f.state, f.video_url, f.loaded_at,
+    f.person_id
 from final as f

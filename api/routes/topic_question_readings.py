@@ -163,6 +163,22 @@ class ReasonPerson(BaseModel):
     video_id: str | None = None
     video_url: str | None = None
     start_seconds: int | None = None
+    person_id: str | None = Field(
+        None,
+        description="Unique roster-confirmed sitting official ID for /person/{person_id}; null unless uniquely matched official (#6027).",
+    )
+    representing_organization: str | None = Field(
+        None,
+        description="Business, local business, company, or organization the speaker explicitly stated on the record they own or speak on behalf of (#6027).",
+    )
+    representative_role: str | None = Field(
+        None,
+        description="Short stated role for representing_organization (e.g. owner, attorney, representative).",
+    )
+    master_org_id: str | None = Field(
+        None,
+        description="Deterministic mdm_organization.master_org_id match for /organizations/{master_org_id}; null if not uniquely matched.",
+    )
 
 
 class ReadReason(BaseModel):
@@ -191,6 +207,22 @@ class ReadReason(BaseModel):
     video_id: str | None = None
     video_url: str | None = None
     start_seconds: int | None = None
+    person_id: str | None = Field(
+        None,
+        description="Unique roster-confirmed sitting official ID for /person/{person_id}; null unless uniquely matched official (#6027).",
+    )
+    representing_organization: str | None = Field(
+        None,
+        description="Business, local business, company, or organization the speaker explicitly stated on the record they own or speak on behalf of (#6027).",
+    )
+    representative_role: str | None = Field(
+        None,
+        description="Short stated role for representing_organization (e.g. owner, attorney, representative).",
+    )
+    master_org_id: str | None = Field(
+        None,
+        description="Deterministic mdm_organization.master_org_id match for /organizations/{master_org_id}; null if not uniquely matched.",
+    )
     moral_evaluation: str | None = Field(
         None,
         description="The card's text (#3595): the group's moral judgment in one plain sentence, in the speakers' direction; null when none is served.",
@@ -748,6 +780,14 @@ _REASONS_SQL_V1 = _REASONS_SQL_TEMPLATE.format(columns=_REASONS_COLUMNS_V1)
 # #3595: the people behind the cards ($1 card ids), the card's own speaker first, at most $2 per card.
 _REASON_PEOPLE_SQL = """
     SELECT topic_place_reason_id, voice, person_rank, speaker_display, jurisdiction_name, quote, video_id, video_url,
+           start_seconds, person_id, representing_organization, representative_role, master_org_id
+    FROM topic_place_reason_person
+    WHERE topic_place_reason_id = ANY($1::text[]) AND person_rank <= $2
+    ORDER BY topic_place_reason_id, person_rank
+"""
+#: A serving copy published before #6027 has no person_id or representing_organization columns.
+_REASON_PEOPLE_SQL_LEGACY = """
+    SELECT topic_place_reason_id, voice, person_rank, speaker_display, jurisdiction_name, quote, video_id, video_url,
            start_seconds
     FROM topic_place_reason_person
     WHERE topic_place_reason_id = ANY($1::text[]) AND person_rank <= $2
@@ -1064,6 +1104,7 @@ def _person(p: dict[str, Any]) -> ReasonPerson:
     role: Literal["resident", "applicant", "official"] = (
         "applicant" if voice == "applicant" else "official" if voice == "official" else "resident"
     )
+    rep_org = None if role == "official" else p.get("representing_organization")
     return ReasonPerson(
         display=p.get("speaker_display"),
         role=role,
@@ -1072,6 +1113,10 @@ def _person(p: dict[str, Any]) -> ReasonPerson:
         video_id=p.get("video_id"),
         video_url=p.get("video_url"),
         start_seconds=p.get("start_seconds"),
+        person_id=p.get("person_id") if role == "official" else None,
+        representing_organization=rep_org,
+        representative_role=p.get("representative_role") if rep_org else None,
+        master_org_id=p.get("master_org_id") if rep_org else None,
     )
 
 
@@ -1292,6 +1337,13 @@ async def _reason_rows(
         return rows
     try:
         people = await conn.fetch(_REASON_PEOPLE_SQL, ids, PEOPLE_PER_REASON)
+    except asyncpg.exceptions.UndefinedColumnError as e:
+        logger.warning("topic question readings: reason person org/id columns not published ({})", e)
+        try:
+            people = await conn.fetch(_REASON_PEOPLE_SQL_LEGACY, ids, PEOPLE_PER_REASON)
+        except _NOT_PUBLISHED as e2:
+            logger.warning("topic question readings: reason people not published ({})", e2)
+            return rows
     except _NOT_PUBLISHED as e:
         logger.warning("topic question readings: reason people not published ({})", e)
         return rows

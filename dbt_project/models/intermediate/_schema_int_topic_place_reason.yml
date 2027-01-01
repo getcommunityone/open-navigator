@@ -85,3 +85,11 @@ models:
           - not_null
           - accepted_values:
               values: ['vote', 'discussion']
+      - name: person_id
+        description: "Unique roster-confirmed sitting official id (person_government.person_id); null unless uniquely matched official (#6027)."
+      - name: representing_organization
+        description: "Stated business (including local business), company, or organization from side reasons or speaker capacity (#6027); null for officials."
+      - name: representative_role
+        description: "Short stated role for representing_organization (owner, attorney, representative, etc.)."
+      - name: master_org_id
+        description: "Deterministic mdm_organization match; null if unmatched or ambiguous."

@@ -148,3 +148,32 @@ def test_writes_capacity_json(tmp_path: Path) -> None:
             "rule": "rep:group",
         }
     ]
+
+
+def test_named_local_business_and_representative_roles() -> None:
+    assert ("business_owner", "Joe's Hardware") in _caps(
+        "I'm the owner of Joe's Hardware on Main Street."
+    )
+    assert ("business_owner", "Main Street Coffee") in _caps(
+        "I own Main Street Coffee and I support the crosswalk."
+    )
+    assert ("advocacy_group", "Flock Safety") in _caps(
+        "I am representing Flock Safety tonight."
+    )
+    assert ("advocacy_group", "Tuscaloosa Chamber of Commerce") in _caps(
+        "I'm with the Tuscaloosa Chamber of Commerce."
+    )
+    assert ("applicant", "Oak Ridge Builders LLC") in _caps(
+        "I'm the attorney for Oak Ridge Builders LLC, the applicant."
+    )
+    assert ("developer", "Riverfront Development Group") in _caps(
+        "I'm the engineer for the project, representing Riverfront Development Group."
+    )
+    # Private residents speaking for themselves get NO organization attached.
+    for text in (
+        "I own a home on Elm Street.",
+        "I live next to Walmart.",
+        "I'm a resident of this neighborhood.",
+        "I own the Property next door.",
+    ):
+        assert all(c.org_name is None for c in capacities_in_text(text)), text

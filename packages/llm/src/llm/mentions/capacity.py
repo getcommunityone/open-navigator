@@ -42,7 +42,7 @@ from typing import Any
 from loguru import logger
 
 DEFAULT_DIR = Path("data/cache/gemini_audio")
-VERSION = "capacity-v1"
+VERSION = "capacity-v2"
 PUBLIC_ROLE = "public"
 
 CAPACITIES = (
@@ -134,6 +134,11 @@ _RULES: tuple[tuple[str, str, re.Pattern[str]], ...] = tuple(
             ),
         ),
         (
+            "rep:applicant_appositive",
+            "applicant",
+            r"\b(?:attorney|counsel|lawyer|engineer|architect|agent|consultant|representing|on\s+behalf\s+of)\b.{1,80},\s*the\s+(?:applicant|petitioner)\b",
+        ),
+        (
             "self:developer",
             "developer",
             (
@@ -165,12 +170,19 @@ _RULES: tuple[tuple[str, str, re.Pattern[str]], ...] = tuple(
 )
 
 # A named group the speaker says they speak for. The name is the capitalised run after the phrase.
-_NAME = r"(?P<name>(?:[A-Z][\w'&.-]*|of|for|the|and|on|&)(?:\s+(?:[A-Z0-9][\w'&.-]*|of|for|the|and|on|&))*)"
+_NAME = r"(?P<name>(?:[A-Z][\w'&.-]*|of|for|the|and|&)(?:\s+(?:[A-Z0-9][\w'&.-]*|of|for|the|and|&))*)"
+_OWNER_OF_NAMED_RE = re.compile(
+    r"\b(?:(?i:(?:i\s*'?\s*a?m|i\s+am)\s+(?:the\s+|a\s+)?(?:co-?)?owner\s+of|i\s+(?:own|run|operate))\s+"
+    r"(?:(?i:the|our)\s+)?)" + _NAME
+)
 _GROUP_RE = re.compile(
     r"\b(?:(?i:on\s+behalf\s+of|speaking\s+for|i\s+represent|representing|"
-    r"i\s*'?\s*a?m\s+(?:here\s+)?with|i\s+am\s+(?:here\s+)?with|i\s+work\s+(?:for|with)|"
-    r"i\s*'?\s*a?m\s+(?:the\s+|a\s+)?(?:president|vice\s+president|director|executive\s+director|chair|chairman|"
-    r"chairwoman|chairperson|founder|co-founder|organizer|coordinator|member|board\s+member|treasurer|secretary)\s+of))"
+    r"i\s*'?\s*a?m\s+(?:here\s+)?(?:with|at)|i\s+am\s+(?:here\s+)?(?:with|at)|i\s+work\s+(?:for|with)|"
+    r"i\s*'?\s*a?m\s+(?:the\s+|a\s+)?(?:co-?owner|owner|ceo|cfo|coo|chief\s+executive|partner|managing\s+partner|"
+    r"general\s+manager|manager|president|vice\s+president|director|executive\s+director|chair|chairman|"
+    r"chairwoman|chairperson|founder|co-founder|organizer|coordinator|member|board\s+member|treasurer|secretary|"
+    r"attorney|counsel|lawyer|engineer|architect|consultant|spokesperson|spokesman|spokeswoman|representative|"
+    r"agent|broker|developer)\s+(?:of|for|with|at)))"
     r"\s+(?:(?i:the|our)\s+)?" + _NAME
 )
 # What "on behalf of" may be followed by that is not a group.
@@ -205,7 +217,53 @@ _NOT_GROUP_WORDS = frozenset(
         "council",
     ]
 )
-_TRIM_TAIL = frozenset(["of", "for", "the", "and", "on", "&"])
+_GENERIC_OWNED_WORDS = frozenset(
+    [
+        "property",
+        "land",
+        "home",
+        "homes",
+        "house",
+        "houses",
+        "business",
+        "businesses",
+        "company",
+        "companies",
+        "shop",
+        "store",
+        "restaurant",
+        "bar",
+        "cafe",
+        "farm",
+        "salon",
+        "firm",
+        "practice",
+        "clinic",
+        "hotel",
+        "motel",
+        "lot",
+        "parcel",
+        "building",
+        "unit",
+        "condo",
+        "apartment",
+        "car",
+        "truck",
+        "vehicle",
+        "two",
+        "three",
+        "several",
+        "both",
+        "multiple",
+        "many",
+        "some",
+        "one",
+        "it",
+        "here",
+        "there",
+    ]
+)
+_TRIM_TAIL = frozenset(["of", "for", "the", "and", "&", "i", "we", "they", "he", "she", "it", "my", "our"])
 
 # Sensitive self-statements: recorded only as ``other``, with no detail (AGENTS.md "Privacy and data ethics").
 _SENSITIVE_RE = re.compile(
@@ -229,14 +287,21 @@ def _clean_group(name: str) -> str | None:
     words = name.split()
     while words and words[-1].lower() in _TRIM_TAIL:
         words.pop()
-    words = [w.rstrip(".,") for w in words]
+    words = [w.rstrip(".,;:") for w in words]
+    words = [w for w in words if w]
     if not words or words[0].lower() in _NOT_GROUP:
         return None
     if not words[0][:1].isupper():
         return None
-    if len(words) == 1 and (len(words[0]) < 3 or words[0].lower() in _NOT_GROUP_WORDS):
+    if len(words) == 1 and (
+        len(words[0]) < 3
+        or words[0].lower() in _NOT_GROUP_WORDS
+        or words[0].lower() in _GENERIC_OWNED_WORDS
+    ):
         return None
     if words[0].lower() in _NOT_GROUP_WORDS:
+        return None
+    if words[0].lower() in _GENERIC_OWNED_WORDS:
         return None
     return " ".join(words)
 
@@ -256,13 +321,27 @@ def capacities_in_text(text: str) -> list[Capacity]:
         if rx.search(text):
             add(Capacity(cap, rule))
     claimed = {c.capacity for c in found}
+    owned_names: set[str] = set()
+    for m in _OWNER_OF_NAMED_RE.finditer(text):
+        name = _clean_group(m.group("name"))
+        if not name:
+            continue
+        owned_names.add(name.lower())
+        add(Capacity("business_owner", "self:owner_of_named", name))
     for m in _GROUP_RE.finditer(text):
         name = _clean_group(m.group("name"))
         if not name:
             continue
+        if name.lower() in owned_names:
+            continue
         if claimed & {"applicant", "developer"} and name.lower() in _NOT_GROUP_WORDS:
             continue
-        add(Capacity("advocacy_group", "rep:group", name))
+        if "developer" in claimed and "applicant" not in claimed:
+            add(Capacity("developer", "rep:developer_org", name))
+        elif "applicant" in claimed:
+            add(Capacity("applicant", "rep:applicant_org", name))
+        else:
+            add(Capacity("advocacy_group", "rep:group", name))
     if not found and _SENSITIVE_RE.search(text):
         add(Capacity("other", "self:sensitive"))
     return found

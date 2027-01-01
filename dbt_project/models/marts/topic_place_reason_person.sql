@@ -68,7 +68,11 @@ select
     p.evidence_quote_served::text                                   as quote,
     p.moral_evaluation::text                                        as moral_evaluation,
     p.cause::text                                                   as cause,
-    c.decision_context::text                                        as decision_context
+    c.decision_context::text                                        as decision_context,
+    p.person_id::text                                               as person_id,
+    p.representing_organization::text                               as representing_organization,
+    p.representative_role::text                                     as representative_role,
+    p.master_org_id::text                                           as master_org_id
 from one_per_speaker as p
 join card as c
     on c.proposition_slug = p.proposition_slug and c.place_level = p.place_level and c.place_key = p.place_key

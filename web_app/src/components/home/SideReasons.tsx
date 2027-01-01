@@ -7,7 +7,45 @@ function PeopleList({ people }: { people: ReasonLine['people'] }) {
     <ul className="m-0 mt-1 list-none space-y-1 p-0">
       {people.map((p) => (
         <li key={p.key} data-reason-person="">
-          <span className="font-medium text-stone-800">{p.name}</span>
+          {p.personHref ? (
+            <a
+              className="font-medium text-teal-800 underline hover:text-teal-950"
+              href={p.personHref}
+              data-reason-person-link=""
+            >
+              {p.name}
+            </a>
+          ) : p.role === 'applicant' && p.organizationHref ? (
+            <a
+              className="font-medium text-teal-800 underline hover:text-teal-950"
+              href={p.organizationHref}
+              data-reason-org-link=""
+            >
+              {p.name}
+            </a>
+          ) : (
+            <span className="font-medium text-stone-800">{p.name}</span>
+          )}
+          {p.role === 'applicant' && p.organization && p.organizationRole ? (
+            <span className="text-stone-600"> ({p.organizationRole})</span>
+          ) : null}
+          {p.role === 'resident' && p.organization ? (
+            <span className="text-stone-600">
+              {' · '}
+              {p.organizationHref ? (
+                <a
+                  className="underline hover:text-stone-900"
+                  href={p.organizationHref}
+                  data-reason-org-link=""
+                >
+                  {p.organization}
+                </a>
+              ) : (
+                <span>{p.organization}</span>
+              )}
+              {p.organizationRole ? ` (${p.organizationRole})` : null}
+            </span>
+          ) : null}
           {p.place ? <span className="text-stone-600"> · {p.place}</span> : null}
           {p.quote ? (
             <q className="block line-clamp-3" title={p.quote}>

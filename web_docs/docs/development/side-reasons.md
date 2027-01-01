@@ -34,10 +34,10 @@ There is one reason list for the whole site. The meeting digest (#3556) uses the
 | seed `reason_family` | one row per family | `family_slug` | 12 cross-topic families (cost and taxes, health and safety, privacy and rights, process and transparency, ...), each linked to a Boydstun frame in `policy_frame` |
 | seed `question_reason` → `topic_question_reason` | one row per question, side and reason | `reason_id` = `<proposition_slug>:<side>:<reason_slug>` | the label (six words or fewer, neutral wording), include and exclude rules, an example quote, display order, `list_version`, `added_on`, `retired_on`, `replaced_by_id` |
 | `bronze.bronze_meeting_side_reason` | one row per tagging of a side | (`meeting_reading_side_id`, `classifier_version`, `list_version`, `tagged_at`) | the classifier's checked answer as `tag` jsonb, cost and source file |
-| `meeting_reading_side_reason` | one row per side and rank (at most 2) | (`meeting_reading_side_id`, `reason_rank`) | `reason_kind` (reason, other, no_reason_given, off_topic), `reason_id`, `evidence_quote` (gold only), `evidence_quote_served`, `evidence_start_seconds`, `speaker_check`, and (#3595) the side's `cause` and `moral_evaluation` |
-| `intermediate.int_topic_place_reason_speaker` (view) | one row per side, rank and map level | (`meeting_reading_side_id`, `reason_rank`, `place_level`) | each tag placed nationally, in its state and its county, with voice, `reason_key`, and `decision_context` (#5982: `'vote'` vs `'discussion'`), shared by the two tables below |
+| `meeting_reading_side_reason` | one row per side and rank (at most 2) | (`meeting_reading_side_id`, `reason_rank`) | `reason_kind` (reason, other, no_reason_given, off_topic), `reason_id`, `evidence_quote` (gold only), `evidence_quote_served`, `evidence_start_seconds`, `speaker_check`, (#3595) the side's `cause` and `moral_evaluation`, and (#6027) verified `representing_organization`, `representative_role`, `org_evidence_quote` (gold only), `org_evidence_quote_served`, and deterministic `master_org_id` |
+| `intermediate.int_topic_place_reason_speaker` (view) | one row per side, rank and map level | (`meeting_reading_side_id`, `reason_rank`, `place_level`) | each tag placed nationally, in its state and its county, with voice, `reason_key`, `decision_context` (#5982: `'vote'` vs `'discussion'`), (#6027) unique roster-confirmed official `person_id`, and non-official `representing_organization`, `representative_role`, `master_org_id` (from side reasons or `meeting_speaker_capacity`), shared by the two tables below |
 | `topic_place_reason` | one row per question, place, `decision_context`, side, voice and reason (one card) | md5 of those | distinct speakers and meetings, one example quote with its speaker and video; (#3595) the card's `moral_evaluation` and `cause`, `card_side_id`, `policy_frame_id`, `everyday_frame`; (#5982) `decision_context` |
-| `topic_place_reason_person` (#3595) | one row per card, meeting and speaker | md5(`topic_place_reason_id`, `video_id`, `speaker_label`) | the people behind a card: `person_rank`, `speaker_display` ("First L." or null), place, their own served quote and second, their own cause and moral evaluation, and (#5982) `decision_context` |
+| `topic_place_reason_person` (#3595) | one row per card, meeting and speaker | md5(`topic_place_reason_id`, `video_id`, `speaker_label`) | the people behind a card: `person_rank`, `speaker_display` ("First L." or null), place, their own served quote and second, their own cause and moral evaluation, (#5982) `decision_context`, and (#6027) unique roster-confirmed official `person_id` plus stated non-official `representing_organization`, `representative_role`, and `master_org_id` |
 
 Foreign keys: `topic_question_reason.proposition_slug` → `topic_question` (now unique), `family_slug` →
 `reason_family`, `replaced_by_id` → `topic_question_reason` (added by a post-hook, because a self reference in a dbt
@@ -60,7 +60,7 @@ old `argument_reason.csv` is no longer read and its seed is disabled.
 
 ## Tagging
 
-`python -m llm.claude.side_reasons` (`packages/llm/src/llm/claude/side_reasons.py`, `side-reasons-v2` since #3595,
+`python -m llm.claude.side_reasons` (`packages/llm/src/llm/claude/side_reasons.py`, `side-reasons-v3` since #6027,
 Haiku `claude-haiku-5-5`):
 
 - reads the public and official side rows of `public.meeting_reading_side` (`--speaker-groups`, default `public,official`, #5967) and that speaker's stored turns in
@@ -75,7 +75,15 @@ Haiku `claude-haiku-5-5`):
   null when the speaker gave none. Both are kept only when the main reason's evidence quote passed the word-for-word
   check; otherwise both are dropped and logged. One holding a bracket (a `[name]` mark) is dropped. dbt keeps them only
   when that rank 1 quote is also served;
-- writes `data/cache/side_reasons/side-reasons-v2-<stamp>.jsonl`, skips sides already tagged with this classifier and
+- (#6027) in the same call asks for `representing_organization`, `representative_role`, and `org_evidence_quote` ONLY
+  when the speaker explicitly states on the record they own, operate, represent, or speak on behalf of a specific named
+  business (including local businesses such as shops, restaurants, contractors, and local developers), company, vendor,
+  chamber of commerce, law firm, nonprofit, or organization. Strictly null for private residents speaking for themselves
+  and for sitting officials speaking for the government. Every `org_evidence_quote` is verified verbatim against the
+  speaker's turns and checked against `[name]` redactions and `api.content_safety.is_unsafe_speech`. dbt matches
+  `representing_organization` deterministically to `mdm_organization` (unique same-state match, else unique national
+  match) while keeping the stated local business name even when not yet in `mdm_organization`.
+- writes `data/cache/side_reasons/side-reasons-v3-<stamp>.jsonl`, skips sides already tagged with this classifier and
   list version, and stops (exit 2) before the next call would pass `--cap-usd`, reserving the worst case for calls in
   flight;
 - `--dry-run` sends nothing: it counts tokens with the free `count_tokens` call and prints the expected and worst-case
@@ -130,7 +138,8 @@ alone are left out of the gate and reported, because the speech often gives the 
 - `other_reason_speakers` `{for, against}`: residents whose reason isn't on the list yet (added 14 December 2026);
 - `reason_list_version`: null when the question has no list or no tags yet, and the UI then shows nothing;
 - (#3595) on each reason: `moral_evaluation`, `cause`, `everyday_frame`, `people_count` and `people[]` (`display`,
-  `role`, `place`, `quote`, `video_id`, `video_url`, `start_seconds`; at most 12, the card's own speaker first);
+  `role`, `place`, `quote`, `video_id`, `video_url`, `start_seconds`, and (#6027) nullable `person_id`,
+  `representing_organization`, `representative_role`, `master_org_id`; at most 12, the card's own speaker first);
 - (#3595) `problem_statement`: the topic's problem statement, or null.
 
 A serving copy published before #3595 still serves the reasons, without the card fields.
@@ -169,8 +178,13 @@ cards (#3595, the owner's screenshot of 14 December 2026):
 - Residents show as "First L." ("A resident" when no name was heard); the applicant shows as "The applicant", never by
   name; officials are never counted as residents — sitting officials appear on their own official cards in their public
   role (#5967), and public sides whose check is `official_or_staff` are left out of resident counts.
-- `CLASSIFIER_VERSION` stays `side-reasons-v2` (#5967) because the prompt sent for `public` speakers and the JSON schema
-  are unchanged, so already-tagged public sides are never re-billed when adding `official` sides.
+- `CLASSIFIER_VERSION` moved from `side-reasons-v2` to `side-reasons-v3` (#6027) because the prompt and JSON schema
+  now capture on-the-record `representing_organization`, `representative_role`, and `org_evidence_quote`.
+- Uniquely roster-confirmed officials link to `/person/<person_id>` (#6027); non-officials never carry `person_id`.
+- Private residents speaking for themselves never have an employer or workplace inferred. An organization is attached
+  only from a speaker's own on-the-record statement backed by a served verbatim quote (or `capacity-v2` first-person
+  turn rule). Stated local business names are preserved even when unmatched in `mdm_organization`, and link to
+  `/organizations/<master_org_id>` only on a unique deterministic match.
 - A card's moral judgment and cause are a model's plain-words summary of one speaker, written in their direction and
   kept only beside a quote checked word for word; every person listed under a card has their own checked quote.
 - The classifier tags what was said. It never infers a speaker's traits, motives or identity, and the prompt says so.

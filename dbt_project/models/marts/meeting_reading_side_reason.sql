@@ -49,7 +49,8 @@ checked as (
         r.reason_id                                                     as listed_reason_id,
         r.family_slug,
         tt.text                                                         as turn_text,
-        tt.start_seconds                                                as turn_start_seconds
+        tt.start_seconds                                                as turn_start_seconds,
+        ot.text                                                         as org_turn_text
     from tag as t
     join side as s
         on s.meeting_reading_side_id = t.meeting_reading_side_id
@@ -57,6 +58,7 @@ checked as (
     left join {{ ref('topic_question_reason') }} as r
         on r.reason_id = t.reason_id and r.proposition_slug = t.proposition_slug and r.side = t.side
     left join turn as tt on tt.video_id = t.video_id and tt.turn_id = t.evidence_turn_id
+    left join turn as ot on ot.video_id = t.video_id and ot.turn_id = t.org_evidence_turn_id
 ),
 
 served as (
@@ -67,16 +69,79 @@ served as (
              and strpos(c.turn_text, c.evidence_quote) > 0
              and c.evidence_quote not like '%[name]%'
             then c.evidence_quote
-        end) as quote_served
+        end) as quote_served,
+        (case
+            when c.org_evidence_quote is not null and c.org_turn_text is not null
+             and strpos(c.org_turn_text, c.org_evidence_quote) > 0
+             and c.org_evidence_quote not like '%[name]%'
+             and c.speaker_check <> 'official_or_staff'
+            then c.org_evidence_quote
+        end) as org_quote_served
     from checked as c
+),
+
+org_kept as (
+    select
+        s.*,
+        (case
+            when s.org_quote_served is not null
+             and s.representing_organization is not null
+             and s.representing_organization not like '%[%'
+             and s.speaker_check <> 'official_or_staff'
+            then left(s.representing_organization, 120)
+        end) as org_name_kept,
+        (case
+            when s.org_quote_served is not null
+             and s.representing_organization is not null
+             and s.representing_organization not like '%[%'
+             and s.speaker_check <> 'official_or_staff'
+            then s.representative_role
+        end) as org_role_kept
+    from served as s
+),
+
+org_norm as (
+    select o.*, {{ normalize_org_name('o.org_name_kept') }} as org_name_norm
+    from org_kept as o
+),
+
+distinct_org_norms as (
+    select distinct org_name_norm
+    from org_norm
+    where org_name_norm is not null
+),
+
+mdm_scoped as (
+    select m.master_org_id, m.org_name_norm, m.state_code
+    from {{ ref('mdm_organization') }} as m
+    join distinct_org_norms as d on d.org_name_norm = m.org_name_norm
+),
+
+org_by_state as (
+    select org_name_norm, state_code, min(master_org_id) as master_org_id, count(*) as n
+    from mdm_scoped
+    where state_code is not null
+    group by org_name_norm, state_code
+),
+
+org_national as (
+    select org_name_norm, min(master_org_id) as master_org_id, count(*) as n
+    from mdm_scoped
+    group by org_name_norm
 ),
 
 framed as (
     select
         s.*,
         bool_or(s.reason_rank = 1 and s.reason_kind in ('reason', 'other') and s.quote_served is not null)
-            over (partition by s.meeting_reading_side_id) as frame_evidence_served
-    from served as s
+            over (partition by s.meeting_reading_side_id) as frame_evidence_served,
+        coalesce(
+            case when obs.n = 1 then obs.master_org_id end,
+            case when onat.n = 1 then onat.master_org_id end
+        ) as matched_master_org_id
+    from org_norm as s
+    left join org_by_state as obs on obs.org_name_norm = s.org_name_norm and obs.state_code = s.state_code
+    left join org_national as onat on onat.org_name_norm = s.org_name_norm
 )
 
 select
@@ -112,5 +177,10 @@ select
     end)::text                                                              as cause,
     (case
         when c.frame_evidence_served and c.moral_evaluation not like '%[%' then left(c.moral_evaluation, 240)
-    end)::text                                                              as moral_evaluation
+    end)::text                                                              as moral_evaluation,
+    c.org_name_kept::text                                                   as representing_organization,
+    c.org_role_kept::text                                                   as representative_role,
+    c.org_evidence_quote::text                                              as org_evidence_quote,
+    c.org_quote_served::text                                                as org_evidence_quote_served,
+    c.matched_master_org_id::text                                           as master_org_id
 from framed as c

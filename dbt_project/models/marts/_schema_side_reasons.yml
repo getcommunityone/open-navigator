@@ -257,6 +257,21 @@ models:
       - name: moral_evaluation
         description: "Step 3 of a frame (#3595): the speaker's judgment in one short plain sentence, in their direction. Side-level; null on the same terms as cause."
         data_type: text
+      - name: representing_organization
+        description: "Stated business (including local business), company, or organization the speaker explicitly owns or speaks on behalf of (#6027); null unless org_evidence_quote_served is set."
+        data_type: text
+      - name: representative_role
+        description: "Short stated role for representing_organization (owner, attorney, representative, etc.)."
+        data_type: text
+      - name: org_evidence_quote
+        description: "Verbatim quote proving representing_organization (gold only)."
+        data_type: text
+      - name: org_evidence_quote_served
+        description: "org_evidence_quote when word for word in the served turn text with no [name] redaction; else null."
+        data_type: text
+      - name: master_org_id
+        description: "Deterministic mdm_organization match (unique same-state match, else unique national match); null if unmatched or ambiguous."
+        data_type: text
 
   - name: topic_place_reason
     description: >
@@ -513,3 +528,15 @@ models:
           - not_null
           - accepted_values:
               values: ['vote', 'discussion']
+      - name: person_id
+        description: "Unique roster-confirmed sitting official id (person_government.person_id) for /person/<id>; null unless uniquely matched official (#6027)."
+        data_type: text
+      - name: representing_organization
+        description: "Stated business (including local business), company, or organization the speaker explicitly owns or speaks on behalf of (#6027); null for officials and private residents speaking for themselves."
+        data_type: text
+      - name: representative_role
+        description: "Short stated role for representing_organization (owner, attorney, representative, etc.)."
+        data_type: text
+      - name: master_org_id
+        description: "Deterministic mdm_organization match for /organizations/<master_org_id>; null if unmatched (stated local business name is still preserved)."
+        data_type: text

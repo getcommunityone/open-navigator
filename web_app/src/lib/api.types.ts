@@ -21657,6 +21657,16 @@ export interface components {
              */
             display?: string | null;
             /**
+             * Master Org Id
+             * @description Deterministic mdm_organization.master_org_id match for /organizations/{master_org_id}; null if not uniquely matched.
+             */
+            master_org_id?: string | null;
+            /**
+             * Person Id
+             * @description Unique roster-confirmed sitting official ID for /person/{person_id}; null unless uniquely matched official (#6027).
+             */
+            person_id?: string | null;
+            /**
              * Place
              * @description The government whose meeting it was.
              */
@@ -21666,6 +21676,16 @@ export interface components {
              * @description Their own words, checked word for word, or null.
              */
             quote?: string | null;
+            /**
+             * Representative Role
+             * @description Short stated role for representing_organization (e.g. owner, attorney, representative).
+             */
+            representative_role?: string | null;
+            /**
+             * Representing Organization
+             * @description Business, local business, company, or organization the speaker explicitly stated on the record they own or speak on behalf of (#6027).
+             */
+            representing_organization?: string | null;
             /**
              * Role
              * @description resident, applicant (the applicant, developer or someone speaking for them), or official (sitting official in their public role, #5967).
