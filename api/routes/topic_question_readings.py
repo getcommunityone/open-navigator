@@ -207,22 +207,6 @@ class ReadReason(BaseModel):
     video_id: str | None = None
     video_url: str | None = None
     start_seconds: int | None = None
-    person_id: str | None = Field(
-        None,
-        description="Unique roster-confirmed sitting official ID for /person/{person_id}; null unless uniquely matched official (#6027).",
-    )
-    representing_organization: str | None = Field(
-        None,
-        description="Business, local business, company, or organization the speaker explicitly stated on the record they own or speak on behalf of (#6027).",
-    )
-    representative_role: str | None = Field(
-        None,
-        description="Short stated role for representing_organization (e.g. owner, attorney, representative).",
-    )
-    master_org_id: str | None = Field(
-        None,
-        description="Deterministic mdm_organization.master_org_id match for /organizations/{master_org_id}; null if not uniquely matched.",
-    )
     moral_evaluation: str | None = Field(
         None,
         description="The card's text (#3595): the group's moral judgment in one plain sentence, in the speakers' direction; null when none is served.",

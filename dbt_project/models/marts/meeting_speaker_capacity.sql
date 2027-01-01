@@ -10,8 +10,9 @@
         speaker's turns and student turns have no row.
       * speaker_capacity is only the allowed list (accepted_values test), so no sensitive trait (health, religion, race,
         immigration status ...) can be served. `parent` keeps nothing about the child or the school.
-      * speaker_org_name is kept only for business_owner, nonprofit and advocacy_group: an organization a speaker
-        represents is public. For every other capacity it is null. No text, no name of a private person is here.
+      * speaker_org_name is kept for business_owner, nonprofit, advocacy_group, applicant and developer: an organization
+        a speaker represents is public. For every other capacity it is null. Bracketed redactions are excluded. No text,
+        no name of a private person is here.
 
     Nonprofit match: the library says advocacy_group for a named group. Here it becomes `nonprofit` when the group's name,
     normalized with normalize_org_name (lower case, no punctuation, no "the" or Inc/LLC ...), equals the normalized name of
@@ -48,6 +49,8 @@ served as (
 named as (
     select s.*,
            case when s.speaker_capacity in ('business_owner', 'nonprofit', 'advocacy_group', 'applicant', 'developer')
+                 and s.speaker_org_name not like '%[%'
+                 and s.speaker_org_name not like '%]%'
                 then s.speaker_org_name end as org_name_kept
     from served as s
 ),
@@ -95,29 +98,18 @@ org_by_state as (
     group by o.org_name_norm, o.state_code
 ),
 
-org_national as (
-    select
-        o.org_name_norm,
-        min(o.master_org_id) as master_org_id,
-        count(*)             as n
-    from mdm_scoped as o
-    group by o.org_name_norm
-),
-
 matched as (
     select
         x.*,
         coalesce(
             case when n.n = 1 then n.master_org_id end,
-            case when obs.n = 1 then obs.master_org_id end,
-            case when onat.n = 1 then onat.master_org_id end
+            case when obs.n = 1 then obs.master_org_id end
         ) as matched_org_id,
         case when x.speaker_capacity = 'advocacy_group' and n.n = 1 then 'nonprofit'
              else x.speaker_capacity end           as final_capacity
     from named_norm as x
     left join irs_nonprofit as n on n.org_name_norm = x.org_norm
     left join org_by_state as obs on obs.org_name_norm = x.org_norm and obs.state_code = x.state_code
-    left join org_national as onat on onat.org_name_norm = x.org_norm
 ),
 
 one as (

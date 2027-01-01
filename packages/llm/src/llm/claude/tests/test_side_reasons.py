@@ -626,6 +626,16 @@ def test_representing_organization_verified_verbatim_and_safe() -> None:
             },
             turns,
         ),
+        (
+            {
+                "reasons": [{"kind": "no_reason_given"}],
+                "speaker_check": "applicant_or_agent",
+                "representing_organization": "Joe's Hardware",
+                "representative_role": "owner",
+                "org_evidence_quote": "I own Joe's Hardware and bullshit downtown",
+            },
+            [sr.Turn("T1", 1, "S2", "I own Joe's Hardware and bullshit downtown.", 10)],
+        ),
     ):
         res = sr.check_answer(bad_data, rl, bad_turns)
         assert res["representing_organization"] is None

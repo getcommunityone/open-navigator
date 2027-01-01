@@ -356,13 +356,13 @@ def _short(text: Any, max_words: int) -> str | None:
 
 
 def _is_unsafe(text: str) -> bool:
-    """Exclude unsafe/explicit third-party text (#4997)."""
+    """Exclude unsafe/explicit third-party text (#4997). Fails closed if safety module is unavailable."""
     try:
         from api.content_safety import is_unsafe_speech
 
         return bool(is_unsafe_speech(text))
     except ImportError:
-        return False
+        return True
 
 
 def _clean_org_name(value: Any) -> str | None:

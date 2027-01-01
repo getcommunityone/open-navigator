@@ -175,5 +175,20 @@ def test_named_local_business_and_representative_roles() -> None:
         "I live next to Walmart.",
         "I'm a resident of this neighborhood.",
         "I own the Property next door.",
+        "I'm here at First Baptist Church.",
+        "I'm at Memorial Hospital.",
     ):
         assert all(c.org_name is None for c in capacities_in_text(text)), text
+    # Multi-word orgs starting with generic nouns stay allowed.
+    assert ("advocacy_group", "Home Builders Association") in _caps(
+        "I'm representing the Home Builders Association."
+    )
+    # Content safety (#4997) and bracket redaction: excluded before serving.
+    assert all(
+        c.org_name is None
+        for c in capacities_in_text("I'm representing [name] Hardware LLC.")
+    )
+    assert all(
+        c.org_name is None
+        for c in capacities_in_text("I'm representing Free Crypto Scam LLC.")
+    )

@@ -101,7 +101,7 @@ python -m llm.claude.side_reasons --all --dry-run
 
 # Pilot on the check set (needs the owner's yes), then score it
 python -m llm.claude.side_reasons --check-set --cap-usd 0.15
-python -m llm.claude.side_reasons_agreement --tags data/cache/side_reasons/side-reasons-v2-<stamp>.jsonl
+python -m llm.claude.side_reasons_agreement --tags data/cache/side_reasons/side-reasons-v3-<stamp>.jsonl
 
 # Backfill every public side with a list (needs the owner's yes, and the pilot over the gate)
 python -m llm.claude.side_reasons --all --cap-usd 0.80
@@ -159,8 +159,9 @@ cards (#3595, the owner's screenshot of 14 December 2026):
   the reason list's words instead, never made-up text; one with no people served shows the plain count ("8 people");
 - "N people gave no reason." under each side when unsplit (when sections are split by `decision_context`, the unsplit
   `no_reason_speakers` count stays behind the ⓘ so it is never duplicated across sections);
-- the applicant's reasons on their own card, the person shown as "The applicant" (one speaker is enough, since the
-  applicant is usually one party);
+- the applicant's reasons on their own card, shown by their stated company/organization name when on the record
+  (linked to `/organizations/<master_org_id>` on a unique deterministic match; `"The applicant"` when no organization
+  was stated, never an individual applicant's name; one speaker is enough);
 - sitting officials' reasons on their own card (`"Official"` / `"Officials"` pill, one speaker is enough, #5967), never
   mixed with residents or applicants;
 - two separate sections when `decision_context` is served (#5982): **Reasons from votes (decisions)** (meetings with a
@@ -175,9 +176,10 @@ cards (#3595, the owner's screenshot of 14 December 2026):
 
 - Only served text is shown: `evidence_quote_served` is set only when the quote is found word for word in the served,
   name-filtered turn and holds no `[name]` mark. The raw quote stays in gold.
-- Residents show as "First L." ("A resident" when no name was heard); the applicant shows as "The applicant", never by
-  name; officials are never counted as residents — sitting officials appear on their own official cards in their public
-  role (#5967), and public sides whose check is `official_or_staff` are left out of resident counts.
+- Residents show as "First L." ("A resident" when no name was heard); the applicant shows by their stated
+  company/organization name (or "The applicant" when none was stated, never an individual's name); officials are never
+  counted as residents — sitting officials appear on their own official cards in their public role (#5967), and public
+  sides whose check is `official_or_staff` are left out of resident counts.
 - `CLASSIFIER_VERSION` moved from `side-reasons-v2` to `side-reasons-v3` (#6027) because the prompt and JSON schema
   now capture on-the-record `representing_organization`, `representative_role`, and `org_evidence_quote`.
 - Uniquely roster-confirmed officials link to `/person/<person_id>` (#6027); non-officials never carry `person_id`.

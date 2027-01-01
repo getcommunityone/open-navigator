@@ -34,7 +34,7 @@ with tag as (
 ),
 
 side as (
-    select meeting_reading_side_id, video_id, proposition_slug, side, state_code
+    select meeting_reading_side_id, video_id, proposition_slug, side, state_code, speaker_group
     from {{ ref('meeting_reading_side') }}
 ),
 
@@ -46,6 +46,7 @@ checked as (
     select
         t.*,
         s.state_code,
+        s.speaker_group,
         r.reason_id                                                     as listed_reason_id,
         r.family_slug,
         tt.text                                                         as turn_text,
@@ -75,6 +76,7 @@ served as (
              and strpos(c.org_turn_text, c.org_evidence_quote) > 0
              and c.org_evidence_quote not like '%[name]%'
              and c.speaker_check <> 'official_or_staff'
+             and c.speaker_group <> 'official'
             then c.org_evidence_quote
         end) as org_quote_served
     from checked as c
@@ -88,6 +90,7 @@ org_kept as (
              and s.representing_organization is not null
              and s.representing_organization not like '%[%'
              and s.speaker_check <> 'official_or_staff'
+             and s.speaker_group <> 'official'
             then left(s.representing_organization, 120)
         end) as org_name_kept,
         (case
@@ -95,6 +98,7 @@ org_kept as (
              and s.representing_organization is not null
              and s.representing_organization not like '%[%'
              and s.speaker_check <> 'official_or_staff'
+             and s.speaker_group <> 'official'
             then s.representative_role
         end) as org_role_kept
     from served as s
@@ -112,7 +116,7 @@ distinct_org_norms as (
 ),
 
 mdm_scoped as (
-    select m.master_org_id, m.org_name_norm, m.state_code
+    select m.master_org_id, m.org_name_norm, m.state_code, m.org_type, m.ein
     from {{ ref('mdm_organization') }} as m
     join distinct_org_norms as d on d.org_name_norm = m.org_name_norm
 ),
@@ -124,9 +128,10 @@ org_by_state as (
     group by org_name_norm, state_code
 ),
 
-org_national as (
+irs_nonprofit as (
     select org_name_norm, min(master_org_id) as master_org_id, count(*) as n
     from mdm_scoped
+    where org_type = 'nonprofit' and ein is not null
     group by org_name_norm
 ),
 
@@ -137,11 +142,11 @@ framed as (
             over (partition by s.meeting_reading_side_id) as frame_evidence_served,
         coalesce(
             case when obs.n = 1 then obs.master_org_id end,
-            case when onat.n = 1 then onat.master_org_id end
+            case when np.n = 1 then np.master_org_id end
         ) as matched_master_org_id
     from org_norm as s
     left join org_by_state as obs on obs.org_name_norm = s.org_name_norm and obs.state_code = s.state_code
-    left join org_national as onat on onat.org_name_norm = s.org_name_norm
+    left join irs_nonprofit as np on np.org_name_norm = s.org_name_norm
 )
 
 select

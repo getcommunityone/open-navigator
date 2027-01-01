@@ -177,7 +177,7 @@ _OWNER_OF_NAMED_RE = re.compile(
 )
 _GROUP_RE = re.compile(
     r"\b(?:(?i:on\s+behalf\s+of|speaking\s+for|i\s+represent|representing|"
-    r"i\s*'?\s*a?m\s+(?:here\s+)?(?:with|at)|i\s+am\s+(?:here\s+)?(?:with|at)|i\s+work\s+(?:for|with)|"
+    r"i\s*'?\s*a?m\s+(?:here\s+)?with|i\s+am\s+(?:here\s+)?with|i\s+work\s+(?:for|with)|"
     r"i\s*'?\s*a?m\s+(?:the\s+|a\s+)?(?:co-?owner|owner|ceo|cfo|coo|chief\s+executive|partner|managing\s+partner|"
     r"general\s+manager|manager|president|vice\s+president|director|executive\s+director|chair|chairman|"
     r"chairwoman|chairperson|founder|co-founder|organizer|coordinator|member|board\s+member|treasurer|secretary|"
@@ -283,7 +283,19 @@ class Capacity:
     org_name: str | None = None
 
 
+def _is_unsafe(text: str) -> bool:
+    """Exclude unsafe/explicit third-party text (#4997). Fails closed if safety module is unavailable."""
+    try:
+        from api.content_safety import is_unsafe_speech
+
+        return bool(is_unsafe_speech(text))
+    except ImportError:
+        return True
+
+
 def _clean_group(name: str) -> str | None:
+    if "[" in name or "]" in name:
+        return None
     words = name.split()
     while words and words[-1].lower() in _TRIM_TAIL:
         words.pop()
@@ -301,9 +313,10 @@ def _clean_group(name: str) -> str | None:
         return None
     if words[0].lower() in _NOT_GROUP_WORDS:
         return None
-    if words[0].lower() in _GENERIC_OWNED_WORDS:
+    cleaned = " ".join(words)
+    if _is_unsafe(cleaned):
         return None
-    return " ".join(words)
+    return cleaned
 
 
 def capacities_in_text(text: str) -> list[Capacity]:
