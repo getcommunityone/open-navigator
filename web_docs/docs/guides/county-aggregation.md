@@ -170,10 +170,12 @@ county = result.toJSON()[0]['address']['county']
 ### Legislative Activity by County
 
 ```python
+import os
+
 import pandas as pd
 from sqlalchemy import create_engine
 
-engine = create_engine('postgresql://postgres:password@localhost:5433/open_navigator')
+engine = create_engine(os.environ['NEON_DATABASE_URL_DEV'])
 
 # Aggregate bills by county (requires joining with sponsor locations)
 query = """
