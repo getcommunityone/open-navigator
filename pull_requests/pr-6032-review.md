@@ -5,8 +5,8 @@ title: "docs(erd): draw the links between areas, and call governments government
 author: jcbowyer
 reviewed_at: 2027-01-01
 reviewer: github-actions
-head_sha: 8c3086d63f7042251911b40a0c272753346a94cc
-verdict: request-changes
+head_sha: ca7c1b4db10a43268d7a797502d2f4906ae5f613
+verdict: approve-with-nits
 ---
 
 # PR Review: docs(erd): draw the links between areas, and call governments governments (#6025)
@@ -22,6 +22,7 @@ Automated review (#648) for PR #6032 on `docs/6025-erd-cross-area-links`. Heuris
 - `packages/erd/src/erd/dbt_model.py`
 - `packages/erd/src/erd/dictionary.py`
 - `packages/erd/tests/test_erd.py`
+- `pull_requests/pr-6032-review.md`
 - `web_docs/docs/data-sources/marts-erd.md`
 - `web_docs/static/img/erd/marts_bills_and_elections_entity.drawio`
 - `web_docs/static/img/erd/marts_bills_and_elections_entity.png`
@@ -57,27 +58,26 @@ Automated review (#648) for PR #6032 on `docs/6025-erd-cross-area-links`. Heuris
 - `web_docs/static/img/erd/marts_governments_full.png`
 - `web_docs/static/img/erd/marts_grants_and_public_money_entity.drawio`
 - `web_docs/static/img/erd/marts_grants_and_public_money_entity.png`
-- `web_docs/static/img/erd/marts_grants_and_public_money_full.drawio`
-- …and 41 more
+- …and 42 more
 
 ## CI Status
 
-See the PR checks on `8c3086d63f70`.
+See the PR checks on `ca7c1b4db10a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: **findings**
+- Secrets / credentials: clean (heuristic)
 - Fabricated data / personal / destructive: see findings
 
 ## Strengths
 
-- (blocked on scan findings below)
+- Automated scans found no secret/credential patterns in added lines.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-- Possible secret or credential pattern matched: `(?i)postgres(ql)?://[^:\s]+:[^@\s]+@…`
+None.
 
 ### 🟡 Should fix (Important)
 
@@ -89,4 +89,4 @@ None from automated heuristics.
 
 ## Verdict
 
-**request-changes**
+**approve-with-nits**
