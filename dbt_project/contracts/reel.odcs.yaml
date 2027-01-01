@@ -19,8 +19,8 @@ schema:
   name: reel
   physicalName: public.reel
   logicalType: object
-  description: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (the topic said 5 or more times in the clip, or 4 in 3 different phrases, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
-  dataGranularityDescription: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (the topic said 5 or more times in the clip, or 4 in 3 different phrases, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
+  description: 'One row per clip Reels can play: every decision_clip row, one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip, and owner-approved full-segment viral clips from curated_viral_reel_seed (#5959).'
+  dataGranularityDescription: 'One row per clip Reels can play: every decision_clip row, one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip, and owner-approved full-segment viral clips from curated_viral_reel_seed (#5959).'
   properties:
   - id: reel_id
     name: reel_id
@@ -46,7 +46,7 @@ schema:
     name: kind
     logicalType: string
     physicalType: text
-    description: '''decision'' (a row of decision_clip) or ''topic'' (the minute a topic is said most).'
+    description: '''decision'' (a row of decision_clip), ''topic'' (the minute a topic is said most), or ''viral'' (curated full-segment moment).'
     required: true
     quality:
     - type: library
@@ -60,6 +60,7 @@ schema:
         validValues:
         - decision
         - topic
+        - viral
       mustBe: 0
       dimension: conformity
       severity: error
@@ -103,7 +104,7 @@ schema:
     name: player
     logicalType: string
     physicalType: text
-    description: 'How Reels plays the clip: ''youtube'' (YouTube embed) or ''file'' (HTML5 video for Open Publica MP4s).'
+    description: 'How Reels plays the clip: ''youtube'' (YouTube embed), ''file'' (HTML5 video for Open Publica MP4s), or ''vimeo'' (Vimeo embed).'
     required: true
     quality:
     - type: library
@@ -117,6 +118,7 @@ schema:
         validValues:
         - youtube
         - file
+        - vimeo
       mustBe: 0
       dimension: conformity
       severity: error
@@ -124,7 +126,7 @@ schema:
     name: media_url
     logicalType: string
     physicalType: text
-    description: Direct http(s) video URL for 'file' clips (meeting_openpublica.video_url); null for 'youtube' clips.
+    description: Direct http(s) video URL for 'file' or 'vimeo' clips; null for 'youtube' clips.
   - id: window_start_seconds
     name: window_start_seconds
     logicalType: number
@@ -202,7 +204,27 @@ schema:
     name: matched_phrases
     logicalType: array
     physicalType: text[]
-    description: The phrases of ours that are said in the clip; null on a decision clip.
+    description: The phrases of ours that are said in the clip; null on a decision or viral clip.
+  - id: viral_category
+    name: viral_category
+    logicalType: string
+    physicalType: text
+    description: Discovery category slug for kind='viral' clips; null on decision and topic clips.
+  - id: viral_view_count
+    name: viral_view_count
+    logicalType: integer
+    physicalType: bigint
+    description: Reported view count on the linked viral post when verified; null otherwise.
+  - id: viral_source_url
+    name: viral_source_url
+    logicalType: string
+    physicalType: text
+    description: URL of the viral post or coverage backing the view count; null otherwise.
+  - id: viral_checked_date
+    name: viral_checked_date
+    logicalType: date
+    physicalType: date
+    description: Date the reported view count and segment were checked; null otherwise.
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string

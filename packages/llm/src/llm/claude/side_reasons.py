@@ -48,6 +48,8 @@ from typing import Any
 from loguru import logger
 
 #: v2 (#3595) adds cause and moral_evaluation; a side tagged under v1 is tagged again under v2, never twice under v2.
+#: #5967 intentionally keeps v2: build_user() is byte-identical for speaker_group='public' and the JSON schema is unchanged,
+#: so already-tagged public sides are never re-billed when adding speaker_group='official'.
 CLASSIFIER_VERSION = "side-reasons-v2"
 DEFAULT_MODEL = "claude-haiku-5-5"
 #: Output cap per call, thinking included; the cost cap reserves it, so the estimate is an upper bound.
@@ -154,6 +156,7 @@ class Side:
     quote: str | None
     question_label: str
     side_label: str
+    speaker_group: str = "public"
 
 
 def speech_window(
@@ -210,7 +213,7 @@ def build_system(
         return "\n".join(lines)
 
     lists_text = "\n\n".join(block(rl) for rl in lists)
-    return f"""You tag WHY a member of the public took a side at a local government meeting. The question is whether to
+    return f"""You tag WHY a speaker (a member of the public or a local official) took a side at a local government meeting. The question is whether to
 {question_label}. "for" means {for_label}; "against" means {against_label}.
 
 You get the side the speaker already took (do not change it), the short quote that showed it, and the speaker's own turns
@@ -255,7 +258,8 @@ def build_system_blocks(system: str) -> list[dict[str, Any]]:
 def build_user(side: Side, window: Sequence[Turn]) -> str:
     turns = "\n".join(f"[{t.turn_id}] {t.text}" for t in window if t.text)
     quote = side.quote or "(the quote is held back for privacy)"
-    return f'Side taken: {side.side} ({side.side_label})\nQuote that showed it: "{quote}"\n\nThe speaker\'s turns:\n{turns}'
+    group = f"Speaker group: {side.speaker_group}\n" if side.speaker_group != "public" else ""
+    return f'{group}Side taken: {side.side} ({side.side_label})\nQuote that showed it: "{quote}"\n\nThe speaker\'s turns:\n{turns}'
 
 
 # --- Checking the answer -----------------------------------------------------------------------------------------
@@ -463,10 +467,10 @@ def tag_row(
 
 _SIDES_SQL = """
     SELECT s.meeting_reading_side_id, s.video_id, s.proposition_slug, s.side, s.turn_id, s.speaker_label,
-           s.quote_served, q.label, q.for_label, q.against_label
+           s.quote_served, q.label, q.for_label, q.against_label, s.speaker_group
     FROM public.meeting_reading_side s
     JOIN public.topic_question q ON q.proposition_slug = s.proposition_slug
-    WHERE s.speaker_group = 'public' AND s.side IN ('for', 'against')
+    WHERE s.speaker_group = ANY(%(groups)s::text[]) AND s.side IN ('for', 'against')
       AND (%(questions)s::text[] IS NULL OR s.proposition_slug = ANY(%(questions)s::text[]))
       AND (%(ids)s::text[] IS NULL OR s.meeting_reading_side_id = ANY(%(ids)s::text[]))
     ORDER BY s.proposition_slug, s.video_id, s.start_seconds NULLS LAST, s.meeting_reading_side_id
@@ -487,9 +491,12 @@ def database_url(explicit: str | None = None) -> str:
 
 
 def load_sides(
-    url: str, questions: Sequence[str] | None, side_ids: Sequence[str] | None
+    url: str,
+    questions: Sequence[str] | None,
+    side_ids: Sequence[str] | None,
+    speaker_groups: Sequence[str] = ("public", "official"),
 ) -> tuple[list[Side], dict[str, list[Turn]]]:
-    """The public for/against sides asked for, and every served turn of their meetings."""
+    """The for/against sides asked for, and every served turn of their meetings."""
     import psycopg2
 
     conn = psycopg2.connect(url)
@@ -498,6 +505,7 @@ def load_sides(
             cur.execute(
                 _SIDES_SQL,
                 {
+                    "groups": list(speaker_groups),
                     "questions": list(questions) if questions else None,
                     "ids": list(side_ids) if side_ids else None,
                 },
@@ -513,6 +521,7 @@ def load_sides(
                     quote=r[6],
                     question_label=r[7],
                     side_label=(r[8] if r[3] == "for" else r[9]) or r[3],
+                    speaker_group=r[10] or "public",
                 )
                 for r in cur.fetchall()
             ]
@@ -777,7 +786,8 @@ def run(
     questions = None if (ns.all or ns.check_set) else ns.question
     if data is None:
         url = database_url(ns.database_url)
-        sides, turns = load_sides(url, questions, side_ids)
+        groups = [g.strip() for g in str(getattr(ns, "speaker_groups", "public,official")).split(",") if g.strip()]
+        sides, turns = load_sides(url, questions, side_ids, speaker_groups=groups or ("public", "official"))
         labels = question_labels(url)
     else:
         sides, turns, labels = data
@@ -911,6 +921,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="count tokens and print the estimate; send nothing",
     )
     ap.add_argument("--limit", type=int, default=0, help="at most this many sides")
+    ap.add_argument(
+        "--speaker-groups",
+        default="public,official",
+        help="comma-separated meeting_reading_side.speaker_group values to tag (default: public,official)",
+    )
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument(
         "--reasons", default=str(DEFAULT_REASONS), help="the question_reason seed"

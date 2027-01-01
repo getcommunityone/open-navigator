@@ -17429,7 +17429,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "decision" | "topic";
+            kind: "decision" | "topic" | "viral";
             /** Matched Phrases */
             matched_phrases?: string[];
             /** Matched Text */
@@ -17448,7 +17448,7 @@ export interface components {
              * @default youtube
              * @enum {string}
              */
-            player: "youtube" | "file";
+            player: "youtube" | "file" | "vimeo";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */
@@ -17467,6 +17467,14 @@ export interface components {
             topics?: components["schemas"]["ReelTopic"][];
             /** Video Id */
             video_id: string;
+            /** Viral Category */
+            viral_category?: string | null;
+            /** Viral Checked Date */
+            viral_checked_date?: string | null;
+            /** Viral Source Url */
+            viral_source_url?: string | null;
+            /** Viral View Count */
+            viral_view_count?: number | null;
             /** Vote No */
             vote_no?: number | null;
             /** Vote Yes */
@@ -20871,6 +20879,8 @@ export interface components {
             for_label?: string | null;
             /** Label */
             label: string;
+            /** Question Kind */
+            question_kind?: ("general" | "decision") | null;
             /** Slug */
             slug: string;
         };
@@ -21403,11 +21413,11 @@ export interface components {
             video_url?: string | null;
             /**
              * Voice
-             * @description resident, or applicant: the applicant, developer or someone speaking for them (shown on their own line).
+             * @description resident, applicant (the applicant, developer or someone speaking for them), or official (a sitting official speaking in their public role, #5967).
              * @default resident
              * @enum {string}
              */
-            voice: "resident" | "applicant";
+            voice: "resident" | "applicant" | "official";
         };
         /** ReadReviewFieldIn */
         ReadReviewFieldIn: {
@@ -21643,11 +21653,11 @@ export interface components {
             quote?: string | null;
             /**
              * Role
-             * @description resident, or applicant (the applicant, developer or someone speaking for them).
+             * @description resident, applicant (the applicant, developer or someone speaking for them), or official (sitting official in their public role, #5967).
              * @default resident
              * @enum {string}
              */
-            role: "resident" | "applicant";
+            role: "resident" | "applicant" | "official";
             /** Start Seconds */
             start_seconds?: number | null;
             /** Video Id */
@@ -21879,7 +21889,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "decision" | "topic";
+            kind: "decision" | "topic" | "viral";
             /** Matched Phrases */
             matched_phrases?: string[];
             /** Matched Text */
@@ -21895,7 +21905,7 @@ export interface components {
              * @default youtube
              * @enum {string}
              */
-            player: "youtube" | "file";
+            player: "youtube" | "file" | "vimeo";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */
@@ -21914,6 +21924,14 @@ export interface components {
             topics?: components["schemas"]["ReelTopic"][];
             /** Video Id */
             video_id: string;
+            /** Viral Category */
+            viral_category?: string | null;
+            /** Viral Checked Date */
+            viral_checked_date?: string | null;
+            /** Viral Source Url */
+            viral_source_url?: string | null;
+            /** Viral View Count */
+            viral_view_count?: number | null;
             /** Vote No */
             vote_no?: number | null;
             /** Vote Yes */
@@ -21926,7 +21944,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
-            kinds: ("decision" | "topic")[];
+            kinds: ("decision" | "topic" | "viral")[];
             /** Limit */
             limit: number;
             /** Matched Scope */
@@ -21962,7 +21980,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
-            kinds: ("decision" | "topic")[];
+            kinds: ("decision" | "topic" | "viral")[];
             /** Level */
             level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
             /** Levels */
@@ -22001,10 +22019,11 @@ export interface components {
              * Kinds
              * @default [
              *       "decision",
-             *       "topic"
+             *       "topic",
+             *       "viral"
              *     ]
              */
-            kinds: ("decision" | "topic")[];
+            kinds: ("decision" | "topic" | "viral")[];
             /** Level */
             level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
             /**
@@ -22029,7 +22048,7 @@ export interface components {
             /** First Date */
             first_date?: string | null;
             /** Kinds */
-            kinds: ("decision" | "topic")[];
+            kinds: ("decision" | "topic" | "viral")[];
             /** Latest Date */
             latest_date?: string | null;
             /** Meetings */
@@ -26269,6 +26288,11 @@ export interface components {
              * @default all
              */
             question: string;
+            /**
+             * Question Kind
+             * @description Whether this is a general topic question ('general') or a specific project, site, permit, or tax-break decision ('decision') (#5967).
+             */
+            question_kind?: ("general" | "decision") | null;
             /** Question Label */
             question_label?: string | null;
             /**
@@ -39003,7 +39027,7 @@ export interface operations {
     list_reels_api_reels_get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision and topic. */
+                /** @description Which clips: a comma list of decision, topic, and viral. */
                 kinds?: string;
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
@@ -39017,6 +39041,8 @@ export interface operations {
                 meeting?: number | null;
                 /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
                 since?: string | null;
+                /** @description Optional viral discovery category slug (challenging_officials, development_projects, humor_unusual, taxes_spending_salaries, meeting_confrontations). */
+                viral_category?: string | null;
                 /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body, state or topic names. */
                 q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
@@ -39061,7 +39087,7 @@ export interface operations {
     reels_meeting_api_reels_meetings__event_meeting_id__get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision and topic. */
+                /** @description Which clips: a comma list of decision, topic, and viral. */
                 kinds?: string;
             };
             header?: never;
@@ -39128,7 +39154,7 @@ export interface operations {
     reels_overview_api_reels_overview_get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision and topic. */
+                /** @description Which clips: a comma list of decision, topic, and viral. */
                 kinds?: string;
                 /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
                 place?: string[] | null;
@@ -39166,7 +39192,7 @@ export interface operations {
     reels_town_api_reels_towns__jurisdiction_id__get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision and topic. */
+                /** @description Which clips: a comma list of decision, topic, and viral. */
                 kinds?: string;
                 /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
                 since?: string | null;

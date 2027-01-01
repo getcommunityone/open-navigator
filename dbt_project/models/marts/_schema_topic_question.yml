@@ -67,3 +67,12 @@ models:
       - name: problem_statement
         description: "The topic's problem statement (step 1 of a frame, #3595): one neutral sentence from the curated_topics seed, the same on every question of the topic; null where none is written (only active topics have one)."
         data_type: text
+      - name: question_kind
+        description: "Whether the question is a general policy question ('general') or a specific project, site, permit, or tax-break decision ('decision') (#5967)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['general', 'decision']

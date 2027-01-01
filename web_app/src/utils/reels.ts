@@ -4,11 +4,20 @@
 import type { ReelClip, ReelLevel, ReelLevelTotal, ReelTopic } from '../api/reels'
 import { isSafeMediaUrl } from '../components/reels/fileReelPlayer'
 import { meetingPageHref } from '../lib/meetingHref'
+import { vimeoEmbedUrl } from '../lib/vimeoEmbed'
 import { plainTownName } from './myTowns'
 import { STATE_FIPS_TO_CODE } from './stateFips'
 
 export const MIN_CLIP_SECONDS = 15
 export const MAX_CLIP_SECONDS = 60
+/** Plain neutral labels for the five viral discovery categories (#5959). No priority weights are shown on the site. */
+export const VIRAL_CATEGORY_LABEL: Record<string, string> = {
+  challenging_officials: 'Residents challenging officials',
+  development_projects: 'Development projects',
+  humor_unusual: 'Unusual public comments',
+  taxes_spending_salaries: 'Taxes, spending and salaries',
+  meeting_confrontations: 'Meeting confrontations',
+}
 /** A computer: the whole meeting is beside the clip, and the Topic map has its timeline in view. */
 export const REELS_WIDE = '(min-width: 1024px)'
 
@@ -20,9 +29,9 @@ export interface Reel {
   /** Null when the recording has no meeting page. */
   meetingId: number | null
   videoId: string
-  /** 'youtube' embed or 'file' HTML5 video for Open Publica MP4s (#5702). */
-  player: 'youtube' | 'file'
-  /** Direct http(s) media URL for 'file' clips; null for 'youtube' clips. */
+  /** 'youtube' embed, 'file' HTML5 video (#5702), or 'vimeo' embed (#5959). */
+  player: 'youtube' | 'file' | 'vimeo'
+  /** Direct http(s) media URL for 'file' or 'vimeo' clips; null for 'youtube' clips. */
   mediaUrl: string | null
   start: number
   end: number
@@ -46,8 +55,16 @@ export interface Reel {
   topicMentions: number | null
   /** Our phrases for the topic that are said in the clip. */
   matchedPhrases: string[]
+  /** Discovery category slug for viral clips (#5959). */
+  viralCategory?: string | null
+  /** Reported view count on the linked viral post when verified (#5959). */
+  viralViewCount?: number | null
+  /** URL of the viral post or coverage backing the view count (#5959). */
+  viralSourceUrl?: string | null
+  /** Date the view count and segment were checked (#5959). */
+  viralCheckedDate?: string | null
   meetingUrl: string
-  /** Null on a topic clip, which is not a decision. */
+  /** Null on a topic or viral clip, which is not a decision. */
   decisionUrl: string | null
 }
 
@@ -58,14 +75,18 @@ export function reelFromClip(clip: ReelClip): Reel | null {
   const start = Math.floor(clip.start_seconds)
   // It plays on to where the discussion ends, when the list says where (#5900); else to the second it was cut at.
   const end = Math.floor(Math.max(clip.end_seconds, clip.discussion_end_seconds ?? 0))
-  const player: Reel['player'] = clip.player === 'file' ? 'file' : 'youtube'
-  const mediaUrl = player === 'file' && isSafeMediaUrl(clip.media_url) ? clip.media_url! : null
+  const player: Reel['player'] = clip.player === 'file' ? 'file' : clip.player === 'vimeo' ? 'vimeo' : 'youtube'
+  const mediaUrl = player === 'file'
+    ? (isSafeMediaUrl(clip.media_url) ? clip.media_url! : null)
+    : player === 'vimeo'
+      ? (vimeoEmbedUrl(clip.media_url, start) ? clip.media_url! : null)
+      : null
   if (end - start < MIN_CLIP_SECONDS) return null
   if (player === 'youtube' && !YT_ID.test(clip.video_id)) return null
-  if (player === 'file' && (!mediaUrl || !clip.video_id)) return null
+  if ((player === 'file' || player === 'vimeo') && (!mediaUrl || !clip.video_id)) return null
   const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
-  // A topic clip is not a decision: whatever it came with, it has no outcome, vote, theme or sentence on what was decided.
-  const decision = clip.kind === 'topic' ? null : clip
+  // Topic and viral clips are not decisions: whatever they came with, they have no outcome, vote, theme or decision sentence.
+  const decision = clip.kind === 'decision' ? clip : null
   const meetingId = clip.event_meeting_id ?? null
   const meetingUrl = meetingId === null ? meetingPageHref({ videoId: clip.video_id, startSeconds: start }) : `/meetings/${meetingId}?t=${start}`
   if (!meetingUrl) return null
@@ -93,6 +114,10 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     topics: clip.topics ?? [],
     topicMentions: clip.topic_mentions ?? null,
     matchedPhrases: clip.matched_phrases ?? [],
+    viralCategory: clip.viral_category ?? null,
+    viralViewCount: clip.viral_view_count ?? null,
+    viralSourceUrl: clip.viral_source_url ?? null,
+    viralCheckedDate: clip.viral_checked_date ?? null,
     meetingUrl,
     decisionUrl: decision?.event_decision_id ? `/decisions/${encodeURIComponent(decision.event_decision_id)}` : null,
   }

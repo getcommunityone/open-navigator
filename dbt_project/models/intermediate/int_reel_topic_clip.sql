@@ -74,6 +74,8 @@ allowed as (
         on jv.video_id = m.video_id
        and jv.topic_id = m.topic_id
        and jv.start_seconds = m.start_seconds
+    -- captions can hold two spaces in a row, and the word rules look for one: "i  live at" has to match too (#5952)
+    cross join lateral (select regexp_replace(m.minute_text, '\s+', ' ', 'g') as minute_text offset 0) as said
     where (
           m.video_id ~ '^[A-Za-z0-9_-]{11}$'
           or (
@@ -92,20 +94,20 @@ allowed as (
               and coalesce(jv.about_topic_p, -1) >= {{ reel_minute_jev_cutoff() }}
           )
       )
-      and m.minute_text is not null
+      and said.minute_text is not null
       and m.topic_id not in ({{ reel_held_topic_ids() }})
       and m.end_seconds - m.start_seconds >= 15
       and b.body_type is distinct from 'school_board'
       and coalesce(j.jurisdiction_type, '') !~* 'school'
       and concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, mo.body_name, l.event_title, mo.title) !~* {{ decision_clip_school_name_pattern() }}
-      and concat_ws(' ', l.event_title, mo.title, m.minute_text) !~* {{ decision_clip_youth_pattern() }}
-      and m.minute_text !~* {{ reel_young_age_pattern() }}
-      and m.minute_text !~* {{ first_person_status_regex() }}
-      and m.minute_text !~* {{ reel_home_words_pattern() }}
-      and m.minute_text !~ {{ reel_name_and_address_pattern() }}
-      and m.minute_text !~* {{ reel_spoken_address_pattern() }}
-      and m.minute_text !~* {{ reel_own_story_pattern() }}
-      and concat_ws(' ', l.event_title, mo.title, m.minute_text) !~* {{ reel_unsafe_speech_pattern() }}
+      and concat_ws(' ', l.event_title, mo.title, said.minute_text) !~* {{ decision_clip_youth_pattern() }}
+      and said.minute_text !~* {{ reel_young_age_pattern() }}
+      and said.minute_text !~* {{ first_person_status_regex() }}
+      and said.minute_text !~* {{ reel_home_words_pattern() }}
+      and said.minute_text !~ {{ reel_name_and_address_pattern() }}
+      and said.minute_text !~* {{ reel_spoken_address_pattern() }}
+      and said.minute_text !~* {{ reel_own_story_pattern() }}
+      and concat_ws(' ', l.event_title, mo.title, said.minute_text) !~* {{ reel_unsafe_speech_pattern() }}
       and (
           m.video_id not like 'openpublica:%'
           or (

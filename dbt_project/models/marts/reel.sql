@@ -27,7 +27,7 @@
 }}
 
 /*
-    Every clip Reels can play, for GET /api/reels (#5698).
+    Every clip Reels can play, for GET /api/reels (#5698, #5959).
 
     GRAIN: one row per clip. PK: reel_id.
       kind 'decision': a row of decision_clip, unchanged. reel_id is its event_decision_id.
@@ -35,8 +35,11 @@
                        int_reel_topic_clip. It is not a decision: outcome, votes and event_decision_id are null, and headline is the
                        topic's own name. topic_mentions and matched_phrases say why it is here: how often the topic is said
                        in the clip, and with which of our phrases.
+      kind 'viral'   : an audited, owner-approved full-segment viral moment from curated_viral_reel_seed (15-360s).
+                       Not a decision: outcome, votes and event_decision_id are null. Requires speaker_adult_verified = true,
+                       safety_approved = true, and clean listing/speech checks.
     FKs: event_meeting_id -> event_meeting (null when the recording has no meeting page), jurisdiction_id -> jurisdictions.
-    The topics of both kinds are in reel_topic.
+    The topics of all kinds are in reel_topic.
 
     meeting_clip_number numbers a recording's clips, so a feed ordered by it first shows one clip from each meeting:
     decisions in playing order (as in decision_clip), then its topic clips from the one that says its topic most.
@@ -54,6 +57,10 @@ with decision as (
         headline, outcome, vote_yes, vote_no,
         null::integer     as topic_mentions,
         null::text[]      as matched_phrases,
+        null::text        as viral_category,
+        null::bigint      as viral_view_count,
+        null::text        as viral_source_url,
+        null::date        as viral_checked_date,
         jurisdiction_name, state_code, state, body_name, meeting_date, meeting_clip_number
     from {{ ref('decision_clip') }}
 ),
@@ -92,6 +99,10 @@ topic as (
         null::integer                             as vote_no,
         c.n_mentions                              as topic_mentions,
         c.matched_phrases,
+        null::text                                as viral_category,
+        null::bigint                              as viral_view_count,
+        null::text                                as viral_source_url,
+        null::date                                as viral_checked_date,
         nullif(btrim(j.name), '')::text           as jurisdiction_name,
         j.state_code::text                        as state_code,
         j.state_name::text                        as state,
@@ -108,10 +119,54 @@ topic as (
     where c.is_clip
 ),
 
+viral as (
+    select
+        v.reel_id::text                           as reel_id,
+        'viral'::text                             as kind,
+        null::text                                as event_decision_id,
+        m.event_meeting_id,
+        v.jurisdiction_id::text                   as jurisdiction_id,
+        v.video_id::text                          as video_id,
+        v.player::text                            as player,
+        nullif(btrim(v.media_url), '')::text      as media_url,
+        v.start_seconds::numeric(12, 3)           as window_start_seconds,
+        v.start_seconds::numeric(12, 3)           as clip_start_seconds,
+        v.end_seconds::numeric(12, 3)             as clip_end_seconds,
+        null::numeric(12, 3)                      as discussion_end_seconds,
+        v.headline::text                          as headline,
+        null::text                                as outcome,
+        null::integer                             as vote_yes,
+        null::integer                             as vote_no,
+        null::integer                             as topic_mentions,
+        null::text[]                              as matched_phrases,
+        v.viral_category::text                    as viral_category,
+        v.viral_view_count::bigint                as viral_view_count,
+        nullif(btrim(v.viral_source_url), '')::text as viral_source_url,
+        v.viral_checked_date::date                as viral_checked_date,
+        nullif(btrim(j.name), '')::text           as jurisdiction_name,
+        j.state_code::text                        as state_code,
+        j.state_name::text                        as state,
+        nullif(btrim(v.body_name), '')::text      as body_name,
+        v.meeting_date::date                      as meeting_date,
+        row_number() over (
+            partition by v.video_id order by v.start_seconds, v.reel_id
+        )::integer                                as meeting_clip_number
+    from {{ ref('curated_viral_reel_seed') }} as v
+    inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = v.jurisdiction_id
+    left join meeting as m on v.player = 'youtube' and m.video_id = v.video_id
+    where v.speaker_adult_verified = true
+      and v.safety_approved = true
+      and v.end_seconds between v.start_seconds + 15 and v.start_seconds + 360
+      and (coalesce(v.headline, '') || ' ' || coalesce(v.body_name, '') || ' ' || coalesce(j.name, '')) !~* {{ reel_unsafe_listing_pattern() }}
+      and coalesce(v.headline, '') !~* {{ reel_unsafe_speech_pattern() }}
+),
+
 all_clips as (
     select * from decision
     union all
     select * from topic
+    union all
+    select * from viral
 )
 
 select a.*

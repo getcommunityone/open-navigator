@@ -126,6 +126,8 @@ class QuestionRef(BaseModel):
     #: The question's two sides in plain words (#3346), e.g. "Wants it here" / "Not here". Shown instead of For and Against.
     for_label: str | None = None
     against_label: str | None = None
+    #: Whether this is a general topic question or a specific project/permit decision (#5967).
+    question_kind: Literal["general", "decision"] | None = None
 
 
 class ReadQuote(BaseModel):
@@ -150,9 +152,9 @@ class ReasonPerson(BaseModel):
         None,
         description='"First L." for a resident as heard; null when no name was heard (the site says "A resident").',
     )
-    role: Literal["resident", "applicant"] = Field(
+    role: Literal["resident", "applicant", "official"] = Field(
         "resident",
-        description="resident, or applicant (the applicant, developer or someone speaking for them).",
+        description="resident, applicant (the applicant, developer or someone speaking for them), or official (sitting official in their public role, #5967).",
     )
     place: str | None = Field(None, description="The government whose meeting it was.")
     quote: str | None = Field(
@@ -169,9 +171,9 @@ class ReadReason(BaseModel):
     one served quote with the second its turn starts at."""
 
     side: Literal["for", "against"]
-    voice: Literal["resident", "applicant"] = Field(
+    voice: Literal["resident", "applicant", "official"] = Field(
         "resident",
-        description="resident, or applicant: the applicant, developer or someone speaking for them (shown on their own line).",
+        description="resident, applicant (the applicant, developer or someone speaking for them), or official (a sitting official speaking in their public role, #5967).",
     )
     reason_id: str
     label: str
@@ -382,6 +384,10 @@ class TopicQuestionReadings(ReadReasons):
     available: bool = False
     question: str = ALL
     question_label: str | None = None
+    question_kind: Literal["general", "decision"] | None = Field(
+        None,
+        description="Whether this is a general topic question ('general') or a specific project, site, permit, or tax-break decision ('decision') (#5967).",
+    )
     problem_statement: str | None = Field(
         None,
         description="The topic's neutral problem statement (step 1 of a frame, #3595); null where none is written.",
@@ -438,6 +444,11 @@ class TopicTownSides(BaseModel):
 _TOPIC_SQL = "SELECT topic_id, query_id FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1"
 
 _QUESTIONS_SQL = """
+    SELECT proposition_slug, label, for_label, against_label, question_kind FROM topic_question WHERE topic_id = $1
+    ORDER BY display_order, proposition_slug
+"""
+
+_QUESTIONS_SQL_LEGACY = """
     SELECT proposition_slug, label, for_label, against_label FROM topic_question WHERE topic_id = $1
     ORDER BY display_order, proposition_slug
 """
@@ -1041,9 +1052,13 @@ def shape_area(
 
 
 def _person(p: dict[str, Any]) -> ReasonPerson:
+    voice = p.get("voice")
+    role: Literal["resident", "applicant", "official"] = (
+        "applicant" if voice == "applicant" else "official" if voice == "official" else "resident"
+    )
     return ReasonPerson(
         display=p.get("speaker_display"),
-        role="applicant" if p.get("voice") == "applicant" else "resident",
+        role=role,
         place=p.get("jurisdiction_name"),
         quote=p.get("quote"),
         video_id=p.get("video_id"),
@@ -1213,6 +1228,15 @@ async def _problem_statement(conn: Any, topic_id: int) -> str | None:
     return text or None
 
 
+async def _question_rows(conn: Any, topic_id: int) -> list[dict[str, Any]]:
+    """Fetch topic questions with question_kind (#5967), falling back cleanly on older serving schemas."""
+    try:
+        return [dict(r) for r in await conn.fetch(_QUESTIONS_SQL, topic_id)]
+    except asyncpg.exceptions.UndefinedColumnError as e:
+        logger.warning("topic question readings: question_kind not published ({})", e)
+        return [dict(r) for r in await conn.fetch(_QUESTIONS_SQL_LEGACY, topic_id)]
+
+
 async def _reason_rows(
     conn: Any, chosen: str, state_code: str | None
 ) -> list[dict[str, Any]]:
@@ -1291,8 +1315,11 @@ async def topic_town_sides(
                 empty = TopicTownSides(town=town.served, topic_id=topic_id, topic_slug=slug)
                 try:
                     questions = [
-                        QuestionRef(slug=r["proposition_slug"], **{k: r.get(k) for k in ("label", "for_label", "against_label")})
-                        for r in await conn.fetch(_QUESTIONS_SQL, topic_id)
+                        QuestionRef(
+                            slug=r["proposition_slug"],
+                            **{k: r.get(k) for k in ("label", "for_label", "against_label", "question_kind")},
+                        )
+                        for r in await _question_rows(conn, topic_id)
                     ]
                     if not questions:
                         return empty
@@ -1385,8 +1412,9 @@ async def _topic_question_readings_uncached(
                         label=r["label"],
                         for_label=r.get("for_label"),
                         against_label=r.get("against_label"),
+                        question_kind=r.get("question_kind"),
                     )
-                    for r in await conn.fetch(_QUESTIONS_SQL, topic_id)
+                    for r in await _question_rows(conn, topic_id)
                 ]
                 slugs = [q.slug for q in questions]
                 if not questions:
@@ -1679,6 +1707,7 @@ async def _topic_question_readings_uncached(
             available=True,
             question=chosen,
             question_label=next((q.label for q in questions if q.slug == chosen), None),
+            question_kind=next((q.question_kind for q in questions if q.slug == chosen), None),
             problem_statement=problem_statement,
             default_reason=reason,  # type: ignore[arg-type]
             sides_comparable=chosen != ALL,
