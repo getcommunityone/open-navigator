@@ -129,7 +129,7 @@ const BODY = /\b(?:council|commission|board|committee|authority|court|trustees|s
  */
 export function bodyName(m: Pick<MeetingCard, 'title' | 'body_type_label'>, place: string): string | null {
   const name = plainMeetingTitle(m.title)
-    .replace(/\s+(?:(?:regular|special|called|work)\s+)?(?:meeting|session)$/i, '')
+    .replace(/(?:\s+[–-])?(?:\s+(?:regular|special|called|work|virtual))*\s+(?:meeting|session)$/i, '')
     .replace(/[\s,:;|(–-]+$/, '')
   if (!BODY.test(name) || /\d/.test(name) || name.length > 60) return m.body_type_label || null
   const town = place.replace(/, [A-Z]{2}$/, '').toLowerCase()

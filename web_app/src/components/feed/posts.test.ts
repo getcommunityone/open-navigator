@@ -56,6 +56,7 @@ describe('feed posts', () => {
 
   it('names the public body once, without its town', () => {
     expect(bodyName({ title: 'Testville Zoning Board of Adjustment', body_type_label: 'Zoning board' }, 'Testville, AL')).toBe('Zoning Board of Adjustment')
+    expect(bodyName({ title: 'Development Authority - Virtual Special Called Meeting', body_type_label: null }, 'Testville, AL')).toBe('Development Authority')
     expect(bodyName({ title: 'December 1, 2026', body_type_label: 'City council' }, 'Testville, AL')).toBe('City council')
   })
 
