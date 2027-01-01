@@ -252,6 +252,7 @@ def tuscaloosa_officials(monkeypatch):
     """The officials index as loaded from person_government: one Tuscaloosa council member."""
     monkeypatch.setitem(pr._cache, "ok", True)
     monkeypatch.setitem(pr._cache, "at", 1e18)  # fresh: no load attempted
+    monkeypatch.setitem(pr._cache, "loaded_at", 1e18)  # fresh: no load attempted
     monkeypatch.setitem(pr._cache, "by_place", {"AL|tuscaloosa": frozenset({"kip tyner"})})
     monkeypatch.setitem(pr._cache, "by_state", {})
 

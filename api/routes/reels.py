@@ -16,13 +16,14 @@ the decision's sentence as its own page serves it (#5590).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal, get_args
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, StringConstraints
@@ -80,10 +81,12 @@ _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.vide
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     (SELECT json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name)
      FROM reel_topic rt JOIN civicsearch_topic ct ON ct.topic_id = rt.topic_id WHERE rt.reel_id = c.reel_id) AS topics,
-    CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
-     ORDER BY e.extracted_at DESC LIMIT 1) END AS decision_statement,
-    CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.primary_theme FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
-     ORDER BY e.extracted_at DESC LIMIT 1) END AS primary_theme"""
+    ed.decision_statement AS decision_statement, ed.primary_theme AS primary_theme"""
+_DECISION_LATERAL = """ LEFT JOIN LATERAL (
+        SELECT e.decision_statement, e.primary_theme FROM event_decision e
+        WHERE c.event_decision_id IS NOT NULL AND e.event_decision_id = c.event_decision_id
+        ORDER BY e.extracted_at DESC LIMIT 1
+    ) ed ON true"""
 _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 # Every meeting's first clip, newest meeting first, then every meeting's second clip, and so on.
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id"
@@ -248,7 +251,7 @@ LEFT JOIN dec ON dec.event_decision_id = c.event_decision_id
 WHERE true{dec_filter}
 ORDER BY {order} {page}"""
         return f"SELECT count(*) {body}", items_sql, params
-    return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
+    return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} FROM {source}{_DECISION_LATERAL} WHERE {' AND '.join(where)} ORDER BY {order} {page}", params
 
 
 def one_or_all(places: Sequence[str] | None) -> str | Sequence[str] | None:
@@ -443,6 +446,7 @@ def add_summary(clips: Sequence[ReelClip]) -> None:
 
 @router.get("", response_model=ReelList)
 async def list_reels(
+    response: Response,
     kinds: KindsParam = "decision",
     topic: str | None = Query(None, description="Optional topic slug (query_id) or numeric id."),
     place: PlacesParam = None,
@@ -487,6 +491,9 @@ async def list_reels(
     asked_kinds = parse_kinds(kinds)
     if viral_category is not None and viral_category not in VIRAL_CATEGORY_SLUGS:
         raise HTTPException(status_code=422, detail="Unknown viral_category.")
+    # Never stored anywhere: a reader's Census area, their own list of places, or a free-text search (#5947).
+    if len(place or []) > 1 or any(x is not None for x in (block, block_group, tract, q)):
+        response.headers["Cache-Control"] = "no-store"
     geo_count = sum(x is not None for x in (block, block_group, tract))
     if geo_count > 1:
         raise HTTPException(status_code=422, detail="Pass at most one of block, block_group, or tract.")
@@ -520,37 +527,53 @@ async def list_reels(
         matched_scope: GeoScope | None = None
         try:
             pool = await get_db_pool()
-            async with pool.acquire() as conn:
-                if ref:
-                    # The lookup GET /api/topics/{ref}/status uses: slug or id, a curated topic first (#4361).
+            if ref:
+                # The lookup GET /api/topics/{ref}/status uses: slug or id, a curated topic first (#4361).
+                async with pool.acquire() as conn:
                     found = await conn.fetchrow(_DETAIL_SQL, ref)
-                    if found is None:
-                        raise HTTPException(status_code=404, detail="Unknown topic.")
-                    slug, topic_id = found["query_id"], found["topic_id"]
-                chosen: dict[str, Any] = {
-                    "state": state,
-                    "meeting": meeting,
-                    "newest": q is not None,
-                    "kinds": asked_kinds,
-                    "since": since,
-                    "viral_category": viral_category,
-                }
-                # A search reads every clip the other filters leave, and pages and counts what matches.
-                page = (limit, offset) if q is None else (None, 0)
-                with tracer.start_as_current_span("reels-list.query"):
-                    if len(steps) == 1:
-                        label, census_scope, geoid, step_place = steps[0]
-                        words = search_words(q) if q is not None else []
-                        count_sql, items_sql, params = _queries(
-                            topic_id, step_place, theme, census_scope, geoid, words=words, **chosen
-                        )
-                        total = int(await conn.fetchval(count_sql, *params) or 0) if q is None else 0
-                        rows = await conn.fetch(items_sql, *params, *page)
-                        if place is not None and total > 0 and offset == 0:
-                            first_date = await conn.fetchval(count_sql.replace("count(*)", "min(c.meeting_date)", 1), *params)
-                        if label is not None and (total > 0 or rows):
-                            matched_scope = label
-                    else:
+                if found is None:
+                    raise HTTPException(status_code=404, detail="Unknown topic.")
+                slug, topic_id = found["query_id"], found["topic_id"]
+            chosen: dict[str, Any] = {
+                "state": state,
+                "meeting": meeting,
+                "newest": q is not None,
+                "kinds": asked_kinds,
+                "since": since,
+                "viral_category": viral_category,
+            }
+            # A search reads every clip the other filters leave, and pages and counts what matches.
+            page = (limit, offset) if q is None else (None, 0)
+            # No connection is held here: each read takes its own, and one that waits for a second while holding a first
+            # can lock up the whole pool (#5947).
+            with tracer.start_as_current_span("reels-list.query"):
+                if len(steps) == 1:
+                    label, census_scope, geoid, step_place = steps[0]
+                    words = search_words(q) if q is not None else []
+                    count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, words=words, **chosen)
+                    want_first = place is not None and offset == 0 and q is None
+
+                    async def _fetch_count() -> tuple[int, date | None]:
+                        if q is not None:
+                            return 0, None
+                        async with pool.acquire() as conn:
+                            if not want_first:
+                                return int(await conn.fetchval(count_sql, *params) or 0), None
+                            r = await conn.fetchrow(
+                                count_sql.replace("count(*)", "count(*) AS total, min(c.meeting_date) AS first_date", 1), *params
+                            )
+                        t = int(r["total"] or 0) if r else 0
+                        return t, (r["first_date"] if t > 0 else None)
+
+                    async def _fetch_items() -> list:
+                        async with pool.acquire() as conn:
+                            return list(await conn.fetch(items_sql, *params, *page))
+
+                    (total, first_date), rows = await asyncio.gather(_fetch_count(), _fetch_items())
+                    if label is not None and (total > 0 or rows):
+                        matched_scope = label
+                else:
+                    async with pool.acquire() as conn:
                         for label, census_scope, geoid, step_place in steps:
                             count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, **chosen)
                             step_total = int(await conn.fetchval(count_sql, *params) or 0)

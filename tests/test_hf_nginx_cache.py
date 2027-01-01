@@ -99,13 +99,29 @@ def test_api_cache_honours_upstream_and_never_stores_signed_in_or_per_reader_ans
     for directive in ("proxy_cache_bypass", "proxy_no_cache"):
         line = re.search(rf"{directive} ([^;]*);", api).group(1)
         assert "$http_authorization" in line and "$api_no_store" in line, directive
-    assert "proxy_cache_lock on;" in api and re.search(
-        r"proxy_cache_use_stale [^;]*updating", api
-    )
+    assert "proxy_cache_lock on;" in api
     no_store = re.search(r'"~(\^/api/stance[^"]*)" 1;', CONF).group(1)
     assert re.search(no_store, "/api/stance/packs/p1/results")
     assert re.search(no_store, "/api/stance/packs/p1/choice-results")
     assert not re.search(no_store, "/api/stance/packs/p1")
+
+
+def test_an_api_copy_is_never_served_older_than_its_header_allows_5947():
+    """`proxy_cache_use_stale updating` gave the next visitor an expired copy of any age, up to 7 days: a meeting page after
+    a removal request. Without it nginx follows the header's stale-while-revalidate, which the API always sends."""
+    api = _location("location /api/ {")
+    assert "proxy_cache_use_stale" not in api and "proxy_cache_background_update on;" in api
+    assert "Cache-Control" not in api  # the API's own header is not hidden or replaced
+    # A directive at a higher level would be inherited here.
+    outside = CONF[: CONF.index("location /docs {")]
+    assert "proxy_cache_use_stale" not in re.sub(r"#[^\n]*", "", outside)
+
+
+def test_idle_connections_to_the_api_close_before_uvicorn_closes_them_5947():
+    upstream = _location("upstream fastapi_backend {")
+    assert int(re.search(r"keepalive_timeout (\d+)s;", upstream).group(1)) < 5  # uvicorn's default
+    supervisord = (Path(__file__).resolve().parents[1] / ".huggingface" / "supervisord.conf").read_text()
+    assert "--timeout-keep-alive" not in supervisord
 
 
 def test_page_shell_is_cached_by_the_page_uri_but_reaches_browsers_as_no_cache():

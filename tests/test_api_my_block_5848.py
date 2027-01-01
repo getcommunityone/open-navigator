@@ -14,6 +14,12 @@ from fastapi.testclient import TestClient
 from loguru import logger
 
 from api.routes import my_block
+from api.ttl_cache import clear_ttl_cache
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache() -> None:
+    clear_ttl_cache()
 
 BLOCK = "011250101001002"
 GROUP, TRACT, ZIP, PLACE = BLOCK[:12], BLOCK[:11], "35499", "testville_0100000"
@@ -196,3 +202,21 @@ def test_a_parking_area_says_what_the_map_records(monkeypatch):
                                   {"zip": ZIP, "kinds": ["secret"]}])  # fmt: skip
 def test_a_bad_request_is_refused(monkeypatch, body):
     assert _post(monkeypatch, _Conn({}), **body).status_code == 422
+
+
+def test_limit_zero_and_single_level_counts_5947(monkeypatch):
+    conn = _Conn({("nearby_place", TRACT): [_n("camera", 2)], ("nearby_place", ZIP): [_n("camera", 7)]},
+                 {"nearby_place": [_near("camera")]})
+    r = _post(monkeypatch, conn, block=BLOCK, place=PLACE, limit=0)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["items"] == [] and [x["level"] for x in d["levels"]] == ["block_group", "tract", "zip", "place"]
+    assert not any("row_number" in sql for _, sql, _ in conn.calls)
+
+    conn2 = _Conn({("nearby_place", ZIP): [_n("camera", 7)]}, {"nearby_place": [_near("camera")]})
+    r2 = _post(monkeypatch, conn2, block=BLOCK, place=PLACE, level="zip", kinds=["camera"], limit=5, counts_all_levels=False)
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert [x["level"] for x in d2["levels"]] == ["zip"]
+    assert len(d2["items"]) == 1
+    assert {c[2][0] for c in conn2.calls} == {ZIP}

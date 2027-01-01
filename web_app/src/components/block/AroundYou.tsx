@@ -29,13 +29,21 @@ interface Ask {
   kinds?: readonly Kind[]
   since?: string | null
   limit: number
+  countsAllLevels?: boolean
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const ask = (area: Area, { level, kinds, since, limit }: Ask) => ({
+export const ask = (area: Area, { level, kinds, since, limit, countsAllLevels }: Ask) => ({
   // In memory only, and apart for each area: one reader's answer is never shown under another's.
-  queryKey: ['my-block', area.block ?? '', area.block_group ?? '', area.zip ?? '', area.place ?? '', level ?? '', kinds?.join() ?? '', since ?? '', limit] as const,
-  queryFn: async () => (await api.post<MyBlock>('/my-block', { ...area, ...(level && { level }), ...(kinds && { kinds }), ...(since && { since }), limit })).data,
+  queryKey: ['my-block', area.block ?? '', area.block_group ?? '', area.zip ?? '', area.place ?? '', level ?? '', kinds?.join() ?? '', since ?? '', limit, countsAllLevels ?? true] as const,
+  queryFn: async () => (await api.post<MyBlock>('/my-block', {
+    ...area,
+    ...(level && { level }),
+    ...(kinds && { kinds }),
+    ...(since && { since }),
+    limit,
+    ...(countsAllLevels === false && { counts_all_levels: false }),
+  })).data,
   staleTime: STALE,
   retry: 1,
 })
@@ -147,10 +155,10 @@ export function settle(data: MyBlock | undefined, picks: Picks) {
 
 function Around({ area, town, heading = 'What is around you' }: AroundProps) {
   const [picks, setPicks] = useState<Picks>({ level: null, group: null, since: null })
-  // The counts at every level, of all years: one request, whose items aren't used. The time picked is the list's alone.
-  const counts = useQuery(ask(area, { limit: 1 }))
+  // The counts at every level, of all years: one request, no items fetched. The time picked is the list's alone.
+  const counts = useQuery(ask(area, { limit: 0 }))
   const { level, group, since } = settle(counts.data, picks)
-  const list = useQuery({ ...ask(area, { level: level ?? undefined, kinds: group?.kinds, since, limit: MOST }), enabled: Boolean(group && level) })
+  const list = useQuery({ ...ask(area, { level: level ?? undefined, kinds: group?.kinds, since, limit: MOST, countsAllLevels: false }), enabled: Boolean(group && level) })
   return (
     <AroundView
       heading={heading} town={town} mainZip={!area.zip} picks={picks} onPick={(next) => setPicks({ ...picks, ...next })}

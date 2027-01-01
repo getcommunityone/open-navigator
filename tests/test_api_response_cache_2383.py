@@ -68,3 +68,62 @@ def _check_probe(app) -> None:
     assert "s-maxage" in a.headers["cache-control"]
     c = client.get(url, headers={"Authorization": "Bearer t"})
     assert c.json()["n"] == 2
+
+
+def test_short_exact_uses_plain_ttl_and_bypass_query_params_skip_cache_5947(tmp_path) -> None:
+    import asyncio
+    import json
+    from core_lib.http.response_cache import ResponseCacheConfig, ResponseCacheMiddleware
+
+    calls = {"n": 0}
+
+    async def backend(scope, receive, send):
+        calls["n"] += 1
+        body = json.dumps({"n": calls["n"]}).encode()
+        await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
+        await send({"type": "http.response.body", "body": body})
+
+    now = [100.0]
+    cfg = ResponseCacheConfig(
+        prefixes=("/api/reels",),
+        short_exact=("/api/meetings",),
+        bypass_query_params=("block", "block_group", "tract", "q"),
+        ttl_s=60.0,
+        versioned_ttl_s=3600.0,
+        shared_dir=str(tmp_path / "shared"),
+    )
+    mw = ResponseCacheMiddleware(backend, cfg, clock=lambda: now[0], wall_clock=lambda: now[0], initial_version="v1")
+
+    async def req(path: str, qs: bytes = b""):
+        hdrs: dict[bytes, bytes] = {}
+        chunks: list[bytes] = []
+
+        async def send(msg):
+            if msg["type"] == "http.response.start":
+                hdrs.update((k.lower(), v) for k, v in msg["headers"])
+            elif msg["type"] == "http.response.body":
+                chunks.append(msg.get("body", b""))
+
+        await mw({"type": "http", "method": "GET", "path": path, "query_string": qs, "headers": []}, lambda: None, send)
+        return hdrs.get(b"x-cache"), hdrs.get(b"cache-control"), json.loads(b"".join(chunks))
+
+    async def run():
+        # short_exact uses ttl_s (60s), NOT versioned_ttl_s (3600s)
+        x1, cc1, d1 = await req("/api/meetings", b"limit=12")
+        assert x1 == b"MISS" and d1 == {"n": 1} and cc1 and b"stale-while-revalidate=300" in cc1
+        assert (await req("/api/meetings", b"limit=12"))[0] == b"HIT"
+        # long prefix stays cached past 60s
+        assert (await req("/api/reels", b"limit=12"))[0] == b"MISS"
+        now[0] += 61.0
+        assert (await req("/api/meetings", b"limit=12"))[0] == b"MISS"
+        assert (await req("/api/reels", b"limit=12"))[0] == b"HIT"
+        # bypass query params never enter memory or shared cache
+        before = calls["n"]
+        for qs in (b"block_group=011250119014", b"q=zoning"):
+            x, _, _ = await req("/api/reels", qs)
+            assert x is None
+            x2, _, _ = await req("/api/reels", qs)
+            assert x2 is None
+        assert calls["n"] == before + 4
+
+    asyncio.run(run())

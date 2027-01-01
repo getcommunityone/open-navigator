@@ -219,6 +219,29 @@ def test_live_votes_are_never_cached(app_and_config) -> None:
     assert guarded.matches("/api/stance/packs/civic-basics")
 
 
+# What #5947 added: a route under one of these is kept for hours unless it is on the short tier or excluded.
+ADDED_LONG_5947 = ("/api/reels", "/api/meeting/", "/api/jurisdictions/")
+ADDED_SHORT_5947 = (
+    "/api/meetings",
+    "/api/meetings/next",
+    "/api/meetings/topics",
+    "/api/decisions",
+    "/api/meetings/platform/{platform_meeting_id}",
+    "/api/jurisdictions/{jurisdiction_id}/bodies",
+)
+
+
+def test_no_5947_entry_keeps_a_short_lived_route_for_hours(app_and_config) -> None:
+    app, config = app_and_config
+    assert set(ADDED_LONG_5947) <= set(config.prefixes)
+    for p in (*SHORT_GET, *_get_paths(app)):
+        if p in SHORT_GET and p.startswith(ADDED_LONG_5947):
+            assert config.is_short(p) or not config.matches(p), p
+    for p in ADDED_SHORT_5947:
+        assert p in _get_paths(app) and config.matches(p) and config.is_short(p), p
+    assert all(any(p.startswith(e) for p in _get_paths(app)) for e in ADDED_LONG_5947)
+
+
 def _added_match(path: str) -> bool:
     return path in ADDED_EXACT or any(path.startswith(p) for p in ADDED_PREFIXES)
 
@@ -237,3 +260,30 @@ def test_every_added_entry_matches_a_real_route(app_and_config, entry: str) -> N
         assert entry in paths, entry
     else:
         assert any(p.startswith(entry) for p in paths), entry
+
+
+def test_short_ttl_and_bypass_query_params_5947(app_and_config) -> None:
+    """#5947: top public lists use short TTL; reader GEOIDs and free-text q always bypass cache."""
+    _, config = app_and_config
+    assert config.matches("/api/reels")
+    assert config.matches("/api/reels/overview")
+    assert config.matches("/api/meeting/123")
+    assert config.matches("/api/meeting/123/transcript")
+    # What a town's bodies answer depends on today's date.
+    assert config.matches("/api/jurisdictions/tuscaloosa_0177256/bodies") and config.is_short("/api/jurisdictions/tuscaloosa_0177256/bodies")
+    assert config.matches("/api/jurisdictions/x/council-districts") and not config.is_short("/api/jurisdictions/x/council-districts")
+    assert not config.matches("/api/meeting/123/comparison")
+    assert not config.matches("/api/me/neighborhood")
+    assert not config.matches("/api/my-block")
+    assert not config.matches("/api/near-home")
+    assert not config.matches("/api/reels/near")
+
+    for p in ("/api/meetings", "/api/meetings/next", "/api/meetings/topics", "/api/decisions"):
+        assert config.matches(p), p
+        assert config.is_short(p), p
+
+    for qs in (b"block=0112501190141000", b"block_group=011250119014", b"tract=01125011901", b"q=zoning", b"state=AL&q=water"):
+        assert config.has_bypass_param(qs), qs
+    # Several places are a reader's own list; one is a town's public page.
+    assert config.has_bypass_param(b"place=atown_1&place=btown_2") and config.has_bypass_param(b"place=atown_1&kinds=topic&place=btown_2")
+    assert not config.has_bypass_param(b"kinds=decision,topic&limit=12&offset=0&place=atown_1")

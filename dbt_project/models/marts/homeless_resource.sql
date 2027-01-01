@@ -5,6 +5,8 @@
         {'columns': ['state_code']},
         {'columns': ['jurisdiction_id']},
         {'columns': ['service_tags'], 'type': 'gin'},
+        {'columns': ['latitude', 'longitude']},
+        {'columns': ['zip']},
     ],
 ) }}
 /*
