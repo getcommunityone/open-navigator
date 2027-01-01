@@ -33,7 +33,7 @@ substantial structured frame and speaker data we paid for earlier:
 | Tier | Cost | Source | Status |
 | --- | --- | --- | --- |
 | **Tier 0** | **$0** | Existing `canonical_argument`, `instance_argument`, `question_instance`, `decision_speakers`, `event_decision`, and `person_government` resolved via `api/reel_officials.py` | **#5938 (this PR)** |
-| **Tier 1** | **$0 API** | Local embedding matcher (`#5940`) mapping `bronze_meeting_pass2_turn` (`role = 'official'`) onto the 196 Boydstun-framed `topic_question_reason` definitions | Planned (#5940) |
+| **Tier 1** | **$0 API** | Local embedding matcher (`#5940`, `python -m llm.policy_questions.match_official_frames`, `all-MiniLM-L6-v2` — blind check-set precision **85.7%** exact reason / **100.0%** side at `score>=0.35, margin>=0.08`) mapping `bronze_meeting_pass2_turn` (`role = 'official'`) onto the 196 Boydstun-framed `topic_question_reason` definitions into `bronze.bronze_official_turn_reason_match` → `public.leader_question_argument` | **#5940 (implemented)** |
 | **Tier 2** | Pennies | Optional precision verification via free daily Gemini keys or Jev on only the shortlisted official turns matched in Tier 1 | Future (requires owner spend approval) |
 
 ## API contracts (#5938)

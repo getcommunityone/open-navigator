@@ -127,3 +127,21 @@ models:
         description: "preempts (the state bills limit local authority), implements (they enable local action) or related (topic overlap only)."
       - name: evidence
         description: "How the link was found: the similarity score, any matched keyword and a snippet of the local question."
+  - name: stg_official_turn_reason_match
+    description: "Typed zero-cost local-embedding matches of sitting official turns onto topic_question_reason (#5940)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, transcript_id, turn_id, reason_id]
+    columns:
+      - name: video_id
+        tests: [not_null]
+      - name: transcript_id
+        tests: [not_null]
+      - name: turn_id
+        tests: [not_null]
+      - name: reason_id
+        tests: [not_null]
+      - name: side
+        tests:
+          - accepted_values:
+              values: ['for', 'against']

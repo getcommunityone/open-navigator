@@ -1,0 +1,139 @@
+version: 2
+
+models:
+  - name: leader_question_argument
+    description: >
+      Sitting officials' spoken turns mapped at $0 API cost onto Boydstun-framed topic_question_reason definitions
+      via local sentence embeddings (#5940). One row per (video_id, turn_id, reason_id) from the latest passed
+      transcript. person_id and is_roster_confirmed are set only on unique roster matches against person_government
+      (sitting officials only; candidates excluded).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'leader_frames']
+    constraints:
+      - type: primary_key
+        columns: [leader_question_argument_id]
+      - type: foreign_key
+        columns: [reason_id]
+        to: ref('topic_question_reason')
+        to_columns: [reason_id]
+      - type: foreign_key
+        columns: [policy_frame_id]
+        to: ref('policy_frame')
+        to_columns: [frame_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, turn_id, reason_id]
+    columns:
+      - name: leader_question_argument_id
+        description: "Primary key: md5(video_id|turn_id|reason_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: person_id
+        description: "Unique roster-confirmed sitting official id (person_government.person_id); null unless uniquely confirmed."
+        data_type: text
+      - name: is_roster_confirmed
+        description: "True only when person_id matched uniquely on the current government roster."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: speaker_name
+        description: "Roster-confirmed full name or heard official name."
+        data_type: text
+      - name: jurisdiction_id
+        description: "Government the recording belongs to (FK to jurisdictions); null when unplaced."
+        data_type: text
+      - name: jurisdiction_name
+        description: "Display name of the government."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code of the government."
+        data_type: text
+      - name: video_id
+        description: "Source recording id."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: video_url
+        description: "Link to the source recording."
+        data_type: text
+      - name: turn_id
+        description: "Turn id within the transcript (T1, T2 ...)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: start_seconds
+        description: "Second of the recording where the turn starts."
+        data_type: integer
+      - name: proposition_slug
+        description: "Topic question slug."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: question_label
+        description: "Plain-language question label from topic_question."
+        data_type: text
+      - name: side
+        description: "for or against."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['for', 'against']
+      - name: reason_id
+        description: "Matched topic_question_reason primary key (FK)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: reason_label
+        description: "Plain-language reason label."
+        data_type: text
+      - name: policy_frame_id
+        description: "Boydstun policy frame id (FK to policy_frame)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: frame_label
+        description: "Policy frame label."
+        data_type: text
+      - name: everyday_frame
+        description: "Everyday plain-words label for the policy frame."
+        data_type: text
+      - name: match_score
+        description: "Cosine similarity between the turn embedding and the reason definition."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: margin_score
+        description: "Cosine margin above the strongest opposite-side reason on the same question."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: excerpt
+        description: "Served or contact-scrubbed official turn excerpt (up to 400 chars)."
+        data_type: text
+      - name: model_name
+        description: "Local embedding model tag used for matching."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: matcher_version
+        description: "Matcher version (official-frames-v1)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: matched_at
+        description: "Timestamp when the match was computed."
+        data_type: timestamptz
+        constraints:
+          - type: not_null

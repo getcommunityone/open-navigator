@@ -3422,6 +3422,31 @@ sources:
           - name: version
           - name: extracted_at
           - name: loaded_at
+      - name: bronze_official_turn_reason_match
+        description: >
+          Zero-cost local-embedding matches of sitting official turns onto Boydstun-framed topic_question_reason
+          definitions (llm.policy_questions.match_official_frames, #5940). PK (video_id, transcript_id, turn_id,
+          reason_id). Sitting officials only; candidates excluded; unsafe speech excluded.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: transcript_id
+          - name: turn_id
+          - name: speaker_label
+          - name: speaker_name
+          - name: start_seconds
+          - name: proposition_slug
+          - name: side
+          - name: reason_id
+          - name: policy_frame_id
+          - name: everyday_frame
+          - name: match_score
+          - name: margin_score
+          - name: excerpt
+          - name: model_name
+          - name: matcher_version
+          - name: matched_at
+          - name: loaded_at
       - name: bronze_proposition_validation
         description: >
           The #1792 known-answer harness result per (proposition, axis, question_version, generated_at), loaded from

@@ -24,6 +24,7 @@ import asyncio
 import json
 from typing import Any, List, Literal, Optional
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
@@ -1438,9 +1439,6 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                 base_jur,
                 jur.lower(),
             )
-            if not dec_rows:
-                return await redact_response(empty, _FRAME_REDACT_FIELDS)
-
             target_pid = str(person["person_id"])
             by_meeting_dec: dict[str, list[Any]] = {}
             for r in dec_rows:
@@ -1503,9 +1501,12 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                     )
 
             if not matched_arg_ids:
-                return await redact_response(empty, _FRAME_REDACT_FIELDS)
+                # Fall through to Tier 1 (#5940) leader_question_argument rows before returning empty.
+                pass
 
-            peer_rows = await conn.fetch(
+            peer_rows = []
+            if matched_arg_ids:
+                peer_rows = await conn.fetch(
                 """
                 SELECT
                     qi.question_id,
@@ -1556,6 +1557,92 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                 if r["state_code"] and (r["jurisdiction_name"] or r["city"])
             }
             peer_rosters = await _fetch_rosters_for_places(conn, peer_places)
+
+            # Tier 1 (#5940): zero-cost local-embedding matches of sitting official turns onto topic_question_reason.
+            lqa_rows: list[Any] = []
+            lqa_peer_rows: list[Any] = []
+            try:
+                lqa_rows = await conn.fetch(
+                    """
+                    SELECT
+                        video_id, turn_id, proposition_slug, question_label, side,
+                        reason_id, reason_label, policy_frame_id, frame_label, everyday_frame,
+                        excerpt, matched_at
+                    FROM public.leader_question_argument
+                    WHERE person_id = $1 AND is_roster_confirmed = true
+                    ORDER BY matched_at DESC NULLS LAST, video_id, turn_id
+                    LIMIT 100
+                    """,
+                    target_pid,
+                )
+                lqa_reason_ids = sorted({r["reason_id"] for r in lqa_rows if r["reason_id"]})
+                if lqa_reason_ids:
+                    lqa_peer_rows = await conn.fetch(
+                        """
+                        SELECT
+                            person_id, speaker_name, jurisdiction_name, state_code,
+                            proposition_slug, reason_id, reason_label, side,
+                            policy_frame_id, frame_label, everyday_frame, excerpt
+                        FROM public.leader_question_argument
+                        WHERE reason_id = ANY($1::text[])
+                          AND is_roster_confirmed = true
+                          AND person_id IS NOT NULL
+                          AND person_id <> $2
+                          AND NOT (
+                              upper(coalesce(state_code, '')) = $3
+                              AND lower(coalesce(jurisdiction_name, '')) IN ($4, $5)
+                          )
+                        ORDER BY match_score DESC NULLS LAST, video_id
+                        LIMIT 40
+                        """,
+                        lqa_reason_ids,
+                        target_pid,
+                        state_code,
+                        base_jur,
+                        jur.lower(),
+                    )
+            except asyncpg.exceptions.UndefinedTableError:
+                logger.debug("leader_question_argument not published yet; serving Tier 0 only")
+
+            if not matched_arg_ids and not lqa_rows:
+                return await redact_response(empty, _FRAME_REDACT_FIELDS)
+
+            seen_lqa: set[tuple[str, str, str]] = set()
+            for r in lqa_rows:
+                excerpt = _safe_excerpt(r["excerpt"])
+                if r["excerpt"] and excerpt is None:
+                    continue
+                dedup_lqa = (r["video_id"], r["turn_id"], r["reason_id"])
+                if dedup_lqa in seen_lqa:
+                    continue
+                seen_lqa.add(dedup_lqa)
+                fid = r["policy_frame_id"] or "other"
+                flabel = r["frame_label"] or "Other"
+                ef = r["everyday_frame"] or everyday_frame(fid, flabel) or flabel
+                stance = "pro" if r["side"] == "for" else "con"
+                bucket = frame_agg.setdefault(
+                    fid, {"frame_id": fid, "frame_label": flabel, "everyday_frame": ef, "pro_count": 0, "con_count": 0}
+                )
+                if stance == "pro":
+                    bucket["pro_count"] += 1
+                else:
+                    bucket["con_count"] += 1
+                arguments.append(
+                    LeaderArgumentOut(
+                        question_id=r["proposition_slug"],
+                        question_text=r["question_label"],
+                        argument_id=r["reason_id"],
+                        stance=stance,
+                        label=r["reason_label"] or r["reason_id"],
+                        frame_id=r["policy_frame_id"],
+                        frame_label=flabel,
+                        everyday_frame=ef,
+                        verbatim_excerpt=excerpt,
+                        occurred_at=r["matched_at"],
+                        outcome_family=None,
+                        headline=None,
+                    )
+                )
 
         peer_by_meeting: dict[tuple[tuple[str, str], str], list[Any]] = {}
         for r in peer_rows:
@@ -1610,6 +1697,33 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                     break
             if len(similar_leaders) >= 20:
                 break
+
+        for r in lqa_peer_rows:
+            if len(similar_leaders) >= 20:
+                break
+            excerpt = _safe_excerpt(r["excerpt"])
+            if r["excerpt"] and excerpt is None:
+                continue
+            pkey = _roster_match_key(r["state_code"], r["jurisdiction_name"])
+            pk = (_norm_name(r["speaker_name"]), r["reason_id"], pkey)
+            if pk in seen_peers:
+                continue
+            seen_peers.add(pk)
+            similar_leaders.append(
+                SimilarLeaderOut(
+                    person_id=r["person_id"],
+                    name=r["speaker_name"],
+                    role="official",
+                    jurisdiction_name=r["jurisdiction_name"],
+                    state_code=r["state_code"],
+                    question_id=r["proposition_slug"],
+                    argument_id=r["reason_id"],
+                    argument_label=r["reason_label"],
+                    stance="pro" if r["side"] == "for" else "con",
+                    everyday_frame=r["everyday_frame"] or everyday_frame(r["policy_frame_id"], r["frame_label"]),
+                    verbatim_excerpt=excerpt,
+                )
+            )
 
         frame_totals = sorted(
             (LeaderFrameCountOut(**v) for v in frame_agg.values()),
