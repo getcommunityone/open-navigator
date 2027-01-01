@@ -4,7 +4,7 @@ branch: fix/6001-saved-answers-code-version
 title: "fix(api): answers saved by the old code are not served after an update (#6001)"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
+reviewer: claude-code
 head_sha: 9151b676c8a659175d5d2faa9db17a894262de7b
 verdict: approve
 ---
@@ -13,8 +13,8 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #6002 on `fix/6001-saved-answers-code-version`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Saved answers on disk were filed by the data's version only, and they outlive a restart, so a code update kept serving the
+old code's answers for up to six hours. They are now filed under a hash of the API's own code as well.
 
 ## Scope of Change
 
@@ -35,7 +35,10 @@ See the PR checks on `9151b676c8a6`.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- The cause was seen, not guessed: the same request answered `X-Cache: SHARED` without the new field, and with it once the
+  query string differed.
+- The hash is of file contents, so a new checkout of the same code keeps its saved answers, and all workers agree.
+- Nothing changes for an app that gives no code version: the file names stay as they were.
 
 ## Findings
 
@@ -45,11 +48,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Reading the files adds about half a second to the API's start.
 
 ## Verdict
 
