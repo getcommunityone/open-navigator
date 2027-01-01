@@ -616,7 +616,7 @@ homepage_url VARCHAR(500)  -- Use website_url instead
 - Still use `website_url` for the primary/official website
 
 **✅ ALWAYS DO THIS:**
-- ✅ OpenStates database is at `postgresql://postgres:password@localhost:5433/openstates`
+- ✅ OpenStates database is at `localhost:5433/openstates` (the address is in `OPENSTATES_DATABASE_URL`)
 - ✅ Check if database exists: `psql -h localhost -p 5433 -U postgres -d openstates -c "\dt"`
 - ✅ The database is ALREADY running on port **5433** (not 5432)
 - ✅ Use existing connection - don't create new containers
@@ -627,7 +627,7 @@ homepage_url VARCHAR(500)  -- Use website_url instead
    - Database name: `openstates`
    - Contains: `opencivicdata_person` table (22,546+ legislators)
    - Source data for legislators, bills, votes
-   - Connection: `postgresql://postgres:password@localhost:5433/openstates`
+   - Connection: `OPENSTATES_DATABASE_URL`
 
 2. **Production PostgreSQL** (localhost:5433)
    - Database name: `open_navigator`
@@ -637,7 +637,7 @@ homepage_url VARCHAR(500)  -- Use website_url instead
      - `staging` schema: Cleaned/validated data (for dbt intermediate processing)
      - `intermediate` schema: Enriched data (for dbt intermediate processing)
    - **THIS IS WHAT THE API SHOULD USE** (public schema only)
-   - Connection: `postgresql://postgres:password@localhost:5433/open_navigator`
+   - Connection: `OPEN_NAVIGATOR_DATABASE_URL`
 
 3. **Neon PostgreSQL** (cloud - for production deployment)
    - Used for `contact`, `jurisdiction`, `organization_nonprofit`, `jurisdiction_state_aggregate`
@@ -649,7 +649,7 @@ homepage_url VARCHAR(500)  -- Use website_url instead
 **✅ API SHOULD USE:**
 - `open_navigator` database, `public` schema (or marts from dbt)
 - Tables: `jurisdiction_state_aggregate`, `jurisdiction`, `contact`, `organization_nonprofit`
-- Connection string: `NEON_DATABASE_URL_DEV` or `postgresql://postgres:password@localhost:5433/open_navigator`
+- Connection string: `NEON_DATABASE_URL_DEV`
 
 **❌ API SHOULD AVOID (use marts instead):**
 - Direct queries to `bronze.*` schema (use dbt marts in public schema)
