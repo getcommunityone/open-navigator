@@ -170,6 +170,16 @@ def test_meetings_selector_leaves_out_the_topic_tests():
     assert "assert_keyword_scan_covers_every_transcript" in excluded
 
 
+def test_recap_videos_are_known_before_the_recent_meetings_list():
+    """A recap posted today was listed as a meeting until the next night, and failed the topics step (#6006)."""
+    import yaml
+
+    selectors = Path(tn.__file__).resolve().parents[4] / "dbt_project" / "selectors.yml"
+    by_name = {s["name"]: s for s in yaml.safe_load(selectors.read_text())["selectors"]}
+    union = by_name[tn.MEETINGS_SELECTOR]["definition"]["union"]
+    assert {"method": "fqn", "value": "int_not_a_meeting_recording"} in union
+
+
 def test_meetings_step_leaves_out_checks_on_tables_the_topics_step_builds():
     """A test reading event_documents and a topics-step table would compare tonight's rows with last night's (#5067)."""
     import re

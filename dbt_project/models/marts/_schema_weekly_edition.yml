@@ -60,23 +60,24 @@ models:
         description: >
           How the link was found: cousub_code (the county code inside a town's geoid), place_boundary_overlay
           (Census place and county polygons), county_fips_enrichment (jurisdiction_county_crosswalk, for a city
-          with no polygon), nces_relationship_file (the NCES school district to county file, #3513) or
-          district_point (the county holding a school district's point, for a district the file lacks).
+          with no polygon), nces_relationship_file (the NCES school district to county file, #3513),
+          district_point (the county holding a school district's point, for a district the file lacks) or
+          nces_school_file (the county where most of the district's schools are, for a district with neither, #6006).
         data_type: text
         constraints:
           - type: not_null
           - type: check
-            expression: "relationship_source in ('cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'nces_relationship_file', 'district_point')"
+            expression: "relationship_source in ('cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'nces_relationship_file', 'district_point', 'nces_school_file')"
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'nces_relationship_file', 'district_point']
+                values: ['cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'nces_relationship_file', 'district_point', 'nces_school_file']
       - name: land_share
         description: >
           Share of the place's area in this county, 0 to 1: 1 for a town (county subdivisions sit in one county),
           the polygon overlap for a city, the district's land share from the NCES file for a school district; null
-          for crosswalk cities and districts placed by their point, where we have no area.
+          for crosswalk cities and districts placed by their point or their schools, where we have no area.
         data_type: numeric(6,4)
         constraints:
           - type: check

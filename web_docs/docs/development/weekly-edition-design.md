@@ -137,7 +137,8 @@ code inside each town's geoid. `place_county` is built in dbt from those:
 | City | place polygon over county polygons; every county with at least 1% of the area, and always the largest | `place_boundary_overlay` | 32,312 (1,167 in two or more counties) |
 | City with no polygon | `jurisdiction_county_crosswalk` | `county_fips_enrichment` | 21 |
 | School district | every county the NCES school district to county file gives it (#3513) | `nces_relationship_file` | 13,192 of 13,628 districts, 4,019 of them in more than one county (GRF23 file, 19,311 district-county rows, local warehouse 2026-12-18) |
-| School district the NCES file lacks | the county holding the district's point | `district_point` | 17 (10,856 of 10,893 before #3513). 419 districts have no county; none of them has recorded meetings |
+| School district the NCES file lacks | the county holding the district's point | `district_point` | 17 (10,856 of 10,893 before #3513) |
+| School district with neither (special services districts, county offices of education) | the county where most of its schools are, from the NCES public school file (#6006) | `nces_school_file` | 392 of the 419 left (local, 2027-01-01). For districts the NCES district file has, this rule gives one of its counties for 13,019 of 13,033 |
 
 `land_share` is the overlap share for cities, 1 for towns, and null where we have no area. What remains missing: a
 school district that crosses a county line shows in one county's roll-up only, because the warehouse has no school
@@ -170,7 +171,7 @@ downstream edition models, fill in the coverage row above, and lower the test's 
 
 **`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
 `jurisdictions`. Columns: `relationship_source` (`cousub_code`, `place_boundary_overlay`, `county_fips_enrichment`,
-`nces_relationship_file` or `district_point`) and
+`nces_relationship_file`, `district_point` or `nces_school_file`) and
 `land_share` (the share of the place's land in that county, where the file gives it).
 
 **`weekly_edition`**: one row per place per week.

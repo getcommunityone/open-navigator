@@ -35,6 +35,9 @@
         roll-up.
       - school district the file lacks: the county whose polygon holds the district's point (jurisdictions
         latitude/longitude). relationship_source 'district_point', land_share null, one county.
+      - school district with neither (special services districts, county offices of education): the county where most of
+        its schools are, from the NCES public school file (bronze_nces_school_geocode, #6006). relationship_source
+        'nces_school_file', land_share null, one county.
     Counties and states have no rows.
 */
 
@@ -119,12 +122,30 @@ district_county as (
     order by p.jurisdiction_id, cb.geoid
 ),
 
+district_school as (
+    select distinct on (p.jurisdiction_id)
+        p.jurisdiction_id, c.county_jurisdiction_id, 'nces_school_file'::text as relationship_source,
+        null::numeric as land_share
+    from place as p
+    inner join (
+        select leaid, cnty, count(distinct ncessch) as schools
+        from {{ source('bronze', 'bronze_nces_school_geocode') }}
+        group by 1, 2
+    ) as s on s.leaid = p.geoid
+    inner join county as c on c.county_geoid = s.cnty
+    where p.jurisdiction_type = 'school_district'
+      and not exists (select 1 from district_file as df where df.jurisdiction_id = p.jurisdiction_id)
+      and not exists (select 1 from district_county as dc where dc.jurisdiction_id = p.jurisdiction_id)
+    order by p.jurisdiction_id, s.schools desc, s.cnty
+),
+
 linked as (
     select * from town_county
     union all select * from city_county
     union all select * from city_fallback
     union all select * from district_file
     union all select * from district_county
+    union all select * from district_school
 )
 
 select
