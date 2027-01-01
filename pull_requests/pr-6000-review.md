@@ -4,7 +4,7 @@ branch: fix/5972-leaflet-after-tests
 title: "fix(web_app): a map that loads after a test no longer fails the whole run (#5972)"
 author: jcbowyer
 reviewed_at: 2027-01-01
-reviewer: github-actions
+reviewer: claude-code
 head_sha: a7bc99213a59d5de26ebe9a295c8809e7424b8ff
 verdict: approve
 ---
@@ -13,8 +13,9 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #6000 on `fix/5972-leaflet-after-tests`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Our maps load lazily, so in a test without a browser window the map library can load after the test has passed and fail the
+whole run with "window is not defined". The test runner now lets go of that one error, by its message and its source in
+`node_modules/leaflet`. Every other unhandled error still fails the run.
 
 ## Scope of Change
 
@@ -34,7 +35,9 @@ See the PR checks on `a7bc99213a59`.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Reproduced first: the run ended with exit code 1 before the change and 0 after it.
+- The rule needs both the message and the library's own path, and a test covers an error that only looks like it.
+- No site code changes: only the test settings.
 
 ## Findings
 
@@ -44,11 +47,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+None.
 
 ## Verdict
 
