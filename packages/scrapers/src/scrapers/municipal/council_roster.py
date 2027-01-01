@@ -110,7 +110,7 @@ CONFIGS: dict[str, MunicipalCouncilConfig] = {
         state_code="AL",
         state="Alabama",
         # Headshots live on per-district pages as a CSS background-image, not on
-        # the roster page — e.g. /citycouncil/district-5 for Kip Tyner.
+        # the roster page — e.g. /citycouncil/district-5.
         member_page_template="https://www.tuscaloosa.com/citycouncil/district-{district}",
     ),
     "boston": MunicipalCouncilConfig(
@@ -299,7 +299,7 @@ CURATED_ROSTERS: dict[str, list[CouncilMember]] = {
         CouncilMember("Raevan Howard", "City Councilor", "Tuscaloosa Government", "AL", "Alabama", "District 2"),
         CouncilMember("Richard Henry", "City Councilor", "Tuscaloosa Government", "AL", "Alabama", "District 3"),
         CouncilMember("Lee Busby", "City Councilor", "Tuscaloosa Government", "AL", "Alabama", "District 4"),
-        CouncilMember("Kip Tyner", "City Councilor", "Tuscaloosa Government", "AL", "Alabama", "District 5"),
+        CouncilMember("Erica Grant", "City Councilor", "Tuscaloosa Government", "AL", "Alabama", "District 5"),
         CouncilMember("John Faile", "City Councilor", "Tuscaloosa Government", "AL", "Alabama", "District 6"),
         CouncilMember("Cassius Lanier", "City Councilor", "Tuscaloosa Government", "AL", "Alabama", "District 7"),
     ],
