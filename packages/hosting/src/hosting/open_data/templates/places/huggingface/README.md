@@ -50,10 +50,12 @@ Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school dist
 
 ## Please read before you count anything
 
-- **This isn't a full list of governments.** A place is here only when its website worked at our last check and, unless it is
+- **This isn't a full list of governments.** A place is here only when its website was up at our last check and, unless it is
   a government address such as `.gov`, its page names the place. A missing place tells you nothing about that place.
 - **Some school districts share one website**, because one office runs several districts. Count districts by
   `jurisdiction_id`, not by `website_url`.
+- **Some government sites turn automated visits away.** We list a `.gov` site that answered that way, because it is running
+  and nobody else can hold that name, but we haven't read its page.
 - **A missing body isn't a "no".** Most places here have no body listed, because we haven't read a record that names one. A place
   can have a planning board listed and no council, because we found a record of only one of them.
 - **Don't rank places by row counts.** More bodies usually means we read more records there.

@@ -22,12 +22,14 @@ latest_source as (
     order by jurisdiction_id, is_video, last_ok_at desc, url
 ),
 
--- the last check of each address itself; one of another address (a neighbour's site, an old one) says nothing about it
+-- the last check of each address itself; one of another address (a neighbour's site, an old one) says nothing about it.
+-- A site on a government domain that answers "no automated visits" is up, and nobody else can hold that name.
 address_check as materialized (
     select distinct on (jurisdiction_id, {{ bare_url('url') }})
-        jurisdiction_id, {{ bare_url('url') }} as address, checked_at, is_working, final_url
+        jurisdiction_id, {{ bare_url('url') }} as address, checked_at, final_url,
+        is_working or ({{ is_government_domain('url') }} and coalesce(status_code in (401, 403, 406, 429), false)) as is_working
     from {{ ref('stg_jurisdiction_url_check') }}
-    where is_checked
+    where is_checked or error = 'host_blocked'
     order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
 ),
 

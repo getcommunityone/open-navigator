@@ -352,3 +352,25 @@ def test_a_page_read_takes_the_sites_never_checked_too():
 
     assert [x.jurisdiction_id for x in c.load_pages_to_read(Engine(), 30)] == [
         "new.org_1", "new.gov_1", "works.org_1", "slow.org_1"]
+
+
+def test_the_home_line_is_tried_once_and_only_after_a_page_read(capsys):
+    seen = []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def execute(self, statement, *_):
+            seen.append(str(statement))
+            return type("R", (), {"all": lambda self: [("a_1", "https://a.gov", "A", "city")]})()
+
+    engine = type("E", (), {"connect": lambda self: Conn()})()
+    assert [x.url for x in c.load_refused(engine)] == ["https://a.gov"]
+    assert "IS DISTINCT FROM 'home_line'" in seen[0] and "last.status_code = 403" in seen[0]
+    with pytest.raises(SystemExit):
+        c.main(["--home-line"])
+    assert "need --read-page" in capsys.readouterr().err

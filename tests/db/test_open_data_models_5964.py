@@ -46,6 +46,8 @@ INSERT INTO jurisdictions VALUES
     ('same_9900200024', '9900200024', 'Samename', 'town', 'ZZ', 'Testland', 'https://samename.gov', true),
     ('reviewed_9900025', '9900025', 'Reviewed', 'city', 'ZZ', 'Testland', 'https://reviewed.gov', true),
     ('unnamed_9900026', '9900026', 'Unnamed', 'city', 'ZZ', 'Testland', 'https://unnamed.org', true),
+    ('refuses_9900027', '9900027', 'Refuses', 'city', 'ZZ', 'Testland', 'https://refuses.gov', true),
+    ('closed_9900028', '9900028', 'Closed', 'city', 'ZZ', 'Testland', 'https://closed.org', true),
     ('first_99001', '99001', 'First County', 'county', 'ZZ', 'Testland', null, true),
     ('second_99002', '99002', 'Second County', 'county', 'ZZ', 'Testland', null, true);
 CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
@@ -75,6 +77,12 @@ INSERT INTO stg_jurisdiction_url_check
     SELECT jurisdiction_id, website_url, '2026-12-19T00:00Z', true, jurisdiction_id <> 'bought_9900019', website_url,
            CASE WHEN jurisdiction_id IN ('unnamed_9900026', 'weak_9900012') THEN 'page_read' ELSE 'page_named' END
     FROM jurisdictions WHERE website_url IS NOT NULL AND jurisdiction_id NOT IN ('unread_9900020', 'neighbour_9900004');
+ALTER TABLE stg_jurisdiction_url_check ADD COLUMN status_code integer;
+ALTER TABLE stg_jurisdiction_url_check ADD COLUMN error text;
+-- both sites turn automated visits away: on a government name that still shows the site is up
+INSERT INTO stg_jurisdiction_url_check VALUES
+    ('refuses_9900027', 'https://refuses.gov', '2026-12-21T00:00Z', false, false, null, 'page_read', 403, 'host_blocked'),
+    ('closed_9900028', 'https://closed.org', '2026-12-21T00:00Z', true, false, null, 'page_read', 403, null);
 CREATE TEMP TABLE open_data_left_out (left_out_id text, jurisdiction_id text, what text, address text, reason text,
     governing_body_id text);
 INSERT INTO open_data_left_out VALUES
@@ -241,8 +249,9 @@ def test_only_governments_with_a_working_link(built):
     # Twins, who can't share one; Sold, whose address now opens a visitor site;
     # Hamlet, a village with the site of the town around it; Bought, whose page was taken over, whatever an ordinary check said
     # later; Unread; Inner, a page inside another site; Elsewhere, which now leads to a page that isn't its own; the second
-    # Samename, whose address doesn't say which one it is; Reviewed, on the reviewed list.
-    # Kept: League and Encyclopedia. A government's own address is a public fact, whoever's list we found it in.
+    # Samename, whose address doesn't say which one it is; Reviewed, on the reviewed list; Closed, which turns us away and isn't on a
+    # government name.
+    # Kept: Refuses, a government name that turns automated visits away. League and Encyclopedia. A government's own address is a public fact, whoever's list we found it in.
     assert _rows(built, "SELECT jurisdiction_id, ocd_id, fips, website_url, agenda_portal_url, platform, "
                         "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals ORDER BY 1") == [
         ("agreed_9900013", None, None, "https://agr.org", None, None, None, "2026-12-20"),
@@ -250,6 +259,7 @@ def test_only_governments_with_a_working_link(built):
         ("league_9900008", None, None, "https://league.example.org", None, None, None, "2026-12-20"),
         ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),
         ("parish_9900011", None, None, "https://bayoupolicejury.com", None, None, None, "2026-12-20"),
+        ("refuses_9900027", None, None, "https://refuses.gov", None, None, None, "2026-12-21"),
         ("same_9900100023", None, "99001", "https://samename-firstzz.gov", None, None, None, "2026-12-20"),
         ("testville_9900001", "ocd-division/country:us/state:zz/place:testville", "99001", "https://testville.gov",
          "https://testville.legistar.com", "legistar", "https://testville.swagit.com", "2026-12-10")]

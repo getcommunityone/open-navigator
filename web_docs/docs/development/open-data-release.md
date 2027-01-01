@@ -80,6 +80,8 @@ topic tables are too.
 - **A government's own website address is a public fact** (owner, 2026-12-31). It goes in whoever's list we found it in,
   Wikipedia, NACo and the state leagues included. What counts is whether the address is right. We take only the address
   from those lists, never their text or other fields.
+- **A government name that turns automated visits away counts as up.** A `.gov` site that answers 403 is running, and nobody
+  else can hold that name. Any other address has to open and name its place.
 - **A doubtful match is left out.** That is an address without the place's name that only one list gives and whose page
   doesn't name the place either, a county's site on a city or town, a town's site on the village inside it, and an address two towns of one state
   both have.

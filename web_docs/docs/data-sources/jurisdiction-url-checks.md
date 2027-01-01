@@ -34,6 +34,10 @@ keeps `source = 'page_read'`. That isn't a failed check, because a bot check or 
 right site, so our own site keeps the link. The open data takes only `page_named`. The page's text is read and not kept.
 An address that timed out or dropped the connection is tried again on the next run.
 
+**`--read-page --home-line` gives a refused site one more try.** Many governments refuse an address that belongs to a VPN. Each
+site that answered 403 or dropped the connection gets one request over the home line, still as `open-navigator`. One that
+fails there too is saved with `source = 'home_line'` and isn't tried again for 30 days. It won't start when no VPN is up.
+
 `--titles` saves each title, with the answer in `names_its_place`, so a person can look for pages that name another place.
 
 Code: `packages/ingestion/src/ingestion/jurisdiction_urls/check.py`.
