@@ -21363,6 +21363,11 @@ export interface components {
              */
             cause?: string | null;
             /**
+             * Decision Context
+             * @description Whether speakers spoke in a meeting with a recorded vote on the topic ('vote') or general discussion without a vote ('discussion') (#5982).
+             */
+            decision_context?: ("vote" | "discussion") | null;
+            /**
              * Everyday Frame
              * @description The reason's frame in everyday words (policy_frame.everyday_label).
              */

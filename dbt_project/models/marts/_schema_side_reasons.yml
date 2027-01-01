@@ -261,8 +261,9 @@ models:
   - name: topic_place_reason
     description: >
       Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug,
-      place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served
-      example quote per reason. place_level is national, state or county; voice is resident, applicant, or official (#5967); reason_key is
+      place_level, place_key, decision_context, side, voice, reason_key), with plain counts of speakers and meetings and one served
+      example quote per reason. place_level is national, state or county; decision_context is 'vote' (recorded vote on
+      the topic in the meeting) or 'discussion' (#5982); voice is resident, applicant, or official (#5967); reason_key is
       a reason_id, other or no_reason_given. Counts are sizes for one load, never a trend.
     config:
       materialized: table
@@ -287,10 +288,10 @@ models:
         to_columns: [meeting_reading_side_id]
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [proposition_slug, place_level, place_key, side, voice, reason_key]
+          combination_of_columns: [proposition_slug, place_level, place_key, decision_context, side, voice, reason_key]
     columns:
       - name: topic_place_reason_id
-        description: "md5(proposition_slug|place_level|place_key|side|voice|reason_key). Primary key."
+        description: "md5(proposition_slug|place_level|place_key|decision_context|side|voice|reason_key). Primary key."
         data_type: text
         constraints:
           - type: not_null
@@ -384,6 +385,15 @@ models:
       - name: everyday_frame
         description: "That frame in everyday words (topic_question_reason.everyday_frame)."
         data_type: text
+      - name: decision_context
+        description: "'vote' when the meeting has a recorded vote on the topic (meeting_reading_vote, excluding no_vote/unclear); else 'discussion' (#5982)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['vote', 'discussion']
 
   - name: topic_place_reason_person
     description: >
@@ -494,3 +504,12 @@ models:
       - name: cause
         description: "This person's own cause, or null."
         data_type: text
+      - name: decision_context
+        description: "'vote' or 'discussion' (the card's, #5982)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['vote', 'discussion']

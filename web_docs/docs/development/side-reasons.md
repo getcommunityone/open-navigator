@@ -123,7 +123,7 @@ alone are left out of the gate and reported, because the speech often gives the 
 `GET /api/topics/{topic}/question-readings?question=<slug>` adds, for the scope and for each state or county area:
 
 - `reasons[]`: `side`, `reason_id`, `label`, `family`, `speakers`, `meetings`, `quote`, `speaker_display`, `video_id`, `video_url`,
-  `start_seconds`, `voice` (`resident`, `applicant`, or `official`, #5967), up to 8 per `(side, voice)`, ordered by speakers. One quote per reason, chosen
+  `start_seconds`, `voice` (`resident`, `applicant`, or `official`, #5967), `decision_context` (`'vote'` when the meeting has a recorded vote on the topic in `meeting_reading_vote` excluding `no_vote`/`unclear`, else `'discussion'`, #5982), up to 8 per `(decision_context, side, voice)`, ordered by speakers. One quote per reason, chosen
   so each side gets its own speakers' words;
 - `question_kind` (#5967): `'general'` for general topic questions or `'decision'` for specific project, site, permit, or tax-break decisions (on both `QuestionRef` and `TopicQuestionReadings`; null on older serving copies without the column);
 - `no_reason_speakers` `{for, against}`: residents who spoke but gave no reason;
@@ -152,7 +152,10 @@ cards (#3595, the owner's screenshot of 14 December 2026):
 - the applicant's reasons on their own card, the person shown as "The applicant" (one speaker is enough, since the
   applicant is usually one party);
 - sitting officials' reasons on their own card (`"Official"` / `"Officials"` pill, one speaker is enough, #5967), never
-  mixed with residents or applicants, and a `"General topic question"` or `"Project / decision"` pill next to the question;
+  mixed with residents or applicants;
+- two separate sections when `decision_context` is served (#5982): **Reasons from votes (decisions)** (meetings with a
+  recorded vote on the topic) and **Reasons from general discussion** (meetings without a recorded vote), replacing the
+  older slug-based question pill so the split always reflects real votes. Empty sections are omitted;
 - behind the ⓘ: how many gave no reason or another reason, the list version, and that counts are speakers per meeting
   (a regular commenter counts once per meeting), not people;
 - nothing at all when the place isn't comparable under the [trend measures](trend-measures.md) rule, when the question has

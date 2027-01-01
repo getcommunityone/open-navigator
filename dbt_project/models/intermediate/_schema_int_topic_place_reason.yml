@@ -77,3 +77,11 @@ models:
         description: "The place at that level: 'US' for national, the state_code for state, the 5-digit county geoid for county."
       - name: place_state
         description: "2-letter state code of the place; null on the national row."
+      - name: decision_context
+        description: >
+          'vote' when the meeting has a recorded vote on the topic in meeting_reading_vote (excluding no_vote and
+          unclear); else 'discussion' (general discussion or public comment without a recorded vote).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['vote', 'discussion']

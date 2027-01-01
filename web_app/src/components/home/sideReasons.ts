@@ -72,6 +72,12 @@ export interface ReasonSide {
   noReason: string | null
 }
 
+export interface ReasonSection {
+  context: 'vote' | 'discussion'
+  heading: string
+  sides: ReasonSide[]
+}
+
 export interface SideReasonsView {
   /** #3595: the topic's neutral problem statement, or null when none is written. */
   problem: string | null
@@ -79,6 +85,8 @@ export interface SideReasonsView {
   question: string | null
   /** #5967: distinguishes general topic questions from specific project/permit decisions. */
   questionKind: 'general' | 'decision' | null
+  /** #5982: vote (decision) vs general discussion sections, when decision_context is served. */
+  sections: ReasonSection[]
   sides: ReasonSide[]
   /** The ⓘ text: how the reasons are tagged, what is left out, the list version. */
   basis: string
@@ -177,31 +185,48 @@ export function sideReasonsView(o: {
   const all = d.reasons ?? []
   const none = { for: d.no_reason_speakers?.for ?? 0, against: d.no_reason_speakers?.against ?? 0 }
   const other = { for: d.other_reason_speakers?.for ?? 0, against: d.other_reason_speakers?.against ?? 0 }
-  const sides: ReasonSide[] = (['against', 'for'] as const).map((side) => {
-    const resident = lines(all.filter((r) => r.side === side && r.voice === 'resident'))
-    // Officials and applicants speak in their own roles, so even 1 on record shows on a separate card (#5967).
-    const official = lines(all.filter((r) => r.side === side && r.voice === 'official'), 1)
-    const applicant = lines(all.filter((r) => r.side === side && r.voice === 'applicant'), 1)
-    const took = side === 'for' ? o.speakersFor : o.speakersAgainst
-    const tagged = all.some((r) => r.side === side) || none[side] > 0 || other[side] > 0
-    const empty =
-      resident.length || official.length || applicant.length
-        ? null
-        : tagged || (took ?? 0) > 0
-          ? `No reason was given by ${REASON_MIN_SPEAKERS} or more people on this side.`
-          : 'No one we read took this side.'
-    const noReason = none[side] > 0 ? `${peopleWord(none[side])} gave no reason.` : null
-    return { side, heading: side === 'for' ? 'For' : 'Against', color: side === 'for' ? o.forColor : o.againstColor, lines: resident, official, applicant, empty, noReason }
-  })
+  const buildSides = (ctx: 'vote' | 'discussion' | null): ReasonSide[] =>
+    (['against', 'for'] as const).map((side) => {
+      const scoped = ctx ? all.filter((r) => r.decision_context === ctx) : all
+      const resident = lines(scoped.filter((r) => r.side === side && r.voice === 'resident'))
+      // Officials and applicants speak in their own roles, so even 1 on record shows on a separate card (#5967).
+      const official = lines(scoped.filter((r) => r.side === side && r.voice === 'official'), 1)
+      const applicant = lines(scoped.filter((r) => r.side === side && r.voice === 'applicant'), 1)
+      const took = side === 'for' ? o.speakersFor : o.speakersAgainst
+      const tagged = scoped.some((r) => r.side === side) || (!ctx && (none[side] > 0 || other[side] > 0))
+      const empty =
+        resident.length || official.length || applicant.length
+          ? null
+          : ctx
+            ? tagged
+              ? `No reason was given by ${REASON_MIN_SPEAKERS} or more people on this side.`
+              : 'No reasons recorded on this side.'
+            : tagged || (took ?? 0) > 0
+              ? `No reason was given by ${REASON_MIN_SPEAKERS} or more people on this side.`
+              : 'No one we read took this side.'
+      const noReason = !ctx && none[side] > 0 ? `${peopleWord(none[side])} gave no reason.` : null
+      return { side, heading: side === 'for' ? 'For' : 'Against', color: side === 'for' ? o.forColor : o.againstColor, lines: resident, official, applicant, empty, noReason }
+    })
+  const sides = buildSides(null)
+  const hasContext = all.some((r) => r.decision_context === 'vote' || r.decision_context === 'discussion')
+  const sections: ReasonSection[] = hasContext
+    ? ([
+        { context: 'vote', heading: 'Reasons from votes (decisions)', sides: buildSides('vote') },
+        { context: 'discussion', heading: 'Reasons from general discussion', sides: buildSides('discussion') },
+      ] as const)
+        .filter((sec) => sec.sides.some((s) => s.lines.length || s.official.length || s.applicant.length))
+        .map((sec) => ({ context: sec.context, heading: sec.heading, sides: sec.sides }))
+    : []
   const words = o.sideWords ? ` ("${o.sideWords.against}" and "${o.sideWords.for}")` : ''
   const basis =
     `We tag each speaker's reason from their own words in the meeting, using a fixed list of reasons for this question${words} ` +
     `(list version ${d.reason_list_version}). Resident reasons show when ${REASON_MIN_SPEAKERS} or more residents gave them, and a person counts once per meeting. ` +
     `Against: ${peopleWord(none.against)} gave no reason and ${peopleWord(other.against)} gave one not on the list. ` +
     `For: ${peopleWord(none.for)} gave no reason and ${peopleWord(other.for)} gave one not on the list. ` +
+    'Meetings with a recorded vote on the topic (decisions) and meetings with general discussion only are shown in separate sections. ' +
     'Residents, officials, and applicants (or people speaking for them) are shown on separate cards and never mixed. ' +
     "Each card's sentence is one speaker's own judgment, put in plain words and picked by a fixed rule from the people who gave that reason; " +
     "where no judgment is served it shows the reason list's words. The line under it is what that speaker said causes the problem. " +
     'Every person listed has their own quote, checked word for word against the transcript.'
-  return { problem: o.problem?.trim() || null, question: asQuestion(o.question), questionKind: o.questionKind ?? null, sides, basis }
+  return { problem: o.problem?.trim() || null, question: asQuestion(o.question), questionKind: o.questionKind ?? null, sections, sides, basis }
 }

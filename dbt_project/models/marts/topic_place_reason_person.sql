@@ -24,7 +24,7 @@ with leveled as (
 ),
 
 card as (
-    select topic_place_reason_id, proposition_slug, place_level, place_key, side, voice, reason_key, card_side_id
+    select topic_place_reason_id, proposition_slug, place_level, place_key, decision_context, side, voice, reason_key, card_side_id
     from {{ ref('topic_place_reason') }}
     where reason_kind = 'reason'
 ),
@@ -34,7 +34,7 @@ one_per_speaker as (
         select
             l.*,
             row_number() over (
-                partition by l.proposition_slug, l.place_level, l.place_key, l.side, l.voice, l.reason_key,
+                partition by l.proposition_slug, l.place_level, l.place_key, l.decision_context, l.side, l.voice, l.reason_key,
                              l.video_id, l.speaker_label
                 order by (l.evidence_quote_served is null), length(l.evidence_quote_served), l.reason_rank,
                          l.meeting_reading_side_id
@@ -67,8 +67,9 @@ select
     p.evidence_start_seconds::integer                               as start_seconds,
     p.evidence_quote_served::text                                   as quote,
     p.moral_evaluation::text                                        as moral_evaluation,
-    p.cause::text                                                   as cause
+    p.cause::text                                                   as cause,
+    c.decision_context::text                                        as decision_context
 from one_per_speaker as p
 join card as c
     on c.proposition_slug = p.proposition_slug and c.place_level = p.place_level and c.place_key = p.place_key
-   and c.side = p.side and c.voice = p.voice and c.reason_key = p.reason_key
+   and c.decision_context = p.decision_context and c.side = p.side and c.voice = p.voice and c.reason_key = p.reason_key
