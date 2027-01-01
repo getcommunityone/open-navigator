@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from scrapers.officials import crawl
+from scrapers.officials import crawl, history
 from scrapers.officials import read_pages as rp
 from scrapers.platforms.http import Blocked, RobotsDisallowed
 
@@ -106,8 +106,8 @@ def test_a_place_is_saved_whole_and_nothing_is_deleted():
     conn = Conn()
     crawl.save(conn, result)
     assert conn.commits == 1
-    assert len(conn.ran) == len(result.people) + len(result.reads)
-    assert all(sql.startswith("INSERT INTO bronze.bronze_official_page_") for sql, _ in conn.ran)
+    assert len(conn.ran) == 2 * len(result.people) + len(result.reads)  # each member also goes into the history (#6065)
+    assert all(sql.strip().startswith("INSERT INTO bronze.bronze_official_") for sql, _ in conn.ran)
 
 
 def test_a_place_with_no_council_page_still_gets_a_row_so_it_is_not_asked_again():
@@ -125,4 +125,5 @@ def test_the_dbt_macro_makes_the_same_tables():
         return [" ".join(line.lower().split()).rstrip(",") for line in body.strip().splitlines()]
 
     made = re.findall(r"create table if not exists \S+ \(.*?\n\)", macro, re.DOTALL)
-    assert [columns(m) for m in made] == [columns(rp.CREATE_TABLE_SQL), columns(crawl.CREATE_READ_SQL)]
+    assert [columns(m) for m in made] == [columns(rp.CREATE_TABLE_SQL), columns(crawl.CREATE_READ_SQL),
+                                         columns(history.CREATE_SIGHTING_SQL)]
