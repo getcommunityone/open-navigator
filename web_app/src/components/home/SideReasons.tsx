@@ -148,27 +148,22 @@ export default function SideReasons({ view, compact = false }: { view: SideReaso
           {view.problem}
         </p>
       ) : null}
-      {view.question || view.questionKind ? (
+      {view.question ? (
         <p className="m-0 mb-1 text-xs text-stone-700" data-reasons-question="">
-          {view.questionKind ? (
-            <span
-              className="mr-1.5 inline-block rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-800"
-              data-question-kind={view.questionKind}
-            >
-              {view.questionKind === 'decision' ? 'Project / decision' : 'General topic question'}
-            </span>
-          ) : null}
-          {view.question ? (
-            <>
-              <span className="font-semibold text-stone-900">Question: </span>
-              {view.question}
-            </>
-          ) : null}
+          <span className="font-semibold text-stone-900">Question: </span>
+          {view.question}
         </p>
       ) : null}
-      {view.sides.map((s) => (
-        <Side key={s.side} s={s} />
-      ))}
+      {view.sections.length > 0
+        ? view.sections.map((sec) => (
+            <section key={sec.context} className="mt-2 first:mt-0" data-decision-context={sec.context}>
+              <h4 className="m-0 mb-1 text-xs font-semibold text-stone-700">{sec.heading}</h4>
+              {sec.sides.map((s) => (
+                <Side key={s.side} s={s} />
+              ))}
+            </section>
+          ))
+        : view.sides.map((s) => <Side key={s.side} s={s} />)}
       <p className="m-0 mt-1 text-xs text-stone-600" data-reasons-info="">
         How these cards are made <HowCalculated caption={{ basis: view.basis }} />
       </p>
