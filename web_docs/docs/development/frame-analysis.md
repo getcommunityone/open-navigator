@@ -210,7 +210,7 @@ The sentence follows from the data or it is not shown:
 | 15-frame seed and `canonical_argument.frame_id` | Built |
 | Curated reason list per question, `reason_family`, side-reason tags | Built (#3566); the tagging pilot waits for the owner |
 | `everyday_label` on `policy_frame`, carried to `topic_question_reason.everyday_frame` and `topic_place_reason.everyday_frame` | Built (#3595) |
-| For / Against cards on the Data Stories (`topic_place_reason` as the card, `topic_place_reason_person` as its people) | Built (#3595); they fill in once tags are loaded |
+| For / Against cards on the Data Stories (`topic_place_reason` as the card, `topic_place_reason_person` as its people) | Built (#3595); #5967 adds `voice = 'official'` (separate from residents and applicants) and `topic_question.question_kind` (`'general'` vs `'decision'`) |
 | Frame summary sentence and cross-topic roll-up | Planned after the cards ship |
 
 **How a card is built (#3595).** Speakers on the same question, place, side and voice who give the same listed reason

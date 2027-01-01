@@ -576,3 +576,18 @@ The rest is about `decision_clip` with the rules of #5591, which took it from 2,
   word. The page's clips don't carry either (#5590).
 - **Not on the card yet:** a topic with its own Follow button (#5469).
 - The account menu isn't on Reels on a phone. It is one tap away, on Home.
+
+## Curated viral full-segment clips (#5959)
+
+Owner-approved full-segment viral meeting moments live in `dbt_project/seeds/curated_viral_reel_seed.csv` and enter
+`public.reel` with `kind = 'viral'` (15–360 seconds, relaxing the 60-second cap used for `decision` and `topic` clips only)
+and `player` in `('youtube', 'file', 'vimeo')`:
+
+- **Safety & privacy gates:** every row must have `speaker_adult_verified = true`, `safety_approved = true`, clean listing and
+  speech regex checks, and no minor or private resident full names.
+- **Categories:** each row carries a `viral_category` slug from `packages/scrapers/src/scrapers/youtube/viral_categories.py`.
+  Discovery priority weights stay strictly internal and are never displayed as measured ratings.
+- **API & UI:** `GET /api/reels?kinds=viral` orders viral clips by reported `viral_view_count DESC`, supports `viral_category`,
+  and returns `viral_view_count`, `viral_source_url`, and `viral_checked_date`. `/reels?kinds=viral` plays them with Vimeo
+  embed support (`vimeoEmbedUrl`), neutral **Widely shared** badges, and no `"Summary:"` prefix. Home's `ReelsStrip` surfaces
+  eligible viral clips first on National/Everywhere while keeping the strip total and the `HomeTiles` count equal.

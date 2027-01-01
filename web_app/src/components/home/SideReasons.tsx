@@ -25,7 +25,7 @@ function PeopleList({ people }: { people: ReasonLine['people'] }) {
   )
 }
 
-function Card({ line, applicant, color }: { line: ReasonLine; applicant?: boolean; color: string }) {
+function Card({ line, voice = 'resident', color }: { line: ReasonLine; voice?: 'resident' | 'official' | 'applicant'; color: string }) {
   const [hovered, setHovered] = useState(false)
   const [open, setOpen] = useState(false)
   const hasPeople = line.people.length > 0
@@ -34,13 +34,22 @@ function Card({ line, applicant, color }: { line: ReasonLine; applicant?: boolea
       className="relative rounded-md border border-stone-200 bg-white px-2 py-1.5 text-sm leading-snug text-stone-800"
       style={{ borderLeft: `4px solid ${color}` }}
       data-reason={line.key}
-      data-voice={applicant ? 'applicant' : 'resident'}
+      data-voice={voice}
       data-judgment={line.isJudgment ? '' : undefined}
       onMouseEnter={hasPeople ? () => setHovered(true) : undefined}
       onMouseLeave={hasPeople ? () => setHovered(false) : undefined}
       onFocus={hasPeople ? () => setHovered(true) : undefined}
       onBlur={hasPeople ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHovered(false) } : undefined}
     >
+      {voice === 'official' ? (
+        <span className="mr-1.5 inline-block rounded bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-900">
+          {line.speakers === 1 ? 'Official' : 'Officials'}
+        </span>
+      ) : voice === 'applicant' ? (
+        <span className="mr-1.5 inline-block rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700">
+          Applicant
+        </span>
+      ) : null}
       {line.frame ? (
         <span className="block text-[11px] text-stone-500" data-reason-frame="">
           {line.frame}
@@ -94,13 +103,16 @@ function Side({ s }: { s: ReasonSide }) {
         <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-sm" style={{ background: s.color }} />
         {s.heading}
       </p>
-      {s.lines.length || s.applicant.length ? (
+      {s.lines.length || s.official.length || s.applicant.length ? (
         <ul className="m-0 mt-1 list-none space-y-1 p-0">
           {s.lines.map((l) => (
             <Card key={l.key} line={l} color={s.color} />
           ))}
+          {s.official.map((l) => (
+            <Card key={`official-${l.key}`} line={l} voice="official" color={s.color} />
+          ))}
           {s.applicant.map((l) => (
-            <Card key={`applicant-${l.key}`} line={l} applicant color={s.color} />
+            <Card key={`applicant-${l.key}`} line={l} voice="applicant" color={s.color} />
           ))}
         </ul>
       ) : (
@@ -136,10 +148,22 @@ export default function SideReasons({ view, compact = false }: { view: SideReaso
           {view.problem}
         </p>
       ) : null}
-      {view.question ? (
+      {view.question || view.questionKind ? (
         <p className="m-0 mb-1 text-xs text-stone-700" data-reasons-question="">
-          <span className="font-semibold text-stone-900">Question: </span>
-          {view.question}
+          {view.questionKind ? (
+            <span
+              className="mr-1.5 inline-block rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-800"
+              data-question-kind={view.questionKind}
+            >
+              {view.questionKind === 'decision' ? 'Project / decision' : 'General topic question'}
+            </span>
+          ) : null}
+          {view.question ? (
+            <>
+              <span className="font-semibold text-stone-900">Question: </span>
+              {view.question}
+            </>
+          ) : null}
         </p>
       ) : null}
       {view.sides.map((s) => (

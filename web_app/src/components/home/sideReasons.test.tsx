@@ -65,6 +65,51 @@ describe('sideReasonsView', () => {
     expect(thin.empty).toBe('No reason was given by 2 or more people on this side.')
   })
 
+  it('keeps officials strictly separate from residents and applicants and tags question kind (#5967)', () => {
+    const withOfficial: ReasonsData = {
+      ...data,
+      reasons: [
+        ...(data.reasons ?? []),
+        r('against', 'cost', 1, { voice: 'official', speaker_display: 'Mayor Smith', label: 'Too expensive for budget' }),
+      ],
+    }
+    const v = sideReasonsView({
+      data: withOfficial,
+      comparable: true,
+      forColor: BOX_COLORS.for,
+      againstColor: BOX_COLORS.against,
+      speakersFor: 3,
+      speakersAgainst: 25,
+      question: 'keep license plate cameras',
+      questionKind: 'general',
+    })!
+    const against = v.sides[0]!
+    expect(against.lines.every((l) => l.speakers >= 2)).toBe(true)
+    expect(against.official.map((l) => l.label)).toEqual(['Too expensive for budget'])
+    expect(against.official[0]!.who).toContain('Mayor Smith')
+    expect(v.questionKind).toBe('general')
+    const html = renderToStaticMarkup(<SideReasons view={v} />)
+    expect(html).toContain('data-voice="official"')
+    expect(html).toContain('>Official<')
+    expect(html).toContain('Mayor Smith')
+    expect(html).toContain('data-question-kind="general"')
+    expect(html).toContain('General topic question')
+    const visible = html.replace(/<[^>]+>/g, ' ')
+    expect(visible).not.toMatch(/\bframes?\b/i)
+
+    const decisionView = sideReasonsView({
+      data: withOfficial,
+      comparable: true,
+      forColor: BOX_COLORS.for,
+      againstColor: BOX_COLORS.against,
+      question: 'approve the named data center project',
+      questionKind: 'decision',
+    })!
+    const decisionHtml = renderToStaticMarkup(<SideReasons view={decisionView} />)
+    expect(decisionHtml).toContain('data-question-kind="decision"')
+    expect(decisionHtml).toContain('Project / decision')
+  })
+
   it('makes nothing up: no tags or All questions gives no block', () => {
     expect(view({ reasons: [], reason_list_version: null })).toBeNull()
     expect(view(null)).toBeNull()
@@ -75,7 +120,7 @@ describe('sideReasonsView', () => {
     const basis = view()!.basis
     expect(basis).toContain('list version 1')
     expect(basis).toContain('Against: 4 people gave no reason and 1 person gave one not on the list.')
-    expect(basis).toContain('own card')
+    expect(basis).toContain('separate cards')
     expect(basis).toContain('fixed rule')
   })
 

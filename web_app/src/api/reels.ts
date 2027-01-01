@@ -6,10 +6,14 @@ export type ReelClip = components['schemas']['ReelClip']
 export type ReelList = components['schemas']['ReelList']
 export type ReelTopic = components['schemas']['ReelTopic']
 
-/** The kinds of clip our pages ask for. Home, Reels and the Topic map all send these, so they count the same clips (#5698). */
-export const REEL_KINDS: readonly ReelClip['kind'][] = ['decision', 'topic']
+/** The kinds of clip our pages ask for. Home, Reels and the Topic map all send these, so they count the same clips (#5698, #5959). */
+export const REEL_KINDS: readonly ReelClip['kind'][] = ['decision', 'topic', 'viral']
 
 export interface ReelQuery {
+  /** Override the clip kinds asked for (e.g. ['viral']). */
+  kinds?: readonly ReelClip['kind'][]
+  /** Optional viral discovery category slug (#5959). */
+  viralCategory?: string
   limit?: number
   offset?: number
   /** A topic slug. An unknown one answers 404. */
@@ -42,6 +46,8 @@ export async function fetchReelsNear(near: NearReelQuery): Promise<NearReelList>
 }
 
 export async function fetchReels({
+  kinds: askedKinds,
+  viralCategory,
   limit,
   offset,
   topic,
@@ -53,9 +59,9 @@ export async function fetchReels({
   q,
 }: ReelQuery = {}): Promise<ReelList> {
   // One meeting's list is its decisions, as its Topic map counts them, so "Play all" plays the number it says.
-  const kinds = (meeting === undefined ? REEL_KINDS : ['decision']).join()
+  const kinds = (askedKinds ?? (meeting === undefined ? REEL_KINDS : ['decision'])).join()
   const { data } = await api.get<ReelList>('/reels', {
-    params: { kinds, limit, offset, topic, place, theme, state, meeting, since, q },
+    params: { kinds, viral_category: viralCategory, limit, offset, topic, place, theme, state, meeting, since, q },
   })
   return data
 }

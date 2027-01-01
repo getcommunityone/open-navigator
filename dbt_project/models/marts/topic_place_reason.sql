@@ -6,9 +6,9 @@
       * place_level: national (place_key 'US'), state (place_key = state_code) or county (place_key = the county's 5-digit
         geoid: a county government by its own geoid, a city or town by jurisdiction_county_crosswalk, as the
         question-readings API places them; a government with no county has no county row).
-      * voice: resident (speaker_check resident or unclear) or applicant (applicant_or_agent: the applicant, the developer or
-        someone speaking for them, shown on their own line, owner 2026-12-14). A public side the classifier says is an
-        official or staff member is left out.
+      * voice: resident (speaker_check resident or unclear), applicant (applicant_or_agent: the applicant, the developer or
+        someone speaking for them, shown on their own line, owner 2026-12-14), or official (speaker_group = 'official',
+        shown on their own card in their public role, #5967).
       * reason_key: the reason_id, or 'other' (a reason not on the list), or 'no_reason_given' (the speaker took the side
         in that meeting and none of their tagged sides on the question gave a reason). Off-topic tags are left out.
 
@@ -17,7 +17,7 @@
     reasons, so reason counts can add up to more than the speakers.
 
     The example quote is one served evidence quote for the reason (a "First L." name where one was heard): the one with a
-    name first, then by meeting and second. Only public speakers' for and against sides on topic_question questions.
+    name first, then by meeting and second. Covers public and official speakers' for and against sides on topic_question questions.
     The placing of each tag (levels, voice, reason_key) is int_topic_place_reason_speaker, shared with
     topic_place_reason_person.
 
