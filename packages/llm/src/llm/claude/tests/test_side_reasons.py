@@ -515,3 +515,8 @@ def test_official_speaker_group_prompt_and_check_answer() -> None:
 def test_parser_default_speaker_groups_includes_official() -> None:
     ns = sr.build_parser().parse_args(["--all", "--dry-run"])
     assert ns.speaker_groups == "public,official"
+
+
+def test_max_output_tokens_leaves_room_for_haiku_thinking() -> None:
+    # Haiku 5.5 adaptive thinking + JSON truncated 453/527 calls at 600 tokens (#5974).
+    assert sr.MAX_OUTPUT_TOKENS >= 1200
