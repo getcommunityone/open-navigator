@@ -95,8 +95,8 @@ topic tables are too.
   doesn't name the place, or that we couldn't read (a bot check, no answer), leaves the place out.
 - **What a review finds wrong goes on a list.** The seed `open_data_left_out` names each website or body that no rule can
   catch, with the reason. It only ever takes rows out. On 2026-12-31 a review of all 2,861 websites outside government
-  domains found 17 to leave out, and a review of 1,509 body names found 38. On 2027-01-01 a check of the 17,685 places added
-  since then (the state and the owner each page names, then a read of the unclear titles) found 15 more.
+  domains found 17 to leave out, and a review of 1,509 body names found 38. On 2027-01-01 a check of the 19,766 places added
+  since then (the state and the owner each page names, then a read of the unclear titles) found 17 more.
 - **A government address can be empty too.** `--read-page` doesn't open `.gov`, `.mil` and state `.us` addresses. All 5,333
   in the release were opened once on 2026-12-31. 79 came out: 75 were parked, empty, hacked, one office's or only a login,
   three were another government's, and one more was parked. Open them again before each release (#5964). About 1 in 10
