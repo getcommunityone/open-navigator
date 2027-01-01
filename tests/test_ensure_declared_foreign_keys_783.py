@@ -66,8 +66,8 @@ def _node(name, *, schema="gold", constraints=None, columns=None, materialized="
     }
 
 
-def _render(db: _Db, *, dry_run=False, to='"postgres"."gold"."jurisdictions"'):
-    child = _node(
+def _render(db: _Db, *, dry_run=False, to='"postgres"."gold"."jurisdictions"', child=None):
+    child = child or _node(
         "bills",
         constraints=[
             {
@@ -204,3 +204,17 @@ def test_dry_run_reports_a_repoint_but_does_not_alter():
 def test_ballot_measures_primary_key_is_declared():
     pk = (ROOT / "dbt_project" / "macros" / "ensure_gold_primary_keys.sql").read_text(encoding="utf-8")
     assert "'table': 'ballot_measures'" in pk
+
+
+def test_macro_adds_a_deferred_key_that_dbt_does_not_build():
+    """#6022: a column's config.meta.deferred_foreign_key is added after the run, like any declared key."""
+    column = {
+        "name": "jurisdiction_id",
+        "constraints": [],
+        "config": {"meta": {"deferred_foreign_key": {"to": "jurisdictions", "to_column": "jurisdiction_id"}}},
+    }
+    db = _Db()
+    _render(db, child=_node("event", columns={"jurisdiction_id": column}))
+    assert len(db.alters) == 1
+    assert "alter table gold.event " in db.alters[0]
+    assert "foreign key (jurisdiction_id) references gold.jurisdictions (jurisdiction_id)" in db.alters[0]

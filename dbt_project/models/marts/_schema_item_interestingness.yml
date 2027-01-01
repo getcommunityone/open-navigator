@@ -60,6 +60,9 @@ models:
                 field: jurisdiction_id
               config:
                 severity: warn
+        config:
+          meta:
+            deferred_foreign_key: {to: jurisdictions, to_column: jurisdiction_id}
       - name: jurisdiction_source
         description: >
           Where jurisdiction_id came from: meeting_video (the recording's government), meeting

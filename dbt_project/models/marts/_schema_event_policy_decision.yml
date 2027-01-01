@@ -57,6 +57,10 @@ models:
               field: jurisdiction_id
               config:
                 where: "jurisdiction_id is not null"
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: extraction_key
         description: "Text key source_event_id|decision_id|source_ai_model; event_policy_decision_id is its md5."
       - name: subject_id

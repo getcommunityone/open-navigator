@@ -64,6 +64,9 @@ models:
                 field: event_meeting_id
               config:
                 severity: warn
+        config:
+          meta:
+            deferred_foreign_key: {to: event_meeting, to_column: event_meeting_id}
       - name: role
         description: "'applicant' or 'petitioner', read from the recorded role."
         data_type: text

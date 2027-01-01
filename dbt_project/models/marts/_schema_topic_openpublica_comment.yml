@@ -25,7 +25,11 @@ models:
       - name: topic_id
         data_type: integer
         description: "Curated topic id (seed curated_topics)."
-        constraints: [{type: not_null}]
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
         data_tests:
           - relationships:
               arguments:
@@ -34,10 +38,18 @@ models:
       - name: meeting_id
         data_type: text
         description: "Open Publica meeting id (meeting_openpublica)."
-        constraints: [{type: not_null}]
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('meeting_openpublica')
+            to_columns: [meeting_id]
       - name: jurisdiction_id
         data_type: text
         description: "Government id of the meeting (meeting_openpublica.jurisdiction_id)."
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: state_code
         data_type: text
         description: "2-letter state code of the meeting."

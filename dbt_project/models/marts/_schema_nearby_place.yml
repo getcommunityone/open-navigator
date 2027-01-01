@@ -54,6 +54,9 @@ models:
       - name: master_org_id
         description: "A nonprofit's page on our site (mdm_organization), null when it has none."
         data_type: text
+        config:
+          meta:
+            deferred_foreign_key: {to: mdm_organization, to_column: master_org_id}
       - name: latitude
         description: "WGS84 latitude; null when is_exact is false."
         data_type: double precision

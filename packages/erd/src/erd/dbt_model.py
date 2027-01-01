@@ -89,6 +89,10 @@ def _keys(m: dict) -> tuple[set[str], list[tuple[str, tuple, tuple]]]:
                 pk.add(col["name"])
             elif c.get("type") == "foreign_key" and _target(c.get("to")):
                 fks.append((_target(c["to"]), (col["name"],), tuple(c.get("to_columns", []) or [col["name"]])))
+        # a key added after the build (#6022), read by the ensure_declared_foreign_keys macro too
+        later = ((col.get("config") or {}).get("meta") or {}).get("deferred_foreign_key")
+        if later:
+            fks.append((later["to"], (col["name"],), (later["to_column"],)))
     return pk, fks
 
 

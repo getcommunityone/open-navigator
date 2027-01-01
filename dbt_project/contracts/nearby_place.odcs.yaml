@@ -85,6 +85,9 @@ schema:
     logicalType: string
     physicalType: text
     description: A nonprofit's page on our site (mdm_organization), null when it has none.
+    relationships:
+    - type: foreignKey
+      to: mdm_organization.odcs.yaml#/schema/mdm_organization/properties/master_org_id
   - id: latitude
     name: latitude
     logicalType: number

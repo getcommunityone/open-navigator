@@ -42,6 +42,10 @@ models:
       - name: governing_body_id
         description: "FK to governing_body when scope = 'body' and the body is in governing_body; null otherwise."
         data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('governing_body')
+            to_columns: [governing_body_id]
       - name: body_key
         description: "governing_body.body_key, or '__jurisdiction__' for jurisdiction-wide actions."
         data_type: text

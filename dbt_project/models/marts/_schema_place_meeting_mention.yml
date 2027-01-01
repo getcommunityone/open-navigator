@@ -62,6 +62,10 @@ models:
               arguments:
                 to: ref('jurisdictions')
                 field: jurisdiction_id
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: jurisdiction_name
         description: "The meeting's jurisdiction name."
       - name: state_code

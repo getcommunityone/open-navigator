@@ -30,6 +30,9 @@ schema:
     required: true
     primaryKey: true
     primaryKeyPosition: 1
+    relationships:
+    - type: foreignKey
+      to: governing_body.odcs.yaml#/schema/governing_body/properties/governing_body_id
   - id: body_membership_id
     name: body_membership_id
     logicalType: string

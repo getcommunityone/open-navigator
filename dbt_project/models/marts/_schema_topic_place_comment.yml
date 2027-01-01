@@ -21,7 +21,11 @@ models:
       - name: topic_id
         data_type: integer
         description: "Curated topic id (seed curated_topics)."
-        constraints: [{type: not_null}]
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
       - name: jurisdiction_id
         data_type: text
         description: "The government whose meeting heard the comments (jurisdictions)."

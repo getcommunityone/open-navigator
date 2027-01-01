@@ -30,6 +30,9 @@ schema:
     required: true
     primaryKey: true
     primaryKeyPosition: 1
+    relationships:
+    - type: foreignKey
+      to: civicsearch_topic.odcs.yaml#/schema/civicsearch_topic/properties/topic_id
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string

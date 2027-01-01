@@ -155,6 +155,9 @@ models:
           - relationships:
               to: ref('fct_elections')
               field: id
+        config:
+          meta:
+            deferred_foreign_key: {to: fct_elections, to_column: id}
       - name: name
         description: "Contest name: the office or post being contested, else the first candidate's name, else the election name, else the literal 'Contest'."
         data_type: text
@@ -218,6 +221,9 @@ models:
           - relationships:
               to: ref('fct_elections')
               field: id
+        config:
+          meta:
+            deferred_foreign_key: {to: fct_elections, to_column: id}
       - name: contest_id
         description: "FK to dim_candidate_contests.id."
         data_type: text
@@ -225,6 +231,9 @@ models:
           - relationships:
               to: ref('dim_candidate_contests')
               field: id
+        config:
+          meta:
+            deferred_foreign_key: {to: dim_candidate_contests, to_column: id}
       - name: contest_name
         description: "Contest name: the office or post, else the candidate's name, else the election name, else the literal 'Contest'."
         data_type: text
@@ -308,6 +317,9 @@ models:
           - relationships:
               to: ref('fct_elections')
               field: id
+        config:
+          meta:
+            deferred_foreign_key: {to: fct_elections, to_column: id}
       - name: name
         description: "Measure name: the measure title, else the election name, else the literal 'Ballot measure'."
         data_type: text

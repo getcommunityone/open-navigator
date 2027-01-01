@@ -28,6 +28,9 @@ models:
           - relationships:
               to: ref('question_instance')
               field: instance_id
+        config:
+          meta:
+            deferred_foreign_key: {to: question_instance, to_column: instance_id}
       - name: argument_id
         description: "FK -> canonical_argument.argument_id."
         data_type: text
@@ -37,6 +40,9 @@ models:
           - relationships:
               to: ref('canonical_argument')
               field: argument_id
+        config:
+          meta:
+            deferred_foreign_key: {to: canonical_argument, to_column: argument_id}
       - name: verbatim_excerpt
         description: "The argument snippet from this decision that was clustered into the canonical argument, as the AI analysis wrote it (problem diagnosis, causal story or proposed remedy), cut to 600 characters. When several snippets from one instance fall in the same argument, the closest match is kept. Built by llm.policy_questions.cluster_arguments."
         data_type: text

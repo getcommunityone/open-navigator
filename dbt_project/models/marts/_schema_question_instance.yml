@@ -30,6 +30,9 @@ models:
           - relationships:
               to: ref('policy_question')
               field: question_id
+        config:
+          meta:
+            deferred_foreign_key: {to: policy_question, to_column: question_id}
       - name: source_type
         description: "local_decision | state_bill."
         data_type: text

@@ -29,6 +29,9 @@ models:
           - relationships:
               to: ref('policy_question')
               field: question_id
+        config:
+          meta:
+            deferred_foreign_key: {to: policy_question, to_column: question_id}
       - name: stance
         description: "pro | con (relative to approving/enacting the question)."
         data_type: text

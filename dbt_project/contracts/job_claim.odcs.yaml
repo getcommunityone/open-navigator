@@ -51,9 +51,6 @@ schema:
     relationships:
     - type: foreignKey
       to: event_meeting.odcs.yaml#/schema/event_meeting/properties/event_meeting_id
-      customProperties:
-      - property: dbtTestSeverity
-        value: warn
     quality:
     - type: library
       metric: nullValues

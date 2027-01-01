@@ -96,6 +96,10 @@ models:
       - name: jurisdiction_id
         description: 'The government holding the meeting (jurisdictions id), when known.'
         data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
       - name: jurisdiction_name
         description: "The government's name."
         data_type: text
@@ -163,6 +167,10 @@ models:
       - name: host_master_org_id
         description: 'hosted_by_org: the host (mdm_organization.master_org_id).'
         data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('mdm_organization')
+            to_columns: [master_org_id]
       - name: source_updated_at
         description: 'When the source row was last fetched (freshness).'
         data_type: timestamp with time zone

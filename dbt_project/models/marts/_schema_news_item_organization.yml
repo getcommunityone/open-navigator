@@ -13,6 +13,10 @@ models:
       - name: news_item_id
         description: "FK to news_item."
         tests: [not_null]
+        constraints:
+          - type: foreign_key
+            to: ref('news_item')
+            to_columns: [news_item_id]
       - name: org_name_norm
         description: "Lowercase alphanumeric normalized organization name."
         tests: [not_null]
@@ -20,6 +24,10 @@ models:
         description: "Matched mdm_organization name, else the raw extracted name."
       - name: master_org_id
         description: "FK to mdm_organization when matched."
+        constraints:
+          - type: foreign_key
+            to: ref('mdm_organization')
+            to_columns: [master_org_id]
       - name: org_type
         description: "Organization type from mdm_organization when matched (e.g. company, nonprofit, government)."
       - name: state_code

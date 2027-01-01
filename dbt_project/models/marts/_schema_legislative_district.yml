@@ -102,6 +102,9 @@ models:
       - name: person_id
         description: "The member's page on our site, when we have one."
         data_type: text
+        config:
+          meta:
+            deferred_foreign_key: {to: person_government, to_column: person_id}
       - name: member_name
         description: "The legislator as Open States names them."
         data_type: text

@@ -116,6 +116,9 @@ schema:
     logicalType: string
     physicalType: text
     description: The government holding the meeting (jurisdictions id), when known.
+    relationships:
+    - type: foreignKey
+      to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
@@ -222,6 +225,9 @@ schema:
     logicalType: string
     physicalType: text
     description: 'hosted_by_org: the host (mdm_organization.master_org_id).'
+    relationships:
+    - type: foreignKey
+      to: mdm_organization.odcs.yaml#/schema/mdm_organization/properties/master_org_id
   - id: source_updated_at
     name: source_updated_at
     logicalType: timestamp

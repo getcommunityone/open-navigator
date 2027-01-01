@@ -60,9 +60,6 @@ schema:
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
-      customProperties:
-      - property: dbtTestSeverity
-        value: warn
   - id: jurisdiction_source
     name: jurisdiction_source
     logicalType: string
