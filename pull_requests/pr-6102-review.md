@@ -5,7 +5,7 @@ title: "fix(web_app): Google sign-in at the top of the account menu, no scroll b
 author: jcbowyer
 reviewed_at: 2027-01-02
 reviewer: github-actions
-head_sha: 60ccfb58dd905e18e3d00f3ff84d11a2c624604e
+head_sha: d7f02d193c20ea9244a43d457045f0e8a16bd2bf
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #6102 on `fix/6100-account-menu-google-first`. He
 
 ## Scope of Change
 
+- `pull_requests/pr-6102-review.md`
 - `web_app/CLAUDE.md`
 - `web_app/e2e/home-link.check.mjs`
 - `web_app/src/components/AccountMenu.test.tsx`
@@ -31,7 +32,7 @@ Automated review (#648) for PR #6102 on `fix/6100-account-menu-google-first`. He
 
 ## CI Status
 
-See the PR checks on `60ccfb58dd90`.
+See the PR checks on `d7f02d193c20`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
