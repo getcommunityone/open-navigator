@@ -5,7 +5,7 @@ title: "feat(reels): allow official public-meeting clips of young speakers and a
 author: jcbowyer
 reviewed_at: 2027-01-02
 reviewer: github-actions
-head_sha: b60e5aa8b1d805744e602cd0feedff6c143995e4
+head_sha: ba59a29524df0a34692693941e7ed0107c0ceaf7
 verdict: approve
 ---
 
@@ -31,7 +31,7 @@ Automated review (#648) for PR #6082 on `feat/6079-allow-youth-public-meeting-re
 
 ## CI Status
 
-See the PR checks on `b60e5aa8b1d8`.
+See the PR checks on `ba59a29524df`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
