@@ -4,7 +4,7 @@ branch: fix/6101-no-my-block-signed-out
 title: "fix(web_app): My block doesn't show when signed out (#6101)"
 author: jcbowyer
 reviewed_at: 2027-01-02
-reviewer: github-actions
+reviewer: coordinator (Claude Code), after the automatic scans
 head_sha: 40eb812dd1575d250d8f5333d664e7c32bd2880d
 verdict: approve
 ---
@@ -13,8 +13,9 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #6104 on `fix/6101-no-my-block-signed-out`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+My block is for signed-in readers only (owner, 2 January 2027). Home drops the tab and reads `/?scope=block` as `/` signed out;
+Reels drops the button and no longer reads the account's saved neighborhood from the browser's history. Checked in a browser with a
+made-up account: signed in, My block shows; after pressing Sign out it is gone from Home and from Reels, with no reload. Approve.
 
 ## Scope of Change
 
@@ -46,6 +47,8 @@ See the PR checks on `40eb812dd157`.
 ## Strengths
 
 - Automated scans found no secret/credential patterns in added lines.
+- The rule is applied where the address and the history step are read, so no view can bring My block back by itself.
+- Tests hold each part, and the decision is written in `home-decisions-first.md`.
 
 ## Findings
 

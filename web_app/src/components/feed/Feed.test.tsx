@@ -63,7 +63,7 @@ function draw(query: string, { from = [town], notice = null, ownTown = from.some
   const html = renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[{ pathname: '/', key }]}>
-        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0, town: ownTown, block: reader.value?.signedIn ?? false }} notice={notice} between={{ afterFirst, afterSecond }} />
+        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0, town: ownTown, block: (reader.value as typeof SIGNED_OUT | null)?.signedIn ?? false }} notice={notice} between={{ afterFirst, afterSecond }} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
