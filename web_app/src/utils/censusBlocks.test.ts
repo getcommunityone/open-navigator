@@ -32,6 +32,57 @@ describe('what the browser asks the Census Bureau', () => {
   })
 })
 
+describe('a service that hangs (#6114)', () => {
+  const hang = (_: string, { signal }: RequestInit) =>
+    new Promise<Response>((_ok, fail) => (signal!.aborted ? fail(new Error('dropped')) : signal!.addEventListener('abort', () => fail(new Error('dropped')))))
+  const good = async () => new Response(JSON.stringify({ features: [] }))
+  const use = (...answers: unknown[]) => {
+    vi.useFakeTimers()
+    const fetch = vi.fn()
+    answers.forEach((a) => fetch.mockImplementationOnce(a as never))
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('asks again after 5 seconds, and the next answer counts', async () => {
+    const fetch = use(hang, good)
+    const answer = askCensus('https://example.org')
+    await vi.advanceTimersByTimeAsync(4900)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(200)
+    await expect(answer).resolves.toEqual({ features: [] })
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after the third time', async () => {
+    const fetch = use(hang, hang, hang, good)
+    const answer = expect(askCensus('https://example.org')).rejects.toThrow('dropped')
+    await vi.advanceTimersByTimeAsync(15100)
+    await answer
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('sends nothing more once the reader has left', async () => {
+    const fetch = use(hang, good)
+    const page = new AbortController()
+    const answer = expect(askCensus('https://example.org', page.signal)).rejects.toThrow('dropped')
+    page.abort()
+    await answer
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask again after a refusal', async () => {
+    const fetch = use(async () => new Response('{}', { status: 429 }), good)
+    await expect(askCensus('https://example.org')).rejects.toThrow('did not answer')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('what an area is called', () => {
   const area: NamedArea = {
     geoid: '99001000100', name: 'north Testville near Main St (ZIP 99999)', latitude: null, longitude: null,

@@ -99,6 +99,8 @@ What an area is called follows the rule for a private home (owner, 29 December 2
   (`python -m ingestion.census.block_streets`), so in other places the map shows tract numbers for now.
 - We hold no shapes. The reader's browser asks the Census Bureau's map service (TIGERweb) for the ZIP code's outline, its tracts
   and the blocks of the tract pressed. See [what that sends](./privacy-and-data-ethics.md#our-users-data).
+  A request with no answer in 5 seconds is dropped and sent again, up to 3 times, because that service sometimes hangs
+  ([#6114](https://github.com/getcommunityone/open-navigator/issues/6114)).
 - Every part and named block is also a button in a list under the map, for a keyboard, a screen reader or a small phone.
 - A ZIP code used only for post office boxes has no homes, and the page says so.
 - The map and its library load only after a ZIP code is looked up

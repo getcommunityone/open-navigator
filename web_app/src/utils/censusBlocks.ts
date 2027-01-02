@@ -50,9 +50,33 @@ export function blocksUrl(tract: string): string {
   return ask(BLOCK_LAYER, where, 'GEOID,HU100,INTPTLAT,INTPTLON', 0.00002)
 }
 
-/** Asks the service. Its errors come back as answers, so both kinds are thrown. */
+const TRIES = 3
+const TRY_MS = 5000
+
+/** One request, dropped when no answer has begun after 5 seconds. A slow phone may take longer than that to read the answer. */
+async function askOnce(url: string, signal?: AbortSignal): Promise<Response> {
+  const stop = new AbortController()
+  const leave = () => stop.abort()
+  signal?.addEventListener('abort', leave, { once: true })
+  if (signal?.aborted) leave()
+  const timer = setTimeout(leave, TRY_MS)
+  try {
+    return await fetch(url, { signal: stop.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Asks the service. It hangs now and then, and the next request answers at once (#6114). Its errors come back as answers, so both kinds are thrown. */
 export async function askCensus<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { signal })
+  let res: Response | undefined
+  for (let left = TRIES - 1; !res; left--) {
+    try {
+      res = await askOnce(url, signal)
+    } catch (e) {
+      if (!left || signal?.aborted) throw e
+    }
+  }
   const answer = (await res.json()) as T & { error?: unknown }
   if (!res.ok || answer.error) throw new Error('The Census map service did not answer.')
   return answer
