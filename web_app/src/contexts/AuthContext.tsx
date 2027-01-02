@@ -5,6 +5,7 @@ import { failedReadSignsOut } from '../lib/authRefresh';
 import { startHeldAnalytics, trackAuthReturn } from '../lib/analytics';
 import { clearNotice } from '../lib/notice';
 import { forgetFollow, rememberFollow, type FollowToKeep } from '../lib/pendingFollow';
+import { accountUser } from './accountUser';
 
 interface User {
   id: number;
@@ -98,7 +99,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // #3542: a user fetched with this token in the last hour, in this tab, is used as is.
       const cached = readCachedAuthUser<User>(storedToken);
       if (cached) {
-        setUser(cached);
+        setUser(accountUser<User>(cached));
         setIsLoading(false);
       } else {
         fetchUser(storedToken);
@@ -134,7 +135,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       if (response.ok) {
         const userData = await response.json();
-        setUser(userData);
+        setUser(accountUser<User>(userData));
         writeCachedAuthUser(authToken, userData);
       } else {
         console.error('❌ Could not read the account, status:', response.status);
