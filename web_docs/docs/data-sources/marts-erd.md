@@ -17,6 +17,62 @@ key, in both forms we declare them.
 "Governments" are the rows of the `jurisdictions` table. A "place" is a spot on the map, such as a park, a venue or an
 address discussed in a meeting. (A few older table names, such as `place_nickname`, use "place" for a government.)
 
+## Start here: how a topic fits together
+
+Every main topic uses the same tables. A row's `topic_id` says which topic it is about, so Budget, short-term rentals and data
+centers sit side by side in one table.
+
+```mermaid
+erDiagram
+    civicsearch_topic ||--o{ topic_decision : "what was decided"
+    civicsearch_topic ||--o{ topic_comment : "what the public said"
+    civicsearch_topic ||--o{ topic_upcoming : "what is coming up"
+    civicsearch_topic ||--o{ topic_question : "what is being asked"
+    topic_question ||--o{ openpublica_comment_question_side : "for or against"
+    topic_question ||..o{ meeting_reading_side : "for or against"
+    civicsearch_topic {
+        integer topic_id PK "one row per topic, such as Budget or Data centers"
+    }
+    topic_decision {
+        text topic_decision_id PK
+        integer topic_id FK
+    }
+    topic_comment {
+        text topic_comment_id PK
+        integer topic_id FK
+    }
+    topic_upcoming {
+        text topic_upcoming_id PK
+        integer topic_id FK
+    }
+    topic_question {
+        text proposition_slug PK "one yes-or-no question"
+        integer topic_id PK,FK
+    }
+    openpublica_comment_question_side {
+        text openpublica_comment_question_side_id PK
+        text proposition_slug FK "Open Publica comments"
+        integer topic_id FK
+    }
+    meeting_reading_side {
+        text meeting_reading_side_id PK
+        text proposition_slug "matched, not a key"
+        integer topic_id FK "meetings we read"
+    }
+```
+
+**Is the model simpler yet?** Not by table count (1 January 2027). `topic_decision` and `topic_comment` are new, and no data center
+table has been removed:
+
+- **Now just a slice of the shared table:** `data_center_decision` and `data_center_comment`.
+- **Repeats of a shared table, to retire next:** `data_center_meeting_lean`, `data_center_openpublica_comment`,
+  `data_center_meeting_mention` and `data_center_agenda_item`. The site has to read the shared tables first.
+- **Stay separate:** data center sites, jobs and the like, which no other topic has.
+
+The plan and what is left: [Shared topic tables](../development/shared-topic-tables.md).
+
+## Every table, by subject area
+
 | Subject area | What's in it | Entity | Full |
 |---|---|---|---|
 | Governments | States, counties, cities, towns, school and special districts, and their councils and boards | [png](pathname:///img/erd/marts_governments_entity.png) · [drawio](/img/erd/marts_governments_entity.drawio) | [png](pathname:///img/erd/marts_governments_full.png) · [drawio](/img/erd/marts_governments_full.drawio) |
