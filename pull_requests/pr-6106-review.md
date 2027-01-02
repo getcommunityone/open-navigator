@@ -5,7 +5,7 @@ title: "feat(near-home): the ZIP as named Census areas and blocks, on our own sh
 author: jcbowyer
 reviewed_at: 2027-01-02
 reviewer: github-actions
-head_sha: 0165fe396f8d663f85d64bdfac599c1daabf20d0
+head_sha: c75b2287d524bb136e67b162ca914ae42459fd1a
 verdict: approve
 ---
 
@@ -41,7 +41,7 @@ Automated review (#648) for PR #6106 on `feat/6098-zip-shape-map`. Heuristic rub
 
 ## CI Status
 
-See the PR checks on `0165fe396f8d`.
+See the PR checks on `c75b2287d524`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
