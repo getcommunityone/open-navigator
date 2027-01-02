@@ -1,3 +1,15 @@
+-- depends_on: {{ ref('int_meeting_reading_turn_input') }}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
+{{ config(
+    pre_hook=[
+        "{{ meeting_reading_turn_scan_table() }}",
+        "set local work_mem = '128MB'",
+        "set local jit = off",
+        "set local statement_timeout = '{{ var(\"statement_timeout\", \"3h\") }}'",
+        "{{ meeting_reading_turn_prepare_incremental() }}"
+    ],
+    post_hook=["{{ meeting_reading_turn_sync() }}"]
+) }}
 /*
     public.meeting_reading_turn — the speaker-turn transcript of a meeting Claude Pass 2 read, for the meeting page
     (#3090 part 2, data #3076, privacy #3085). Grain: one row per (video_id, turn_id), from the transcript the meeting's
@@ -40,10 +52,26 @@
     FK : (video_id, prompt_version) -> meeting_reading (its primary key is the pair); jurisdiction_id -> jurisdictions
 */
 
-with latest as (
+with
+{% if not full_scan %}
+changed_videos as (
+    -- #6078: clock-free per-recording fingerprint comparison against meeting_reading_turn_scan.
+    select inp.video_id
+    from {{ ref('int_meeting_reading_turn_input') }} as inp
+    left join {{ this.schema }}.meeting_reading_turn_scan as sc
+        on sc.video_id = inp.video_id
+    where sc.video_id is null
+       or sc.input_hash is distinct from inp.input_hash
+),
+{% endif %}
+
+latest as (
     select video_id, prompt_version, transcript_id, flags
     from {{ ref('stg_meeting_pass2') }}
     where is_latest_passed
+    {% if not full_scan %}
+      and video_id in (select video_id from changed_videos)
+    {% endif %}
 ),
 
 turn as (
@@ -107,8 +135,11 @@ kept as (
 ),
 
 reading as (
-    select video_id, prompt_version, jurisdiction_id, state_code, state, video_url, body_heard, place_heard
-    from {{ ref('meeting_reading') }}
+    select r.video_id, r.prompt_version, r.jurisdiction_id, r.state_code, r.state, r.video_url, r.body_heard, r.place_heard
+    from {{ ref('meeting_reading') }} as r
+    where exists (
+        select 1 from latest as l where l.video_id = r.video_id and l.prompt_version = r.prompt_version
+    )
 ),
 
 roster_unique as (

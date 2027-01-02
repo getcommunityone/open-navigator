@@ -632,7 +632,9 @@ models:
       roster-confirmed official's name, else "First L." or null. text is the name-filtered turn text (#3085); null when
       held back. The raw turn text is not in this model.
     config:
-      materialized: table
+      materialized: incremental
+      incremental_strategy: merge
+      unique_key: [video_id, turn_id]
       on_schema_change: fail
       contract:
         enforced: true

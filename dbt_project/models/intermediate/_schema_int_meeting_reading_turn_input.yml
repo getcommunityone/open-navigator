@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: int_meeting_reading_turn_input
+    description: >
+      Clock-free MD5 input fingerprint per latest passed meeting read (#6078) covering report flags/version,
+      turns, meeting_reading metadata, gave-address corrections, freed phrases, heard private names, current
+      roster names, and state government allowlist names. Drives exact incremental rebuilds of meeting_reading_turn.
+    columns:
+      - name: video_id
+        description: "Recording id. Unique key."
+        tests: [unique, not_null]
+      - name: input_hash
+        description: "MD5 hash of every input affecting gold.meeting_reading_turn for this recording."
+        tests: [not_null]
