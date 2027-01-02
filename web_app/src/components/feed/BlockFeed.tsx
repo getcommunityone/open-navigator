@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useMyNeighborhood, type Neighborhood } from '../../lib/myNeighborhood'
 import { TOWNS_HREF } from '../../utils/feed'
 import { withinMiles, whereLabel } from '../../utils/nearHome'
+import { homeOf, readHome } from '../../utils/savedHome'
 import AroundYou from '../block/AroundYou'
 import DateBadge from '../DateBadge'
 import PanelSkeleton from '../loading/PanelSkeleton'
@@ -114,8 +115,11 @@ export default function BlockFeed({ town }: { town: string }) {
   const { data, isError } = useMyNeighborhood(user?.id, 'none')
   const decisions = useMyNeighborhood(user?.id, 'decision')
   const governing = data?.near?.governing
+  // The home kept in this browser for this account, when it is in this neighborhood: then each place has a distance.
+  const mine = user ? readHome(String(user.id)) : null
+  const home = data?.block_group_geoid && mine?.blocks?.[0]?.geoid.startsWith(data.block_group_geoid) ? homeOf(mine) : null
   const around = data?.block_group_geoid && (
-    <AroundYou area={{ block_group: data.block_group_geoid, place: governing?.jurisdiction_id ?? undefined }} town={governing?.name} heading="What is around your block" />
+    <AroundYou area={{ block_group: data.block_group_geoid, place: governing?.jurisdiction_id ?? undefined }} town={governing?.name} heading="What is around your block" home={home} />
   )
   return <BlockFeedView saved={data} failed={isError} near={decisions.data ? (decisions.data.near ?? null) : undefined} nearFailed={decisions.isError} town={town} around={around} />
 }

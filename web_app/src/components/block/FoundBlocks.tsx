@@ -1,13 +1,13 @@
-// The blocks at a corner, or the one an address is in (#6107): a small picture with the street names on it, and under it the same
+// The blocks at a corner, or the one an address is in (#6107): a street map with each block outlined, and under it the same
 // blocks as buttons, each by its side of the corner and its streets. A reader at a corner picks theirs; an address needs no pick.
-import { pictureOf, SIZE, streetsOf, type FoundBlock, type FoundPlace } from '../../utils/cornerPicture'
+import { lazy, Suspense, useMemo, type ReactNode } from 'react'
+import { streetsOf, viewOf, type FoundBlock, type FoundPlace } from '../../utils/cornerPicture'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import { homeOf } from '../../utils/savedHome'
+import { BLOCK, CORNER, HOME, PICKED } from './foundColors'
 
-const BLOCK = '#0f766e'
-const PICKED = '#d97706'
-const STREET = '#78716c'
-const INK = '#1f2937'
-const STREET_KEY: LegendItem = { key: 'street', label: 'Street', color: STREET, shape: 'line' }
+// Leaflet only loads once there is a block to show.
+const FoundMap = lazy(() => import('./FoundMap'))
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 /** Its streets, or its Census number when we can't tell them. */
@@ -19,15 +19,16 @@ const bringIntoView = (el: HTMLElement | null) => {
   el?.scrollIntoView({ block: 'start' })
 }
 
-export default function FoundBlocks({ place, picked, busy = false, onPick }: { place: FoundPlace; /** The block chosen, by its code. */ picked: string | null; busy?: boolean; onPick: (block: FoundBlock) => void }) {
+export default function FoundBlocks({ place, picked, busy = false, arrive = true, onPick, children }: { place: FoundPlace; /** The block chosen, by its code. */ picked: string | null; busy?: boolean; /** Bring the reader to it: not for a saved home, which is there when the page opens. */ arrive?: boolean; onPick: (block: FoundBlock) => void; /** Under the map. */ children?: ReactNode }) {
   const blocks = place.blocks ?? []
   const corner = place.kind === 'corner'
-  const picture = pictureOf(place)
+  const view = useMemo(() => viewOf(place), [place])
+  const home = homeOf(place)
   const many = blocks.length > 1
   const title = !corner ? `Your block: ${called(blocks[0]!)}` : many ? `Which of these ${blocks.length} blocks is yours?` : 'Is this your block?'
   const legend: LegendItem[] = corner
-    ? [{ key: 'block', label: 'A block at this corner', color: BLOCK }, { key: 'picked', label: 'Your pick', color: PICKED }, { key: 'corner', label: 'The corner', color: INK, shape: 'dot' }, STREET_KEY]
-    : [{ key: 'picked', label: 'Your block', color: PICKED }, STREET_KEY]
+    ? [{ key: 'block', label: 'A block at this corner', color: BLOCK }, { key: 'picked', label: 'Your pick', color: PICKED }, { key: 'corner', label: 'The corner', color: CORNER, shape: 'dot' }]
+    : [...(home ? [{ key: 'home', label: 'Your home', color: HOME, shape: 'dot' as const }] : []), { key: 'picked', label: 'Your block', color: PICKED, shape: 'line' }]
   const list = corner && (
     <ol className="mt-3 list-none space-y-2 p-0" aria-label={`Blocks at ${place.label}`}>
       {blocks.map((b, i) => (
@@ -50,41 +51,19 @@ export default function FoundBlocks({ place, picked, busy = false, onPick }: { p
     </ol>
   )
   return (
-    <section data-found-blocks ref={bringIntoView} tabIndex={-1} aria-label={title} className="scroll-mt-20 outline-none">
-      {picture ? (
-        <ChartFrame title={title} titleAs="h2" titleClassName="text-xl font-bold text-gray-900" legend={legend} caption={place.label} source="Block and street lines: U.S. Census Bureau. We don’t store your pick.">
-          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mt-2 block w-full max-w-[440px] rounded-xl bg-stone-100" role="img" aria-label={`Map of ${many ? 'the blocks' : 'the block'} at ${place.label}, north at the top`}>
-            {picture.blocks.map((b) => {
-              const on = !corner || picked === b.geoid
-              return (
-                <path
-                  key={b.geoid}
-                  d={b.path}
-                  fill={on ? PICKED : BLOCK}
-                  fillOpacity={on ? 0.4 : 0.16}
-                  stroke={on ? PICKED : BLOCK}
-                  strokeWidth={2}
-                  className={corner && !busy ? 'cursor-pointer' : undefined}
-                  onClick={corner && !busy ? () => onPick(blocks.find((x) => x.geoid === b.geoid)!) : undefined}
-                />
-              )
-            })}
-            <g className="pointer-events-none">
-              {picture.streets.map((s) => <path key={s.name} d={s.path} fill="none" stroke={STREET} strokeWidth={3} strokeLinecap="round" />)}
-              {picture.corner && <circle cx={picture.corner[0]} cy={picture.corner[1]} r={7} fill={INK} stroke="#fff" strokeWidth={2} />}
-              {picture.labels.map((l) => (
-                <text key={l.name} transform={`translate(${l.at[0]} ${l.at[1]}) rotate(${l.angle})`} textAnchor="middle" dominantBaseline="central" fontSize={14} fontWeight={700} fill={INK} stroke="#fff" strokeWidth={4} paintOrder="stroke">
-                  {l.name}
-                </text>
-              ))}
-              {corner && picture.blocks.map((b, i) => (
-                <g key={b.geoid}>
-                  <circle cx={b.at[0]} cy={b.at[1]} r={17} fill="#111827" stroke="#fff" strokeWidth={2} />
-                  <text x={b.at[0]} y={b.at[1]} textAnchor="middle" dominantBaseline="central" fontSize={18} fontWeight={700} fill="#fff">{i + 1}</text>
-                </g>
-              ))}
-            </g>
-          </svg>
+    <section data-found-blocks ref={arrive ? bringIntoView : undefined} tabIndex={-1} aria-label={title} className="scroll-mt-20 outline-none">
+      {view ? (
+        <ChartFrame title={title} titleAs="h2" titleClassName="text-xl font-bold text-gray-900" legend={legend} caption={place.label} source="Block outlines: U.S. Census Bureau. We don’t store your pick.">
+          <Suspense fallback={<p role="status" className="mt-2 flex h-[min(60vh,440px)] items-center justify-center rounded-xl bg-stone-100 text-gray-700">Opening the map…</p>}>
+            <FoundMap
+              view={view}
+              home={home}
+              picked={picked}
+              busy={busy}
+              label={`Map of ${many ? 'the blocks' : 'the block'} at ${place.label}`}
+              onPick={(geoid) => onPick(blocks.find((b) => b.geoid === geoid)!)}
+            />
+          </Suspense>
         </ChartFrame>
       ) : (
         <>
@@ -93,6 +72,7 @@ export default function FoundBlocks({ place, picked, busy = false, onPick }: { p
         </>
       )}
       {list}
+      {children}
     </section>
   )
 }

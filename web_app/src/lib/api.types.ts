@@ -5268,7 +5268,7 @@ export interface paths {
         put?: never;
         /**
          * Near Home
-         * @description Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept.
+         * @description Records near a point, or with a ZIP code in their address. Nothing the reader sends is kept.
          */
         post: operations["near_home_api_near_home_post"];
         delete?: never;
@@ -14343,6 +14343,14 @@ export interface components {
                 number,
                 number
             ] | null;
+            /**
+             * Home
+             * @description Where the address is, as longitude and latitude, for its own reader's map. Never kept. Null for a corner.
+             */
+            home?: [
+                number,
+                number
+            ] | null;
             /** Kind */
             kind?: ("address" | "corner") | null;
             /**
@@ -18178,6 +18186,13 @@ export interface components {
             latitude?: number | null;
             /** Longitude */
             longitude?: number | null;
+            /**
+             * Radius Miles
+             * @description How far from the point to look. A ZIP answer has no distance.
+             * @default 1
+             * @enum {integer}
+             */
+            radius_miles: 1 | 10 | 25;
             /**
              * Zip
              * @description A 5-digit ZIP code.

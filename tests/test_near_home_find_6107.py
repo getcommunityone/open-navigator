@@ -94,14 +94,16 @@ def test_a_corner_lists_the_blocks_that_meet_there_by_side_and_streets(monkeypat
     assert {"Null", "Back Alley"}.isdisjoint(s["name"] for s in body["streets"])
 
 
-def test_an_address_gives_its_one_block_and_never_its_own_point(monkeypatch) -> None:
+def test_an_address_gives_its_one_block_and_where_the_home_is_for_its_own_reader(monkeypatch) -> None:
     r = find(monkeypatch, ADDRESS)
     body = r.json()
     assert (body["kind"], body["corner"], len(body["blocks"])) == ("address", None, 1)
     block = body["blocks"][0]
     assert (block["geoid"], block["side"]) == ("990010001001001", None)
     assert (block["latitude"], block["longitude"]) == (pytest.approx(33.0005), pytest.approx(-86.9995))
-    assert "33.00034" not in r.text and "86.99988" not in r.text
+    assert body["home"] == [pytest.approx(LON + 0.00012), pytest.approx(LAT + 0.00034)]
+    assert r.headers["cache-control"] == "no-store"
+    assert find(monkeypatch, CORNER).json()["home"] is None
 
 
 def test_an_address_still_has_its_block_when_the_map_service_is_down(monkeypatch) -> None:
@@ -137,7 +139,7 @@ def test_what_was_typed_reaches_no_log_span_or_error(monkeypatch, caplog) -> Non
     assert down.status_code == 503
     told = " ".join([down.text, *lines, caplog.text, *(s.to_json() for s in spans.get_finished_spans())])
     assert spans.get_finished_spans()
-    for private in ("Zzyzx", "ZZYZX", "990010001001001", "33.0005"):
+    for private in ("Zzyzx", "ZZYZX", "990010001001001", "33.0005", "33.00034", "86.99988"):
         assert private not in told
 
 
