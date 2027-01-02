@@ -64,14 +64,10 @@ describe('Saved decisions in Settings (#5475)', () => {
 })
 
 describe('the account menu (#5475)', () => {
-  const src = readFileSync(new URL('../components/SiteHeader.tsx', import.meta.url), 'utf8')
-  const stayInformed = src.match(/const stayInformedSection = \([\s\S]*?\n {2}\)\n/)
+  const src = readFileSync(new URL('../components/AccountMenu.tsx', import.meta.url), 'utf8')
 
   it('links to the saved list for every reader, signed in or out', () => {
-    expect(stayInformed, 'stayInformedSection in SiteHeader.tsx').not.toBeNull()
-    expect(stayInformed![0]).toContain('navigate(SAVED_PATH)')
-    expect(stayInformed![0]).toMatch(/Saved decisions\{savedCount > 0/)
-    // Both menus draw that section.
-    expect(src.split('{stayInformedSection(').length - 1).toBe(2)
+    // Inside no `user &&` block: AccountMenu.test.tsx draws it both ways (#6100).
+    expect(src).toMatch(/\n {8}\{item\(`Saved\$\{savedCount > 0 \? [^\n]+, SAVED_PATH\)\}/)
   })
 })

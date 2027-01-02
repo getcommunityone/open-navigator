@@ -69,21 +69,19 @@ for (const [w, h] of sizes) {
   }
   ok(await soon(async () => !(await bar.isVisible())), 'a story has its own bottom bar, so the phone bar is hidden there')
   await account.click()
-  const google = header.getByRole('button', { name: /^google$/i })
+  const google = header.getByRole('button', { name: 'Continue with Google', exact: true })
   await google.waitFor({ timeout: 5000 })
   ok(await google.isVisible(), 'the guest dropdown shows sign-in providers')
+  // Owner, 2027-01-02 (#6100): Google is the first thing in the menu, and the menu has no scroll bar.
+  const menu = header.getByTestId('account-menu')
+  ok((await menu.locator('button, a').first().innerText()).trim() === 'Continue with Google', 'Google sign-in is the first thing in the menu')
+  ok(await menu.evaluate((m) => m.scrollHeight <= m.clientHeight), 'the account menu needs no scroll bar')
   ok(await header.getByRole('switch', { name: /^Story sound: (On|Off)$/ }).isVisible(), 'on a story the account dropdown has the story sound switch')
-  const menuLinks = header.locator('a.sh-dd-nav:visible')
-  ok((await menuLinks.count()) === (phone ? 4 : 0), phone ? 'on phones the account menu has the four sections' : 'wider screens keep the links out of the account menu')
+  ok((await menu.getByText(/^(Home|Reels|My Town|Maps|Search)$/).count()) === 0, 'the account menu repeats no link of the header or the phone bar')
   await account.click()
   ok(await header.locator('.sh-search').isVisible() === !phone, 'wider screens, and only they, show the header search box')
-  if (phone) {
-    await account.click()
-    await header.getByRole('link', { name: 'Search', exact: true }).filter({ visible: true }).click()
-  } else {
-    // The header box searches from any page; the search section on home is reached by its address.
-    await page.goto(`${base}/?state=AL&city=Tuscaloosa#search`)
-  }
+  // The header box searches from any page; the search section on home is reached by its address.
+  await page.goto(`${base}/?state=AL&city=Tuscaloosa#search`)
   await page.waitForURL((url) => url.pathname === '/' && url.hash === '#search')
   const kept = new URL(page.url()).searchParams
   ok(kept.get('state') === 'AL' && kept.get('city') === 'Tuscaloosa', 'Search opens its section on home and keeps the place')

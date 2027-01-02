@@ -178,11 +178,9 @@ describe('the menu (#5385)', () => {
     expect(css).toMatch(/@media \(max-width: 399px\) \{\s*\.site-header \.sh-top-home:has\(\.sh-bell\) \.sh-brand-text \{ display: none; \}\s*\}/)
   })
 
-  it('the account menu, signed in or out, has the town, the saved decisions with their count, and Mission; not Donate (#5628)', async () => {
+  it('the header names no Donate and no How it works; the account menu has the town and the saved decisions (#5628, #6100)', async () => {
     const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
-    expect(src).toContain("{ownTown(readerPlace) ? `Change town (${townLabel(readerPlace)})` : 'Choose your town'}")
-    expect(src).toMatch(/navigate\(SAVED_PATH\) \}\}>\s*Saved decisions\{savedCount > 0 \? ` \(\$\{savedCount\}\)` : ''\}/)
-    expect(src).toContain("['mission', 'Our mission']")
+    expect(src).toContain('savedCount={savedCount}')
     expect(src).not.toContain('How it works')
     expect(src).not.toContain('Donate')
   })

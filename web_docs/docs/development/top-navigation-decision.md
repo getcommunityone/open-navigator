@@ -13,6 +13,23 @@ The whole proposed site is on the [site map](./site-map.md).
 ([#5566](https://github.com/getcommunityone/open-navigator/issues/5566)). Where a section below says something else about
 Home's parts or their order, that page stands.
 
+## Google sign-in is first in the account menu: 2 January 2027 (#6100)
+
+The owner asked for this many times, and each redesign of the header put sign-in back at the bottom
+([#6100](https://github.com/getcommunityone/open-navigator/issues/6100)). This section stands over every other one on this page.
+
+- **Signed out**, the first thing in the menu is **Continue with Google**. Facebook, GitHub and Hugging Face are in one row under it.
+  Only the ways set up on the site are shown.
+- **No scroll bar.** The whole menu fits on a small laptop and on a phone, for an admin too. Short items sit two to a row. It can
+  scroll only when the page is zoomed in, so that no item is out of reach.
+- **Nothing twice.** Home, Reels, My Town, Maps and Search are in the header or the phone's bar, so they aren't in the menu. This
+  replaces the menu's site links of #5385 and #5512, and its second link to Maps (#672).
+- **What it has:** Change town, Your alerts, Saved, Newsletter and alerts, Past newsletters, What people are talking about, Our
+  mission, Chat & Contact, and the sound switch on a story. Signed in, also My Profile, Settings, Documentation and Sign out, and the
+  Databricks links for an admin.
+- **It stays this way.** `web_app/CLAUDE.md` has the rule, and `AccountMenu.test.tsx` fails if anything is put before Google, if a
+  header link comes back, or if the menu grows too tall.
+
 ## The phone footer is nearly empty: 1 January 2027 (#6028)
 
 The owner asked for this many times, and each redesign of the footer undid it
