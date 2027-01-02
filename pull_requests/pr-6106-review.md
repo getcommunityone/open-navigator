@@ -5,7 +5,7 @@ title: "feat(near-home): the ZIP as named Census areas and blocks, on our own sh
 author: jcbowyer
 reviewed_at: 2027-01-02
 reviewer: github-actions
-head_sha: 7448b15d12ee6ced3366ca4c204d48f347c4f7e0
+head_sha: 0165fe396f8d663f85d64bdfac599c1daabf20d0
 verdict: approve
 ---
 
@@ -27,6 +27,7 @@ Automated review (#648) for PR #6106 on `feat/6098-zip-shape-map`. Heuristic rub
 - `dbt_project/models/marts/_schema_zip_census_area.yml`
 - `dbt_project/models/marts/zip_census_area.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
+- `pull_requests/pr-6106-review.md`
 - `tests/test_api_near_home_4216.py`
 - `web_app/src/components/block/BlockPicker.test.tsx`
 - `web_app/src/components/block/BlockPicker.tsx`
@@ -40,7 +41,7 @@ Automated review (#648) for PR #6106 on `feat/6098-zip-shape-map`. Heuristic rub
 
 ## CI Status
 
-See the PR checks on `7448b15d12ee`.
+See the PR checks on `0165fe396f8d`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
