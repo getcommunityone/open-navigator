@@ -265,7 +265,7 @@ Publica passage is `md5('openpublica|' || meeting_id || '|' || passage_index)`; 
 **A meeting on both counts once.** An Open Publica meeting whose `video_id` is a YouTube recording we already read
 (`int_data_center_transcript__passage`) is left out of the Open Publica rows, so it shows as its YouTube reading.
 
-**Votes.** `data_center_decision` and `data_center_meeting_position` also hold Open Publica rows (`event_meeting_id`
+**Votes.** `topic_decision` (topic 100001) and `data_center_meeting_position` also hold Open Publica rows (`event_meeting_id`
 null): a recorded vote counts when its own wording says a data center word, or a public comment that does is linked to
 it (`int_data_center_openpublica__vote`). The Votes tile sums the tallies that record both a yes and a no count.
 

@@ -10266,7 +10266,7 @@ export interface components {
             decisions_against?: number | null;
             /**
              * Decisions For
-             * @description #1290: decisions whose vote went for the data center (with these, decisions / for / against are read from data_center_decision too) (data_center_decision.vote_side); null when that column or table isn't in this database.
+             * @description #1290: decisions whose vote went for the data center (with these, decisions / for / against are read from topic_decision too) (topic_decision.vote_side); null when that column or table isn't in this database.
              */
             decisions_for?: number | null;
             /**

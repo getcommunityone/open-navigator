@@ -204,8 +204,9 @@ API may only read `public`, and the rule for which comments count must stay in d
 
 ## Decisions on data center items
 
-[#933](https://github.com/getcommunityone/open-navigator/issues/933) adds `data_center_decision`, a mart in `gold` served
-in `public` and copied to Neon. It has one row per decision a meeting took on a data center item:
+[#933](https://github.com/getcommunityone/open-navigator/issues/933) lists every decision a meeting took on a data center item. They are the rows of
+[`topic_decision`](shared-topic-tables.md) with `topic_id` 100001
+([#6119](https://github.com/getcommunityone/open-navigator/issues/6119)):
 
 | Source | `contested` | Counts as a data center decision when |
 | --- | --- | --- |
@@ -234,7 +235,7 @@ These filters apply to the two sources above. Public comment attribution and Ope
   discussion" vs "agenda order changed") scored 0.18-0.30. That's a small sample, so re-check the threshold as the table
   grows.
 - Both sources read only the recording's preferred analysis (`int_preferred_event_analysis`).
-- The primary key `data_center_decision_id` is the source row's own id. The foreign key `event_meeting_id` points to
+- `decision_id` (`data_center_decision_id` in the API) is the source row's own id. The foreign key `event_meeting_id` points to
   `event_meeting`.
 
 `GET /api/data-centers/decisions?state=&city=&limit=` returns:

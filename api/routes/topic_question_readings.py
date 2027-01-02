@@ -33,7 +33,7 @@ What the checked Claude meeting reads found on a topic's questions, per county o
       Each area carries its ``votes`` (item title, tally, result, the second it was taken), at most
       ``VOTES_PER_AREA``. Movers are given only as a heard name (a bare speaker label such as ``S4`` is dropped).
     - ``votes`` also carry, for the data-centers topic (#3285), Open Publica's recorded votes (``source`` ``openpublica``,
-      tied to the topic by ``data_center_decision``): yes/no counts map into ``ayes``/``nays``, ``members_opposed``
+      tied to the topic by ``topic_decision``): yes/no counts map into ``ayes``/``nays``, ``members_opposed``
       names the officials who voted no (public role, as given), ``meeting_url`` links the meeting. Other topics have no
       item-level tie (``topic_summary_link`` ties whole meetings), so they carry reads only. ``votes_split`` (a tally
       with at least one no) and ``votes_unanimous`` (a tally, no no) count every vote of the area; a vote with no tally
@@ -903,9 +903,9 @@ _VOTES_WINDOW_READ_ONLY_SQL = _VOTES_SQL_READ_ONLY.replace(
 )
 
 # #3285: Open Publica's recorded votes on the topic's items (tally and the officials who voted no), in the scope. Only
-# the data-centers topic ties votes to items (data_center_decision.item_id = openpublica_meeting_vote_id, source
+# the data-centers topic ties votes to items (topic_decision.item_id = openpublica_meeting_vote_id, source
 # 'openpublica'); #3265's topic_summary_link ties a whole meeting to a topic, not an item, so it can't place a vote.
-# $1 topic_id (not read), $2 state (or null). Read from the public views, never gold.
+# $1 topic_id, $2 state (or null). Read from the public views, never gold.
 _OPENPUBLICA_TOPICS = frozenset({"data-centers"})
 _OPENPUBLICA_VOTES_SQL = (
     """
@@ -919,11 +919,11 @@ _OPENPUBLICA_VOTES_SQL = (
                m.openpublica_url AS meeting_url, v.item_label AS item_title, v.yes_count AS ayes,
                v.no_count AS nays, v.outcome AS result, v.members_opposed, m.jurisdiction_name, m.meeting_date,
                m.state_code, j.jurisdiction_type, j.geoid
-        FROM data_center_decision d
+        FROM topic_decision d
         JOIN openpublica_meeting_vote v ON v.openpublica_meeting_vote_id = d.item_id
         JOIN meeting_openpublica m ON m.meeting_id = v.meeting_id
         LEFT JOIN jurisdictions j ON j.jurisdiction_id = m.jurisdiction_id
-        WHERE d.source = 'openpublica' AND $1::int IS NOT NULL AND ($2::text IS NULL OR m.state_code = $2::text)
+        WHERE d.topic_id = $1::int AND d.source = 'openpublica' AND ($2::text IS NULL OR m.state_code = $2::text)
     ) r
     LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
 """

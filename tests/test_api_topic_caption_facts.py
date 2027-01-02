@@ -356,7 +356,7 @@ def test_nothing_read_is_zero_and_a_failed_read_is_null(get):
 
 def test_vote_sides_and_caption_comments(get):
     routes = {
-        "FROM data_center_decision": [
+        "FROM topic_decision": [
             {"decisions_tallied": 12, "yes_votes": 79, "no_votes": 10, "decisions_for": 7, "decisions_against": 5, "has_side": True}
         ],
         # #2980: both sources in one query (YouTube captions + Open Publica), matched before the YouTube-only one.
@@ -377,7 +377,7 @@ def test_caption_comments_fall_back_to_youtube_where_open_publica_is_absent(get)
 
 def test_with_sides_every_vote_count_comes_from_the_decision_mart(get):
     routes = {
-        "FROM data_center_decision": [
+        "FROM topic_decision": [
             {"decisions_tallied": 4, "yes_votes": 20, "no_votes": 3, "decisions_for": 3, "decisions_against": 1, "has_side": True}
         ]
     }
@@ -387,21 +387,21 @@ def test_with_sides_every_vote_count_comes_from_the_decision_mart(get):
 
 
 def test_vote_sides_and_comments_scope_like_the_speakers(get):
-    conn = dc_conn(routes={"FROM data_center_decision": [{"decisions_tallied": 1, "decisions_for": 1, "decisions_against": 0, "has_side": True}]})
+    conn = dc_conn(routes={"FROM topic_decision": [{"decisions_tallied": 1, "decisions_for": 1, "decisions_against": 0, "has_side": True}]})
     get(conn, "data-centers", {"state": "AL", "city": "Tuscaloosa"})
-    for marker in ("FROM data_center_decision", "FROM data_center_comment"):
+    for marker in ("FROM topic_decision", "FROM data_center_comment"):
         assert next(p for sql, p in conn.calls if marker in sql) == ("AL", "tuscaloosa")
 
 
 def test_missing_vote_side_or_comment_table_is_null_not_zero(get):
-    d = get(dc_conn(fail=("data_center_decision", "data_center_comment")), "data-centers").json()
+    d = get(dc_conn(fail=("topic_decision", "data_center_comment")), "data-centers").json()
     assert d["votes"]["decisions"] == 12  # the tallies still come from the positions mart
     assert d["votes"]["decisions_for"] is None and d["votes"]["decisions_against"] is None
     assert d["caption_comments"] is None
 
 
 def test_serving_copy_without_vote_side_has_null_sides(get):
-    d = get(dc_conn(routes={"FROM data_center_decision": [{"decisions_for": 0, "decisions_against": 0, "has_side": False}]}), "data-centers").json()
+    d = get(dc_conn(routes={"FROM topic_decision": [{"decisions_for": 0, "decisions_against": 0, "has_side": False}]}), "data-centers").json()
     assert d["votes"]["decisions_for"] is None
 
 
@@ -487,7 +487,7 @@ def test_wider_items_carry_each_scopes_recorded_votes(get):
     conn = dc_conn(routes={
         "FROM data_center_meeting_lean": _lean_by_scope,
         "FROM data_center_meeting_position": position,
-        "FROM data_center_decision": sides,
+        "FROM topic_decision": sides,
         "GROUP BY m.jurisdiction_name": [{"name": "Tuscaloosa", "meetings": 2}],
         "count(DISTINCT m.video_id)::int AS n": [{"n": 2}],
     })

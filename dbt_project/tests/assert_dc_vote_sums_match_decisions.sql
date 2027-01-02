@@ -1,6 +1,6 @@
 /*
     Per state, the vote sums on data_center_meeting_position (the KPI tiles on /positions)
-    must equal the sums over data_center_decision rows with both tallies recorded
+    must equal the sums over topic_decision's data center rows with both tallies recorded
     (the drill-down list on /vote-decisions). Fails if any state drifts (#1299).
 */
 
@@ -20,8 +20,9 @@ dec as (
         coalesce(nullif(state_code, ''), '')    as state_key,
         coalesce(sum(votes_for), 0)::bigint     as votes_for,
         coalesce(sum(votes_against), 0)::bigint as votes_against
-    from {{ ref('data_center_decision') }}
-    where votes_for is not null
+    from {{ ref('topic_decision') }}
+    where topic_id = 100001  -- Data centers
+      and votes_for is not null
       and votes_against is not null
     group by 1
 )

@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 
 from api.routes.data_center_comments import CONCERN_LABELS, ENTITY_LABELS, scope_for
 from api.routes.data_center_comments import _where as comment_where
-from api.routes.data_centers import JobClaimScope, build_scope, jump_url, place_match
+from api.routes.data_centers import DATA_CENTER_TOPIC_ID, JobClaimScope, build_scope, jump_url, place_match
 from api.routes.search_postgres import get_db_pool
 from api.town_governments import TOWN_ID_HELP
 from api.topic_readings import youtube_watch_url
@@ -220,24 +220,24 @@ def build_vote_queries(
     scope: JobClaimScope, side: str, limit: int, offset: int
 ) -> tuple[str, list[Any], str, list[Any]]:
     """(totals SQL, params, page SQL, params). ``data_center_meeting_position`` sums the tallies of the meeting's data
-    center decisions where both sides parse; ``data_center_decision`` carries votes_for / votes_against only for
+    center decisions where both sides parse; ``topic_decision`` (the data center rows, #6119) carries votes_for / votes_against only for
     those. Decisions with 0 votes on the side add nothing to the tile and are left out of its list."""
     col = "votes_for" if side == "for" else "votes_against"
     params: list[Any] = []
     where = position_where(scope, params)
     base = (
-        "FROM data_center_decision d "
+        "FROM topic_decision d "
         # #2904: Open Publica rows have no event_meeting_id (null on both sides), so the video_id meeting key joins them.
         "JOIN data_center_meeting_position p ON p.event_meeting_id IS NOT DISTINCT FROM d.event_meeting_id "
         "AND p.video_id IS NOT DISTINCT FROM d.video_id "
-        f"WHERE d.votes_for IS NOT NULL AND d.votes_against IS NOT NULL AND d.{col} > 0 AND {where}"
+        f"WHERE d.topic_id = {DATA_CENTER_TOPIC_ID} AND d.votes_for IS NOT NULL AND d.votes_against IS NOT NULL AND d.{col} > 0 AND {where}"
     )
     totals_sql = f"SELECT count(*)::int AS decisions, coalesce(sum(d.{col}), 0)::int AS votes {base}"
     page_params = [*params, limit, offset]
     page_sql = (
-        "SELECT d.data_center_decision_id, d.headline, d.outcome, d.votes_for, d.votes_against, d.meeting_date, "
+        "SELECT d.decision_id AS data_center_decision_id, d.headline, d.outcome, d.votes_for, d.votes_against, d.meeting_date, "
         "p.jurisdiction_name, p.state_code, d.video_url, d.decision_url "
-        f"{base} ORDER BY d.meeting_date DESC NULLS LAST, d.data_center_decision_id "
+        f"{base} ORDER BY d.meeting_date DESC NULLS LAST, d.decision_id "
         f"LIMIT ${len(page_params) - 1} OFFSET ${len(page_params)}"
     )
     return totals_sql, params, page_sql, page_params

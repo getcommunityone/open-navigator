@@ -598,7 +598,7 @@ def test_openpublica_only_area_still_shows_its_votes_and_other_topics_skip_it(
 
 def test_openpublica_sql_reads_public_not_gold() -> None:
     sql = tqr._OPENPUBLICA_VOTES_SQL.lower()
-    assert "openpublica_meeting_vote" in sql and "data_center_decision" in sql
+    assert "openpublica_meeting_vote" in sql and "topic_decision" in sql and "d.topic_id = $1" in sql
     assert "gold." not in sql and "bronze." not in sql
 
 

@@ -118,7 +118,7 @@ class CaptionVotes(BaseModel):
     decisions_for: int | None = Field(
         None,
         description="#1290: decisions whose vote went for the data center (with these, decisions / for / against are read "
-        "from data_center_decision too) (data_center_decision.vote_side); null when "
+        "from topic_decision too) (topic_decision.vote_side); null when "
         "that column or table isn't in this database.",
     )
     decisions_against: int | None = Field(
@@ -424,14 +424,14 @@ SPEAKERS_SQL = (
 )
 
 
-# #1290: which way each tallied vote went (data_center_decision.vote_side, dbt), read defensively so a serving copy
+# #1290: which way each tallied vote went (topic_decision.vote_side, dbt), read defensively so a serving copy
 # without the column still answers (has_side false: sides null).
 VOTE_SIDES_SQL = (
     "SELECT count(*)::int AS decisions_tallied, sum(d.votes_for)::int AS yes_votes, sum(d.votes_against)::int AS no_votes, "
     "count(*) FILTER (WHERE to_jsonb(d) ->> 'vote_side' = 'for')::int AS decisions_for, "
     "count(*) FILTER (WHERE to_jsonb(d) ->> 'vote_side' = 'against')::int AS decisions_against, "
     "coalesce(bool_or(to_jsonb(d) ? 'vote_side'), false) AS has_side "
-    "FROM data_center_decision d WHERE d.votes_for IS NOT NULL AND d.votes_against IS NOT NULL "
+    "FROM topic_decision d WHERE d.topic_id = 100001 AND d.votes_for IS NOT NULL AND d.votes_against IS NOT NULL "
     "AND ($1::text IS NULL OR d.state_code = $1::text) AND ($2::text IS NULL OR " + place_name_sql("d.jurisdiction_name", "$2::text") + ")"
 )
 CAPTION_COMMENTS_SQL = (
@@ -656,7 +656,7 @@ def build_votes(speaker_rows: list[Any] | None, side_rows: list[Any] | None) -> 
     yes, no = int(r.get("votes_for") or 0), int(r.get("votes_against") or 0)
     d_for, d_against = vote_sides(side_rows, n_dec)
     if d_for is not None and side_rows:
-        # #1290: with the sides, every vote count comes from data_center_decision (the preferred analysis), so
+        # #1290: with the sides, every vote count comes from topic_decision (the preferred analysis), so
         # "N decisions" and "k of N went for" never count from two marts.
         sr = dict(side_rows[0])
         n_dec = int(sr.get("decisions_tallied") or 0)
@@ -948,7 +948,7 @@ async def topic_caption_facts(
                     else None
                 )
                 side_rows = (
-                    await _optional(conn, "data_center_decision", VOTE_SIDES_SQL, state_code, city_like) if is_dc else None
+                    await _optional(conn, "topic_decision", VOTE_SIDES_SQL, state_code, city_like) if is_dc else None
                 )
                 comment_rows = (
                     (await _optional(conn, "data_center_openpublica_comment", CAPTION_COMMENTS_BOTH_SQL, state_code, city_like))
@@ -996,7 +996,7 @@ async def topic_caption_facts(
                     if is_dc:
                         # #1807: the same votes queries, scoped to the broader scope (state, or national for a null state).
                         w_speakers = await _optional(conn, "data_center_meeting_position", SPEAKERS_SQL, w_state, None)
-                        w_sides = await _optional(conn, "data_center_decision", VOTE_SIDES_SQL, w_state, None)
+                        w_sides = await _optional(conn, "topic_decision", VOTE_SIDES_SQL, w_state, None)
                         w_votes = build_votes(w_speakers, w_sides)
                     wider_rows.append((w_level, w_state, w_lean, w_votes))
         except HTTPException:

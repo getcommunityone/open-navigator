@@ -7,7 +7,7 @@
     A vote is about a data center when its own words (item label or outcome text) say a data center word
     (data_center_regex), or a public comment that says one is linked to it (openpublica_meeting_comment.
     openpublica_meeting_vote_id, by item number or Jev-confirmed, #2779). Open Publica's summaries are AI-written,
-    so this is a keyword reading of their wording, as in data_center_decision.
+    so this is a keyword reading of their wording, as in topic_decision.
 
     DEDUP: a meeting that is also a YouTube recording we read (video_id in the YouTube passages) is left out: its
     votes come from our own analysis of the recording. meeting_key is 'openpublica:' || meeting_id, the key the

@@ -2,7 +2,7 @@
 
 The DB layer is mocked: ``get_db_pool`` returns a fake pool that records SQL and params and
 returns canned rows (counts for the counts query, items otherwise). The rows are test
-stand-ins; which decisions are about a data center is decided in dbt (data_center_decision).
+stand-ins; which decisions are about a data center is decided in dbt (topic_decision, topic 100001).
 """
 
 from __future__ import annotations
@@ -123,7 +123,7 @@ def test_city_scope_filters_by_jurisdiction(get) -> None:
 def test_route_reads_the_mart_only() -> None:
     scope = data_centers.build_scope(None, None, None)
     counts_sql, params, items_sql, item_params = data_centers.build_decision_queries(scope, 5)
-    assert "FROM data_center_decision d WHERE TRUE" in counts_sql and params == [] and item_params == [5]
+    assert "FROM topic_decision d WHERE d.topic_id = 100001" in counts_sql and "d.topic_id = 100001" in items_sql and params == [] and item_params == [5]
     # the rule for "about a data center" lives in dbt, not here
     assert "~*" not in counts_sql + items_sql and "event_decision" not in counts_sql + items_sql
 
