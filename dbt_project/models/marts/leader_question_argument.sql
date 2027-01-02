@@ -71,7 +71,7 @@ matched_roster as (
     select
         m.*,
         rd.jurisdiction_id,
-        j.jurisdiction_name,
+        j.name as jurisdiction_name,
         rd.state_code,
         rd.video_url,
         t.text_filter,
