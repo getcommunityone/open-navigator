@@ -19,7 +19,7 @@ schema:
   name: reel_still
   physicalName: public.reel_still
   logicalType: object
-  description: The still frame of each Reels clip that is a video file on a city's own meeting portal (#6055). YouTube and archive.org serve their own pictures, so their clips have no row. One row per clip.
+  description: The still frame of each Reels clip that is a video file on a city's own meeting portal (#6055). YouTube and archive.org serve their own pictures, so their clips have no row, except one side of a decision (#6095), which has a frame of its speaker. One row per clip.
   dataGranularityDescription: One row per clip.
   properties:
   - id: reel_id

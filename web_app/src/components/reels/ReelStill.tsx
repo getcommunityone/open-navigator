@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad, youtubeThumbnailCandidates } from '../../lib/youtubeThumbnail'
 import { fileStill } from './clipStill'
 
-export default function ReelStill({ id, videoId, player = 'youtube', mediaUrl = null }: { id: string; videoId: string; player?: 'youtube' | 'file' | 'vimeo'; mediaUrl?: string | null }) {
+export default function ReelStill({ id, videoId, player = 'youtube', mediaUrl = null, side }: { id: string; videoId: string; player?: 'youtube' | 'file' | 'vimeo'; mediaUrl?: string | null; side?: string | null }) {
   const [state, setState] = useState(INITIAL_THUMBNAIL_STATE)
-  const file = fileStill({ id, player, mediaUrl })
+  const file = fileStill({ id, player, mediaUrl, side })
   const src = (player === 'youtube' ? youtubeThumbnailCandidates(videoId) : file ? [file] : [])[state.idx]
   return (
     <div className="absolute inset-0 overflow-hidden" aria-hidden="true" data-testid="reel-still">

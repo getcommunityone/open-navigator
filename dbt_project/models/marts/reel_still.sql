@@ -6,7 +6,8 @@
 /*
     The still frame of a clip whose recording has no picture of its own: a video file on a city's meeting portal (#6055).
     GRAIN: one row per clip that has a frame. PK: reel_id. FK: reel_id -> reel.
-    YouTube's and archive.org's clips aren't here: both serve a picture by the recording's id.
+    YouTube's and archive.org's clips aren't here: both serve a picture by the recording's id. The two
+    sides of a decision are (#6095): they share a recording, so each has a frame of its own speaker.
     The frames are taken by python -m ingestion.meetings.reel_stills. GET /api/reels/stills/{reel_id}.jpg serves them.
 */
 

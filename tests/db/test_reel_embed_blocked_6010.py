@@ -14,7 +14,8 @@ COLUMNS = {
     "video_id": "text", "player": "text", "media_url": "text", "window_start_seconds": "numeric", "clip_start_seconds": "numeric",
     "clip_end_seconds": "numeric", "discussion_end_seconds": "numeric", "headline": "text", "outcome": "text", "vote_yes": "int",
     "vote_no": "int", "topic_mentions": "int", "matched_phrases": "text[]", "viral_category": "text", "viral_view_count": "bigint",
-    "viral_source_url": "text", "viral_checked_date": "date", "jurisdiction_name": "text", "state_code": "text", "state": "text",
+    "viral_source_url": "text", "viral_checked_date": "date",
+    "pair_id": "text", "side": "text", "side_label": "text", "decided_date": "date", "jurisdiction_name": "text", "state_code": "text", "state": "text",
     "body_name": "text", "meeting_date": "date", "meeting_clip_number": "int",
 }  # fmt: skip
 
@@ -22,7 +23,7 @@ COLUMNS = {
 def _final_select() -> str:
     """The model's last step, with each ref as a table of the test's own."""
     sql = REEL_SQL.read_text()
-    sql = sql[sql.index("select * from viral\n)") + len("select * from viral\n)") :]
+    sql = sql[sql.index("select * from side\n)") + len("select * from side\n)") :]
     return re.sub(r"\{\{ ref\('(\w+)'\) \}\}", r"\1", sql)
 
 

@@ -7,6 +7,9 @@ It fetches as ``ingestion.meetings.thumbnails`` does (AGENTS.md "Scraping", publ
 open-navigator, one file at a time with a pause between, and only the seconds one frame needs. A 401, 403, 429, login page
 or bot check stops the whole run. The black bars some portals put around the picture are cut off.
 
+A clip of one side of a decision (#6095) gets a frame too, from archive.org as well: both sides are from one recording, whose
+own picture is often a title slide. It is cut to the speaker, as the side's reel plan (``reel_sides``) frames them.
+
 Each frame is a row of ``bronze.bronze_reel_still`` (``jpeg`` null when the file gave none; asked for again after 30 days).
 ``public.reel_still`` (dbt) serves it by clip, and ``hosting.platform_nightly`` runs this each night.
 
@@ -26,9 +29,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import yaml
 from loguru import logger
 from PIL import Image
 
+from ingestion.meetings import reel_sides
 from ingestion.meetings.thumbnails import (
     DEFAULT_DELAY_SECONDS,
     Fetch,
@@ -67,11 +72,13 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_reel_still (
 """
 
 WAITING_SQL = r"""
-SELECT r.media_url, coalesce(r.clip_start_seconds, r.window_start_seconds) AS start_seconds
+SELECT r.media_url, coalesce(r.clip_start_seconds, r.window_start_seconds) AS start_seconds,
+       -- read through the row's JSON: a table built before #6095 has neither
+       max(to_jsonb(r) ->> 'pair_id') AS pair_id, max(to_jsonb(r) ->> 'side') AS side
 FROM public.reel r
 WHERE r.player = 'file'
   AND r.media_url ~ '^https?://'
-  AND r.media_url !~* '^https?://([a-z0-9-]+\.)*archive\.org/'
+  AND (r.kind = 'side' OR r.media_url !~* '^https?://([a-z0-9-]+\.)*archive\.org/')
   AND NOT EXISTS (
       SELECT 1 FROM bronze.bronze_reel_still s
       WHERE s.media_url = r.media_url
@@ -123,25 +130,50 @@ def cut_black_bars(picture: Image.Image) -> Image.Image:
     return cut
 
 
+def cut_to_speaker(picture: Image.Image, clip: reel_sides.Clip) -> Image.Image:
+    """The part of the frame the side's reel shows: 4 wide to 5 high, as ``reel_sides`` cuts the video."""
+    height = picture.height / clip.zoom
+    width = min(picture.width, height * 4 / 5)
+    left, top = (picture.width - width) * clip.left, (picture.height - height) * clip.top
+    return picture.crop((round(left), round(top), round(left + width), round(top + height)))
+
+
+def _speaker(pair_id: str | None, side: str | None) -> reel_sides.Clip | None:
+    """How the reel plan of this pair frames the side's speaker. None for any other clip, and without a plan."""
+    path = reel_sides.find_plan(pair_id) if pair_id else None
+    if path is None:
+        return None
+    full = reel_sides.parse_plan(yaml.safe_load(path.read_text(encoding="utf-8")), path.stem).full
+    return full[side].clip if side in full else None
+
+
 def take_still(
-    url: str, start_seconds: float, *, fetch: Fetch = http_probe, run: Runner = _run
+    url: str,
+    start_seconds: float,
+    *,
+    speaker: reel_sides.Clip | None = None,
+    fetch: Fetch = http_probe,
+    run: Runner = _run,
 ) -> Still:
     """One frame from the file. Raises StopFetch on a refusal and Skip when the file gives no usable frame."""
     check_url(url, fetch)
     with tempfile.TemporaryDirectory(prefix="reel-still-") as folder:
         out = Path(folder) / "frame.jpg"
-        code = run(ffmpeg_command(url, out, int(start_seconds) + SECONDS_IN, width=STILL_WIDTH))
+        # A speaker is a part of the frame, so that frame is taken twice as wide.
+        width = STILL_WIDTH * 2 if speaker else STILL_WIDTH
+        code = run(ffmpeg_command(url, out, int(start_seconds) + SECONDS_IN, width=width))
         if code != 0 or not out.exists() or out.stat().st_size == 0:
             raise Skip("ffmpeg gave no frame")
         with Image.open(out) as frame:
-            picture = cut_black_bars(frame.convert("RGB"))
+            whole = frame.convert("RGB")
+            picture = cut_to_speaker(whole, speaker) if speaker else cut_black_bars(whole)
     jpeg = io.BytesIO()
     picture.save(jpeg, "JPEG", quality=82, optimize=True)
     return Still(jpeg.getvalue(), picture.width, picture.height)
 
 
 def take_all(
-    clips: Sequence[tuple[str, Any]],
+    clips: Sequence[tuple[Any, ...]],
     save: Callable[[str, Any, Still | None], None],
     *,
     fetch: Fetch = http_probe,
@@ -151,11 +183,12 @@ def take_all(
 ) -> dict[str, int]:
     """One file at a time with a pause between; each answer is saved as it comes. The first refusal ends the run."""
     counts = {"taken": 0, "none": 0, "stopped": 0}
-    for i, (url, start) in enumerate(clips):
+    for i, (url, start, *pair) in enumerate(clips):
         if i:
             sleep(delay_seconds)
         try:
-            still = take_still(url, float(start), fetch=fetch, run=run)
+            speaker = _speaker(*pair) if pair else None
+            still = take_still(url, float(start), speaker=speaker, fetch=fetch, run=run)
         except StopFetch as e:
             logger.error("{}", e)
             counts["stopped"] = 1

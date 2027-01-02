@@ -13,11 +13,13 @@ const OTHER_MEETING_WAIT_MS = 2000
 const link = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 text-[14px] font-semibold text-stone-200 underline underline-offset-4'
 const button = 'inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-[15px] font-bold text-white'
 
-export default function ClipEnd({ next, inMeeting, hold = false, onNext, onKeep, onAgain }: {
+export default function ClipEnd({ next, inMeeting, otherSide = false, hold = false, onNext, onKeep, onAgain }: {
   /** The clip that comes next; null at the end of the list. */
   next: Reel | null
   /** It is from the same meeting as the clip that ended. */
   inMeeting: boolean
+  /** It is the other side of the same decision (#6095): it plays at once, as a clip of the same meeting does. */
+  otherSide?: boolean
   /** Something is open over the card: the reader is busy, so they press for the next one. */
   hold?: boolean
   /** `pressed` is true when the reader pressed for it, false when it followed by itself. */
@@ -30,7 +32,7 @@ export default function ClipEnd({ next, inMeeting, hold = false, onNext, onKeep,
   const [stayed, setStayed] = useState(hold)
   if (hold && !stayed) setStayed(true)
   const auto = next !== null && !stayed && !hold
-  const wait = inMeeting ? 0 : OTHER_MEETING_WAIT_MS
+  const wait = inMeeting || otherSide ? 0 : OTHER_MEETING_WAIT_MS
   const go = useRef(onNext)
   useEffect(() => {
     go.current = onNext
@@ -72,8 +74,8 @@ export default function ClipEnd({ next, inMeeting, hold = false, onNext, onKeep,
           <button type="button" onClick={() => onNext(true)} className={`${button} min-w-0 border border-white/40 py-1 text-left hover:bg-[#292524]`} data-testid="clip-end-next">
             <SkipForward size={16} aria-hidden="true" className="shrink-0" />
             <span className="line-clamp-2 min-w-0 text-[13px] leading-snug">
-              <span className="text-amber-300">{counting ? 'Next in 2 seconds' : inMeeting ? 'Next in this meeting' : 'Next'}:</span> {next.headline}
-              {!inMeeting && town ? `, ${town}` : ''}
+              <span className="text-amber-300">{counting ? 'Next in 2 seconds' : otherSide ? 'Next, the other side' : inMeeting ? 'Next in this meeting' : 'Next'}:</span> {next.headline}
+              {!inMeeting && !otherSide && town ? `, ${town}` : ''}
             </span>
           </button>
         )}

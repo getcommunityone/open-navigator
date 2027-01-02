@@ -6,14 +6,15 @@ sources:
     tables:
       - name: bronze_reel_still
         description: >
-          One row per portal video file and second a frame was taken at (#6055), written by
+          One row per video file and second a frame was taken at (#6055), written by
           `python -m ingestion.meetings.reel_stills`. jpeg is null when the file gave no frame. PK (media_url, start_seconds).
 
 models:
   - name: reel_still
     description: >
       The still frame of each Reels clip that is a video file on a city's own meeting portal (#6055). YouTube and archive.org
-      serve their own pictures, so their clips have no row. One row per clip.
+      serve their own pictures, so their clips have no row, except one side of a decision (#6095), which has a frame of its speaker.
+      One row per clip.
     config:
       materialized: table
       on_schema_change: fail

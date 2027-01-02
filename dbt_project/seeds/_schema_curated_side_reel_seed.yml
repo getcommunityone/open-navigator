@@ -1,0 +1,67 @@
+version: 2
+
+seeds:
+  - name: curated_side_reel_seed
+    description: >
+      One full statement for each side of a decision, surfaced in Reels as kind='side' (#6095). One row per side: a pair_id
+      has exactly one 'for' and one 'against'. Seconds, words and result are those of the reel plan of the same name
+      (packages/ingestion/src/ingestion/meetings/reel_plans/sides). No speaker is named; a row enters public.reel only when its
+      speaker is checked to be an adult, it passed the safety review, and it runs 15 to 120 seconds.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['pair_id', 'side']
+    columns:
+      - name: reel_id
+        description: "Primary key: 'side-', the pair_id and the side."
+        data_tests:
+          - unique
+          - not_null
+      - name: pair_id
+        description: "The two sides of one decision share it; the name of their reel plan."
+        data_tests:
+          - not_null
+      - name: side
+        description: "'for' or 'against' what was decided on."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['for', 'against']
+      - name: side_label
+        description: "The side in plain words, such as 'Against the cameras'."
+        data_tests:
+          - not_null
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: video_id
+        description: "Recording identifier whose captions we hold (11-character YouTube id, 'vimeo:<id>', or 'openpublica:<id>')."
+        data_tests:
+          - not_null
+      - name: player
+        description: "Playback engine: youtube, file, or vimeo."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['youtube', 'file', 'vimeo']
+      - name: outcome
+        description: "What happened, in plain words, without the vote."
+        data_tests:
+          - not_null
+      - name: decided_date
+        description: "The day it was decided; null when we found no vote."
+      - name: speaker_adult_verified
+        description: "True only when the speaker is checked to be an adult."
+        data_tests:
+          - not_null
+      - name: safety_approved
+        description: "True only after the content-safety review."
+        data_tests:
+          - not_null
