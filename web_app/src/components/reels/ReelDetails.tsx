@@ -63,7 +63,9 @@ export default function ReelDetails({ reel, following = false, onFollow, onSaved
             ? 'This is the minute of the recording where the topic comes up most, found by matching words in the captions.'
             : reel.kind === 'viral'
               ? 'Full segment from the official public meeting recording.'
-              : 'Summary of what the meeting decided. Check it against the recording.'}
+              : reel.kind === 'side'
+                ? 'One side’s full statement from the official recording of the meeting. Next plays the other side.'
+                : 'Summary of what the meeting decided. Check it against the recording.'}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="reel-keep">
           {/* Topic and viral clips have no decision page: they are saved as the meeting's page, at that second. */}
@@ -83,7 +85,7 @@ export default function ReelDetails({ reel, following = false, onFollow, onSaved
         {reel.summary && <p className="mt-2 text-[17px] leading-snug" data-testid="reel-summary">{reel.summary}</p>}
         {(reel.bodyName || outcome || said) && (
           <p className="mt-3 text-[15px]">
-            {[reel.bodyName, outcome && [outcome, tally].filter(Boolean).join(' '), said].filter(Boolean).join(' · ')}
+            {[reel.bodyName, outcome && [outcome, tally].filter(Boolean).join(' '), reel.decidedDate && `Decided ${formatDateOnly(reel.decidedDate, CLIP_DATE)}`, said].filter(Boolean).join(' · ')}
           </p>
         )}
         <p className="mt-1 text-sm text-stone-600">This clip is {reel.end - reel.start < 90 ? `${reel.end - reel.start} seconds` : `about ${Math.round((reel.end - reel.start) / 60)} minutes`}, from {formatTimestamp(reel.start)} in the recording.</p>

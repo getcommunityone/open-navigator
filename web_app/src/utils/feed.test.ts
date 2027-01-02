@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicSummary } from '../api/topics'
 import type { FollowItem } from '../lib/follows'
-import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, homeState, mergeFeed, nationalInstead, showsBlock, shownView, talkingAbout, TOWNS_HREF, townParts, type FeedSource } from './feed'
+import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, homeState, mergeFeed, nationalInstead, showsBlock, withoutBlock, shownView, talkingAbout, TOWNS_HREF, townParts, type FeedSource } from './feed'
 
 const follow = (target_type: FollowItem['target_type'], target_id: string, label: string | null = null): FollowItem => ({
   target_type,
@@ -212,7 +212,13 @@ describe('the list Home opens on (#6054)', () => {
   })
   it('is what the address asks for, when it asks', () => {
     for (const q of [TOWNS_HREF.slice(2), 'scope=national', 'state=GA', 'topic=housing', 'feed=split', 'town=t_1']) expect(at(q), q).toBe(false)
-    expect(at('scope=block', { signedIn: false })).toBe(true)
+    expect(at('scope=block')).toBe(true)
+  })
+  it('is never My block signed out: its address reads as Home’s plain one, and every other address stays as it is (#6101)', () => {
+    const out = withoutBlock(new URLSearchParams('scope=block'))
+    expect(out.toString()).toBe('')
+    expect(showsBlock(out, { signedIn: false, townPicked: false, area: { isError: false } })).toBe(false)
+    for (const q of ['', 'scope=towns', 'scope=national', 'state=GA&city=Testville', 'topic=housing']) expect(withoutBlock(new URLSearchParams(q)).toString()).toBe(q)
   })
   it('reads the towns’ own address as the reader’s towns', () => {
     const mine: FeedSource[] = [{ kind: 'place', jurisdictionId: 'testville_1', name: 'Testville, AL', followed: false }]

@@ -232,7 +232,7 @@ describe('the reader’s own places (#5637)', () => {
 
   it('names one town, counts its clips and opens /reels', () => {
     const s = stripState({ places: [testville], own: [answer([clip('a', 'Testville')], 106)], all, hasList: true })
-    expect(s).toMatchObject({ label: 'Clips from Testville, AL.', total: 106, allTo: '/reels', from: 'Testville, AL' })
+    expect(s).toMatchObject({ label: 'Clips from Testville, AL.', total: 106, allTo: '/reels?tab=following', from: 'Testville, AL' })
     expect(s.reels.map((r) => r.id)).toEqual(['a'])
   })
 
@@ -314,7 +314,7 @@ describe('the reader’s own places (#5637)', () => {
     expect(html).toContain('Clips from Testville, AL')
     expect(html).toContain('See all 106 clips')
     expect(html).toContain('106 clips from Testville, AL')
-    expect(html).toContain('href="/reels?reel=a"')
+    expect(html).toContain('href="/reels?tab=following&amp;reel=a"')
     expect(html).not.toContain('2,325')
   })
 

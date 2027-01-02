@@ -5277,6 +5277,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/near-home/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zip Areas
+         * @description The Census areas people live in inside a ZIP code, each with its name. The ZIP is not kept.
+         */
+        post: operations["zip_areas_api_near_home_areas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/near-home/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Block
+         * @description The Census block of an address, or the blocks that meet at an intersection. What the reader typed is not kept.
+         */
+        post: operations["find_block_api_near_home_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/news": {
         parameters: {
             query?: never;
@@ -6600,6 +6640,26 @@ export interface paths {
          *     when it has no clip of the kinds and dates asked.
          */
         get: operations["reels_town_api_reels_towns__jurisdiction_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels/{reel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reel
+         * @description One clip by its id, as the list serves it, for an address that names it (#5998).
+         */
+        get: operations["get_reel_api_reels__reel_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14031,6 +14091,14 @@ export interface components {
             /** Share Pct */
             share_pct?: number | null;
         };
+        /** FindRequest */
+        FindRequest: {
+            /**
+             * Place
+             * @description A U.S. street address, or two streets that meet ("Main St and 2nd Ave, Springfield IL"). Looked up once and not kept.
+             */
+            place: string;
+        };
         /** FlowLens */
         FlowLens: {
             /** Accent */
@@ -14224,6 +14292,71 @@ export interface components {
             following_tags: number;
             /** Following Users */
             following_users: number;
+        };
+        /** FoundBlock */
+        FoundBlock: {
+            /**
+             * Geoid
+             * @description The 15-digit 2020 Census block.
+             */
+            geoid: string;
+            /**
+             * Latitude
+             * @description The Census Bureau's own point inside the block, never the address.
+             */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Name
+             * @description Its name by its streets, to stand after "in". Null when they don't say where it is.
+             */
+            name?: string | null;
+            /**
+             * Outline
+             * @description Its outer rings, as longitude and latitude.
+             * @default []
+             */
+            outline: [
+                number,
+                number
+            ][][];
+            /**
+             * Side
+             * @description Its side of the corner ("northeast"). Null for an address.
+             */
+            side?: string | null;
+        };
+        /** FoundPlace */
+        FoundPlace: {
+            /**
+             * Blocks
+             * @description One block for an address, or the blocks that meet at a corner, from the north round.
+             * @default []
+             */
+            blocks: components["schemas"]["FoundBlock"][];
+            /**
+             * Corner
+             * @description Where the two streets meet, as longitude and latitude. Null for an address.
+             */
+            corner?: [
+                number,
+                number
+            ] | null;
+            /** Kind */
+            kind?: ("address" | "corner") | null;
+            /**
+             * Label
+             * @description The address or corner as the Census Bureau matched it.
+             */
+            label?: string | null;
+            /** Matched */
+            matched: boolean;
+            /**
+             * Streets
+             * @default []
+             */
+            streets: components["schemas"]["NamedStreet"][];
         };
         /** FrameBreakdownOut */
         FrameBreakdownOut: {
@@ -17452,6 +17585,8 @@ export interface components {
         Moment: {
             /** Body Name */
             body_name?: string | null;
+            /** Decided Date */
+            decided_date?: string | null;
             /** Discussion End Seconds */
             discussion_end_seconds?: number | null;
             /** End Seconds */
@@ -17470,7 +17605,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "decision" | "topic" | "viral";
+            kind: "decision" | "topic" | "viral" | "side";
             /** Matched Phrases */
             matched_phrases?: string[];
             /** Matched Text */
@@ -17485,6 +17620,8 @@ export interface components {
             officials?: components["schemas"]["MapOfficial"][];
             /** Outcome */
             outcome?: string | null;
+            /** Pair Id */
+            pair_id?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
             /** Platform Meeting Id */
             platform_meeting_id?: string | null;
@@ -17496,6 +17633,10 @@ export interface components {
             player: "youtube" | "file" | "vimeo";
             /** Reel Id */
             reel_id: string;
+            /** Side */
+            side?: ("for" | "against") | null;
+            /** Side Label */
+            side_label?: string | null;
             /** Start Seconds */
             start_seconds: number;
             /** State */
@@ -17903,6 +18044,61 @@ export interface components {
             /** Zip */
             zip?: string | null;
         };
+        /**
+         * NamedArea
+         * @description A 2020 Census tract people live in inside the ZIP code.
+         */
+        NamedArea: {
+            /**
+             * Blocks
+             * @description Its blocks of 10 or more homes we can name. Any other goes by the tract's name.
+             * @default []
+             */
+            blocks: components["schemas"]["NamedBlock"][];
+            /**
+             * Geoid
+             * @description The 11-digit tract.
+             */
+            geoid: string;
+            /**
+             * Latitude
+             * @description The middle of where its people live inside the ZIP code. Null when we hold no points.
+             */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Name
+             * @description Its part of town and main roads, or its number, to stand after "in".
+             */
+            name: string;
+        };
+        /** NamedBlock */
+        NamedBlock: {
+            /**
+             * Geoid
+             * @description The 15-digit 2020 Census block.
+             */
+            geoid: string;
+            /**
+             * Name
+             * @description Its name by its streets, to stand after "in".
+             */
+            name: string;
+        };
+        /** NamedStreet */
+        NamedStreet: {
+            /**
+             * Lines
+             * @description Its pieces near the blocks, as longitude and latitude.
+             */
+            lines: [
+                number,
+                number
+            ][][];
+            /** Name */
+            name: string;
+        };
         /** NationalCell */
         NationalCell: {
             /** Available */
@@ -17916,6 +18112,11 @@ export interface components {
         };
         /** NearHome */
         NearHome: {
+            /**
+             * Area Name
+             * @description What that block is called, to stand after "in": by its streets with 10 or more homes, else its tract. Null when it isn't on record.
+             */
+            area_name?: string | null;
             /**
              * Block Geoid
              * @description The reader's Census block (15 digits), for this one answer. Never saved.
@@ -21947,6 +22148,8 @@ export interface components {
         ReelClip: {
             /** Body Name */
             body_name?: string | null;
+            /** Decided Date */
+            decided_date?: string | null;
             /** Discussion End Seconds */
             discussion_end_seconds?: number | null;
             /** End Seconds */
@@ -21965,7 +22168,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "decision" | "topic" | "viral";
+            kind: "decision" | "topic" | "viral" | "side";
             /** Matched Phrases */
             matched_phrases?: string[];
             /** Matched Text */
@@ -21978,6 +22181,8 @@ export interface components {
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /** Pair Id */
+            pair_id?: string | null;
             /** Platform Meeting Id */
             platform_meeting_id?: string | null;
             /**
@@ -21988,6 +22193,10 @@ export interface components {
             player: "youtube" | "file" | "vimeo";
             /** Reel Id */
             reel_id: string;
+            /** Side */
+            side?: ("for" | "against") | null;
+            /** Side Label */
+            side_label?: string | null;
             /** Start Seconds */
             start_seconds: number;
             /** State */
@@ -22024,7 +22233,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Limit */
             limit: number;
             /** Matched Scope */
@@ -22060,7 +22269,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Level */
             level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
             /** Levels */
@@ -22100,10 +22309,11 @@ export interface components {
              * @default [
              *       "decision",
              *       "topic",
-             *       "viral"
+             *       "viral",
+             *       "side"
              *     ]
              */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Level */
             level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
             /**
@@ -22128,7 +22338,7 @@ export interface components {
             /** First Date */
             first_date?: string | null;
             /** Kinds */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Latest Date */
             latest_date?: string | null;
             /** Meetings */
@@ -28242,6 +28452,21 @@ export interface components {
             /** Year B */
             year_b: string;
         };
+        /** ZipAreas */
+        ZipAreas: {
+            /**
+             * Areas
+             * @default []
+             */
+            areas: components["schemas"]["NamedArea"][];
+            /**
+             * Matched
+             * @description False when nobody lives in a ZIP area with that number.
+             */
+            matched: boolean;
+            /** Zip */
+            zip: string;
+        };
         /** ZipChoice */
         ZipChoice: {
             /** Jurisdiction Id */
@@ -28291,6 +28516,14 @@ export interface components {
             choices: components["schemas"]["ZipChoice"][];
             /** Layer */
             layer: string;
+        };
+        /** ZipRequest */
+        ZipRequest: {
+            /**
+             * Zip
+             * @description A 5-digit ZIP code.
+             */
+            zip: string;
         };
         /**
          * TimelineYear
@@ -37186,6 +37419,72 @@ export interface operations {
             };
         };
     };
+    zip_areas_api_near_home_areas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZipRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipAreas"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_block_api_near_home_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundPlace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     news_api_news_get: {
         parameters: {
             query?: {
@@ -39246,7 +39545,7 @@ export interface operations {
     list_reels_api_reels_get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
@@ -39262,6 +39561,8 @@ export interface operations {
                 since?: string | null;
                 /** @description Optional viral discovery category slug (challenging_officials, development_projects, humor_unusual, taxes_spending_salaries, meeting_confrontations). */
                 viral_category?: string | null;
+                /** @description Optional pair_id: the two sides of one decision, with kinds=side. */
+                pair?: string | null;
                 /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body, state or topic names. */
                 q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
@@ -39306,7 +39607,7 @@ export interface operations {
     reels_meeting_api_reels_meetings__event_meeting_id__get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
             };
             header?: never;
@@ -39373,7 +39674,7 @@ export interface operations {
     reels_overview_api_reels_overview_get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
                 /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
                 place?: string[] | null;
@@ -39450,7 +39751,7 @@ export interface operations {
     reels_town_api_reels_towns__jurisdiction_id__get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
                 /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
                 since?: string | null;
@@ -39471,6 +39772,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TownMap"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reel_api_reels__reel_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A clip's reel_id. */
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelClip"];
+                };
+            };
+            /** @description We don't serve this clip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -7,7 +7,7 @@ export type ReelList = components['schemas']['ReelList']
 export type ReelTopic = components['schemas']['ReelTopic']
 
 /** The kinds of clip our pages ask for. Home, Reels and the Topic map all send these, so they count the same clips (#5698, #5959). */
-export const REEL_KINDS: readonly ReelClip['kind'][] = ['decision', 'topic', 'viral']
+export const REEL_KINDS: readonly ReelClip['kind'][] = ['decision', 'topic', 'viral', 'side']
 
 export interface ReelQuery {
   /** Override the clip kinds asked for (e.g. ['viral']). */
@@ -26,6 +26,8 @@ export interface ReelQuery {
   state?: string
   /** An event_meeting_id: that meeting's clips, in the order they happened. */
   meeting?: number
+  /** A pair_id: the two sides of one decision (#6095). */
+  pair?: string
   /** A first meeting date, YYYY-MM-DD: only meetings on or after it. */
   since?: string
   /** Words, 2 to 80 characters: every one is in the clips that come back. */
@@ -55,13 +57,26 @@ export async function fetchReels({
   theme,
   state,
   meeting,
+  pair,
   since,
   q,
 }: ReelQuery = {}): Promise<ReelList> {
   // One meeting's list is its decisions, as its Topic map counts them, so "Play all" plays the number it says.
   const kinds = (askedKinds ?? (meeting === undefined ? REEL_KINDS : ['decision'])).join()
   const { data } = await api.get<ReelList>('/reels', {
-    params: { kinds, viral_category: viralCategory, limit, offset, topic, place, theme, state, meeting, since, q },
+    params: { kinds, viral_category: viralCategory, limit, offset, topic, place, theme, state, meeting, pair, since, q },
   })
   return data
+}
+
+/** One clip by its id (#5998). Null when we don't serve it, or the address holds no clip's id; a failed load throws. */
+export async function fetchReel(id: string): Promise<ReelClip | null> {
+  try {
+    const { data } = await api.get<ReelClip>(`/reels/${encodeURIComponent(id)}`)
+    return data
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status
+    if (status === 404 || status === 422) return null
+    throw error
+  }
 }

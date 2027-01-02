@@ -261,7 +261,7 @@ going on near my home?". Each town's front page links to it. The reader presses 
 - **Left out, and the page says so:** meetings (they have no location), data center sites known only by town, and
   shelters that keep their location private. Feed America rows with no page of their own are left out too (#4281).
 - **A kind that can't be read** says "We couldn't load …", never "none".
-- **Follow my neighborhood** comes after a location answer, not a ZIP one (`NeighborhoodFollow.tsx`, `lib/myNeighborhood.ts`). A
+- **Save as My block** (was "Follow my neighborhood") comes after a location answer, not a ZIP one (`NeighborhoodFollow.tsx`, `lib/myNeighborhood.ts`). A
   signed-in reader saves the answer's Census block group, an area of about 600 to 3,000 people, with
   `PUT /api/me/neighborhood` (`api/routes/my_neighborhood.py`). The page says so before the button, and says the location
   isn't saved. A signed-out reader signs in first and shares the location again, because we don't keep it.
@@ -342,8 +342,9 @@ could not be loaded, and a failed load never counts as "no clips".
 Home has this list when a town is known, or when a reader with no town picks **National**
 ([Home, decisions first](../development/home-decisions-first.md)).
 
-- **A reader with a town has two tabs: My block and their town**, signed in or not
-  ([#5624](https://github.com/getcommunityone/open-navigator/issues/5624), [#5960](https://github.com/getcommunityone/open-navigator/issues/5960)).
+- **A signed-in reader with a town has two tabs: My block and their town**
+  ([#5624](https://github.com/getcommunityone/open-navigator/issues/5624)). Signed out, there is no My block and no tabs, only the
+  town's list ([#6101](https://github.com/getcommunityone/open-navigator/issues/6101)).
   There is no National tab ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)). The town's list is the
   newest decisions of their own towns, and the topics they follow in those towns, and the heading names the towns. With two
   or more there is a button for each. **Decisions from everywhere**, at the end of the list, opens everyone's: it reads

@@ -9,7 +9,7 @@ import { fetchReels, fetchReelsNear, type ReelClip, type ReelLevel } from '../ap
 import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
 import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, useReels, type ReelSource } from '../components/reels/useReels'
-import { myReelSources, reelFromClip } from '../utils/reels'
+import { myReelSources, reelFromClip, startsOnBlock } from '../utils/reels'
 import { neighborhoodKey } from '../lib/myNeighborhood'
 import { routeMeta } from '../utils/routeMeta'
 import ReelsPage from './ReelsPage'
@@ -250,7 +250,8 @@ describe('a reader with a town has its name in the tabs’ place (#5637)', () =>
     const html = wrap(qc, '/reels?tab=following', <ReelsPage />)
     expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12, offset: 0 })
     expect(html).toContain('Council approves a test item')
-    expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
+    expect(html).toMatch(/data-testid="reels-scope"[^>]*>Testville, AL</)
+    expect(html).not.toContain('My block')
   })
 })
 
@@ -288,18 +289,14 @@ describe('Reels near your block (#5580)', () => {
   })
 })
 
-describe('My block, signed in (#5624)', () => {
+describe('My block, signed out (#6101)', () => {
   const near = { blockGroup: '011250101001', place: 'testville_1', placeName: 'Testville' }
-  async function page(state: { nearBlock: typeof near & { level?: ReelLevel } } | null, answer = nearList('tract', { block_group: 0, tract: 1, zip: 4, place: 25 })) {
-    Object.assign(reader, { signedIn: true })
-    account.user = { id: 7 }
-    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
-    const qc = new QueryClient()
-    qc.setQueryData(neighborhoodKey(7), { following: true, block_group_geoid: near.blockGroup, near: null })
+  const page = async (state: unknown) => {
     vi.mocked(fetchReels).mockResolvedValue(list([clip]))
-    vi.mocked(fetchReelsNear).mockResolvedValue(answer)
-    await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
-    if (state) await qc.prefetchInfiniteQuery(nearBlockQuery(state.nearBlock))
+    vi.mocked(fetchReelsNear).mockResolvedValue(nearList('block_group', { block_group: 1 }))
+    const qc = new QueryClient()
+    await qc.prefetchInfiniteQuery(nearBlockQuery(near))
+    vi.mocked(fetchReelsNear).mockClear()
     return renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={[{ pathname: '/reels', state }]}>
@@ -308,12 +305,77 @@ describe('My block, signed in (#5624)', () => {
       </QueryClientProvider>,
     )
   }
+  it('has no button, with a town and without one', async () => {
+    expect(await page(null)).not.toContain('My block')
+    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
+    expect(await page(null)).not.toContain('My block')
+  })
+  it('shows nothing of the account’s neighborhood that the browser’s history still holds', async () => {
+    const html = await page({ nearBlock: { ...near, saved: true } })
+    expect(html).not.toContain('in your neighborhood')
+    expect(html).not.toContain('block-levels')
+    expect(html).not.toContain('My block')
+  })
+  it('keeps a one-time look the reader asked for, with no My block button', async () => {
+    const html = await page({ nearBlock: near })
+    expect(html).toContain('1 clip in your neighborhood')
+    expect(html).not.toContain('My block')
+  })
+})
 
-  it('is the first pill, beside the town Reels opens on, with no National', async () => {
+describe('My block, signed in (#5624)', () => {
+  const near = { blockGroup: '011250101001', place: 'testville_1', placeName: 'Testville' }
+  async function page(state: { nearBlock: typeof near & { level?: ReelLevel } } | null, answer = nearList('tract', { block_group: 0, tract: 1, zip: 4, place: 25 }), search = '', area: unknown = { following: true, block_group_geoid: near.blockGroup, near: { governing: { jurisdiction_id: near.place, name: near.placeName } } }) {
+    Object.assign(reader, { signedIn: true })
+    account.user = { id: 7 }
+    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
+    const qc = new QueryClient()
+    if (area) qc.setQueryData(neighborhoodKey(7, 'none'), area)
+    vi.mocked(fetchReels).mockResolvedValue(list([clip]))
+    vi.mocked(fetchReelsNear).mockResolvedValue(answer)
+    await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
+    await qc.prefetchInfiniteQuery(nearBlockQuery(state?.nearBlock ?? near))
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[{ pathname: '/reels', search, state }]}>
+          <ReelsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  // Owner, 2027-01-02: "my block is supposed to be the default location when signed in".
+  it('is where plain Reels opens, with the town one press away and no National (#6103)', async () => {
     const html = await page(null)
-    expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
-    expect(levelsOf(html)).toEqual([])
+    expect(pillsOf(html)).toEqual(['My block*', 'Testville, AL'])
+    expect(html).toContain('1 clip in your neighborhood')
+    expect(html).not.toContain(near.blockGroup)
     expect(html).not.toMatch(/National/)
+  })
+  it('gives way to what the address names: the towns’ list, a town, everyone’s, or one clip (#6103)', async () => {
+    for (const search of ['?tab=following', '?reel=d1']) {
+      const html = await page(null, undefined, search)
+      expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
+      expect(levelsOf(html)).toEqual([])
+    }
+    // Back from everyone's clips is the towns' own address, or it would open My block.
+    expect(await page(null, undefined, '?tab=national')).toMatch(/href="\/reels\?tab=following"[^>]*>Back to Testville</)
+  })
+  it('is the town’s with no neighborhood saved, and neither list while the saved one is read (#6103)', async () => {
+    expect(pillsOf(await page(null, undefined, '', { following: false, block_group_geoid: null, near: null }))).toEqual(['My block', 'Testville, AL*'])
+    const reading = await page(null, undefined, '', null)
+    expect(pillsOf(reading)).toEqual([])
+    expect(reading).not.toContain('Council approves a test item')
+  })
+  it('its rule: signed in, and nothing else asked for (#6103)', () => {
+    const plain = { signedIn: true, choice: false, tab: null, clip: false }
+    expect(startsOnBlock(plain)).toBe(true)
+    for (const other of [{ signedIn: false }, { choice: true }, { tab: 'national' }, { tab: 'following' }, { clip: true }]) expect(startsOnBlock({ ...plain, ...other })).toBe(false)
+  })
+  it('pressing All my towns opens an address My block doesn’t take back (#6103)', () => {
+    const src = readFileSync(new URL('./ReelsPage.tsx', import.meta.url), 'utf8')
+    expect(src).toContain("const myTowns = savedBlock ? MY_TOWNS_REELS : '/reels'")
+    expect(src).toContain('choiceParams({ kind: \'place\', value: id })}` : myTowns,')
   })
   it('zooms out from the neighborhood to the ZIP code and the town, and never writes the area on the page', async () => {
     const html = await page({ nearBlock: near })
@@ -331,7 +393,7 @@ describe('My block, signed in (#5624)', () => {
     const html = await page({ nearBlock: near }, none)
     expect(html).toMatch(link)
     expect(html).not.toContain(near.blockGroup)
-    expect(await page(null)).not.toMatch(link)
+    expect(await page(null, undefined, '?tab=following')).not.toMatch(link)
   })
   it('says why when it widened by itself, and only the count when the reader picked the area', async () => {
     const wide = nearList('zip', { block_group: 0, tract: 0, zip: 1, place: 25 })
@@ -368,7 +430,7 @@ describe('where /reels opens (#5637)', () => {
 
   it('opens on the reader’s town, with its count', async () => {
     const html = await at('/reels', [clip], 106)
-    expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
+    expect(scopeOf(html)).toBe('Testville, AL')
     expect(html).toContain('Council approves a test item')
     expect(html).toContain('>1 of 106<')
     expect(html).not.toContain('Back to')
@@ -380,7 +442,7 @@ describe('where /reels opens (#5637)', () => {
     expect(html).toContain('A test item from elsewhere')
     expect(tabs(html)).toEqual([['/reels', 'Back to Testville']])
     // The address it goes back to is the town's list.
-    expect(pillsOf(await at('/reels'))).toEqual(['My block', 'Testville, AL*'])
+    expect(scopeOf(await at('/reels'))).toBe('Testville, AL')
   })
   it('shows everyone’s clips with a note when the town has none, and its own message at its own address', async () => {
     const html = await at('/reels', [])
@@ -388,10 +450,9 @@ describe('where /reels opens (#5637)', () => {
     expect(html).toContain('No clips from Testville, AL yet. These are from everywhere.')
     expect(html).toContain('A test item from elsewhere')
     expect(html).not.toContain('Back to')
-    // With no way back to the town's pills, My block is still there.
-    expect(html).toContain('>My block</button>')
+    expect(html).not.toContain('My block')
     const own = await at('/reels?tab=following', [])
-    expect(pillsOf(own)).toEqual(['My block', 'Testville, AL*'])
+    expect(scopeOf(own)).toBe('Testville, AL')
     expect(own).toContain('No clips yet from your towns and topics.')
     expect(own).not.toContain('from everywhere')
   })
@@ -456,8 +517,9 @@ describe('where /reels opens (#5637)', () => {
   })
   it('keeps the clips near the reader’s block ahead of their town', async () => {
     const html = await at({ pathname: '/reels', search: '', state: { nearBlock: { block: '011250101001002' } } })
-    // My block is pressed; the town's pill is the way back.
-    expect(pillsOf(html)).toEqual(['My block*', 'Testville, AL'])
+    // The words say where the clips are from, with the way back to the town.
+    expect(scopeOf(html)).toBe('Near you')
+    expect(html).toContain('Back to Testville')
     expect(fetchReels).not.toHaveBeenCalledWith(expect.objectContaining({ place: 'farville_1' }))
   })
 })

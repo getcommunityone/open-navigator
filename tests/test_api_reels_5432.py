@@ -118,6 +118,7 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "theme": None, "summary": None, "matched_text": None, "reel_id": "d1", "kind": "decision", "topics": [],
                 "topic_mentions": None, "matched_phrases": [],
                 "viral_category": None, "viral_view_count": None, "viral_source_url": None, "viral_checked_date": None,
+                "pair_id": None, "side": None, "side_label": None, "decided_date": None,
             }
         ],
         "total": 9, "first_meeting_date": None, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,

@@ -42,14 +42,6 @@ describe('My block', () => {
     expect(html).toContain('never your address')
   })
 
-  it('signed out, opens the one-time look and says what each way shows', () => {
-    const html = view({ signedOut: true })
-    expect(html).toMatch(/<a [^>]*href="\/near-home"[^>]*>See what’s near me<\/a>/)
-    // A ZIP code lists places and no decisions (`POST /api/near-home`), so the card never promises them for one.
-    expect(html).toContain('Your location adds decisions within a mile.')
-    expect(html).toContain('No account needed.')
-  })
-
   it('draws what is around the reader while the decisions are still loading, and when they fail (#6054)', () => {
     const around = <p>Test parks</p>
     const loading = view({ saved: saved(near({ counts: {}, items: [] })), around })

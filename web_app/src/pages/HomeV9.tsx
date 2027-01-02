@@ -38,7 +38,7 @@ import { SAY_PATH } from '../components/say/sayWords'
 import { movedHomeSection } from '../utils/homeSections'
 import { ownTown } from '../utils/myTowns'
 import { reelsTabLabel } from '../utils/reels'
-import { addressPlace, BLOCK_HREF, feedSources, homeShape, homeState, mayBeBlock, NATIONAL_HREF, showsBlock } from '../utils/feed'
+import { addressPlace, BLOCK_HREF, feedSources, homeShape, homeState, mayBeBlock, NATIONAL_HREF, showsBlock, withoutBlock } from '../utils/feed'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 const INK = '#1c1917'
@@ -136,12 +136,17 @@ export default function HomeV9() {
   const { place: location } = useReaderPlace()
   const routerLocation = useLocation()
   // A place carried in the address (?state=&city=) sets the feed's scope (#975; CLAUDE.md: filters carry over via the URL).
-  const [urlParams] = useSearchParams()
+  const [address] = useSearchParams()
   const { user } = useAuth()
   // Signed in, Home opens on My block (#6054), unless the address asks for something else or a town was just picked here. A
   // reader with no neighborhood saved, or whose area can't be read, gets their towns. #6021: both requests start at once, beside
   // the reader's towns and topics, under the keys BlockFeed reads.
   const feedFirst = useHomeOpensOnFeed()
+  const reader = useReaderFollows()
+  // My block is for a signed-in reader alone (#6101). `feedFirst` is true while a sign-in is still being read, so it never
+  // flashes away and back.
+  const account = feedFirst || reader.signedIn
+  const urlParams = useMemo(() => (account ? address : withoutBlock(address)), [account, address])
   const picked = usePickedHere()
   const area = useMyNeighborhood(mayBeBlock(urlParams, picked) ? user?.id : null, 'none')
   const block = showsBlock(urlParams, { signedIn: feedFirst, townPicked: picked, area })
@@ -150,7 +155,6 @@ export default function HomeV9() {
   useDocumentTitle(null)
 
   // ── Real data ──
-  const reader = useReaderFollows()
   // The active town and the account's, and the count the menu goes by (#5524): the My town tab lists what Reels plays.
   const own = useOwnTowns()
   const { towns } = useMyTowns()
@@ -165,7 +169,7 @@ export default function HomeV9() {
   const shape = homeShape(urlParams, { town: ownTown(location) !== null, sources: sources.length, pending: reader.signedIn && pending })
 
   // The menu's count of towns, and the words Reels uses. Until we know whether there is a list, the tab opens it all the same.
-  const ownTab = { label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length), list: sources.length > 0 || own.pending || reader.pending, town: towns.length > 1 ? 'my towns' : (towns[0]?.name ?? null) }
+  const ownTab = { label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length), list: sources.length > 0 || own.pending || reader.pending, town: towns.length > 1 ? 'my towns' : (towns[0]?.name ?? null), block: account }
 
   // The page's town, and the one the weekly email is for: on National, and on a state's page, still the reader's own.
   const pageTown = homeTown(urlParams, location)
@@ -255,6 +259,7 @@ export default function HomeV9() {
               reader={reader}
               live={live}
               titles={titles}
+              askBlock={feedFirst && area.data?.following === false}
               weeklyAsked={wantsWeekly}
               onWeekly={() => setWantsWeekly(true)}
             />

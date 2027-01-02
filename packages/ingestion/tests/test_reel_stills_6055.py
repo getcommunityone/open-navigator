@@ -70,6 +70,21 @@ def test_a_black_or_nearly_black_frame_is_no_still():
         rs.cut_black_bars(logo)
 
 
+def test_a_side_of_a_decision_is_cut_to_its_speaker_as_its_reel_is_6095():
+    speaker = rs._speaker("windsor-plate-cameras", "for")
+    assert speaker is not None and speaker.left > 0.5
+    frame = Image.new("RGB", (1920, 1080), (20, 20, 20))
+    frame.paste((120, 90, 60), (1000, 0, 1920, 1080))
+    seen: list[list[str]] = []
+    still = rs.take_still(URL, 10, speaker=speaker, fetch=_ok, run=_writes(frame, seen))
+    assert f"scale={rs.STILL_WIDTH * 2}:-2" in seen[0]
+    assert still.width / still.height == pytest.approx(4 / 5, abs=0.01)
+    assert still.height == pytest.approx(1080 / speaker.zoom, abs=1)
+    # Only the side of the room the speaker stands in.
+    assert min(px[0] for px in Image.open(io.BytesIO(still.jpeg)).getdata()) > 100
+    assert rs._speaker(None, None) is None and rs._speaker("no-such-plan", "for") is None
+
+
 def test_each_answer_is_saved_as_it_comes_with_a_pause_between_files():
     saved, slept = [], []
     answers = iter([_writes(_frame()), _writes(None), _writes(_frame())])

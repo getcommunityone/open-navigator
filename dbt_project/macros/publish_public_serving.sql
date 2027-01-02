@@ -253,6 +253,7 @@
     'reel_area':
         "_s.reel_id in (select reel_id from gold.reel where state_code in {{states}})",
     'census_tract_zip':                    "_s.state_code in {{states}}",
+    'zip_census_area':                     "_s.state_code in {{states}}",
     'meeting_roll_call_item':              "_s.state_code in {{states}}",
     'meeting_roll_call':
         "_s.roll_call_item_id in (select roll_call_item_id from gold.meeting_roll_call_item where state_code in {{states}})",
@@ -419,7 +420,7 @@
     'job_resource',
     'county_health_care_access',
     'decision_clip', 'decision_clip_topic',
-    'reel', 'reel_topic', 'reel_area', 'reel_still', 'census_tract_zip',
+    'reel', 'reel_topic', 'reel_area', 'reel_still', 'census_tract_zip', 'zip_census_area',
     'meeting_roll_call_item', 'meeting_roll_call', 'meeting_roll_call_topic',
     'public_service_link',
     'resident_money_program',

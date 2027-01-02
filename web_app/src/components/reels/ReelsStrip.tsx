@@ -12,7 +12,7 @@ import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
 import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import { formatDateOnly } from '../../lib/dates'
 import { addressPlace, feedView } from '../../utils/feed'
-import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, viralBadgeLabel, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
+import { CLIP_DATE, interleave, MY_TOWNS_REELS, myReelSources, placesName, reelPlaces, viralBadgeLabel, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
 import { useReaderFollows } from '../feed/useReaderFollows'
 import { fileStill } from './clipStill'
 import { visibleStripReels } from './missingStill'
@@ -223,7 +223,7 @@ export function stripState({ places, own, all, viral, waiting = false, hasList =
   let empty = false
   if (places.length > 0) {
     const from = placesName(places)
-    const mine = { label: `Clips from ${from}.`, from, allTo: '/reels' }
+    const mine = { label: `Clips from ${from}.`, from, allTo: MY_TOWNS_REELS }
     if (own.some((q) => q.isPending)) return { reels: [], total: null, pending: true, ...mine }
     const ownClips = interleave(own.map((q) => clipsOf(q.data)))
     const pool = variedClips(ownClips, (r) => String(r.meetingId ?? r.videoId), ownClips.length)
@@ -237,7 +237,7 @@ export function stripState({ places, own, all, viral, waiting = false, hasList =
       const oldest = own.flatMap((q) => q.data?.first_meeting_date ?? []).sort()[0]
       const since = oldest ? ` since ${formatDateOnly(oldest, { month: 'long', year: 'numeric' })}` : ''
       const without = lacking.length > 0 ? ` None yet from ${lacking.length === 1 ? placesName(lacking) : `the other ${lacking.length}`}.` : ''
-      return { reels, pool, total, pending: false, label: `Clips from ${placesName(having)}${since}.${without}`, from: placesName(having), allTo: '/reels' }
+      return { reels, pool, total, pending: false, label: `Clips from ${placesName(having)}${since}.${without}`, from: placesName(having), allTo: MY_TOWNS_REELS }
     }
     empty = true
   }

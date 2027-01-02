@@ -30,6 +30,10 @@ with named as (
     from {{ ref('curated_viral_reel_seed') }} as v
     inner join {{ ref('civicsearch_topic') }} as ct on ct.query_id = nullif(btrim(v.topic_slug), '')
     where v.safety_approved = true
+    union
+    select s.reel_id::text as reel_id, ct.topic_id::integer as topic_id
+    from {{ ref('curated_side_reel_seed') }} as s
+    inner join {{ ref('civicsearch_topic') }} as ct on ct.query_id = nullif(btrim(s.topic_slug), '')
 ),
 
 -- two topic lists name some questions twice (civicsearch 83 and curated 100135 are both 'affordable-housing'): the higher id

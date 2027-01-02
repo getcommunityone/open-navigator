@@ -82,6 +82,12 @@ export interface Reel {
   viralSourceUrl?: string | null
   /** Date the view count and segment were checked (#5959). */
   viralCheckedDate?: string | null
+  /** One side's full statement on a decision: its side, and the id it shares with the other's (#6095). */
+  pairId?: string | null
+  side?: ReelClip['side']
+  sideLabel?: string | null
+  /** The day it was decided; null when we found no vote. */
+  decidedDate?: string | null
   meetingUrl: string
   /** Null on a topic or viral clip, which is not a decision. */
   decisionUrl: string | null
@@ -106,6 +112,8 @@ export function reelFromClip(clip: ReelClip): Reel | null {
   const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
   // Topic and viral clips are not decisions: whatever they came with, they have no outcome, vote, theme or decision sentence.
   const decision = clip.kind === 'decision' ? clip : null
+  // A side clip has the decision's result and vote, but no record of ours to open.
+  const decided = clip.kind === 'side' ? clip : decision
   const meetingId = clip.event_meeting_id ?? null
   const meetingUrl = meetingId === null ? meetingPageHref({ videoId: clip.platform_meeting_id ? `platform:${clip.platform_meeting_id}` : clip.video_id, startSeconds: start }) : `/meetings/${meetingId}?t=${start}`
   if (!meetingUrl) return null
@@ -120,9 +128,9 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     start,
     end,
     headline: clip.headline,
-    outcome: decision?.outcome ?? null,
-    voteYes: decision?.vote_yes ?? null,
-    voteNo: decision?.vote_no ?? null,
+    outcome: decided?.outcome ?? null,
+    voteYes: decided?.vote_yes ?? null,
+    voteNo: decided?.vote_no ?? null,
     theme: decision?.theme ?? null,
     summary: decision?.summary ?? null,
     jurisdictionId: clip.jurisdiction_id ?? null,
@@ -138,6 +146,7 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     viralViewCount: clip.viral_view_count ?? null,
     viralSourceUrl: clip.viral_source_url ?? null,
     viralCheckedDate: clip.viral_checked_date ?? null,
+    ...(clip.kind === 'side' ? { pairId: clip.pair_id, side: clip.side, sideLabel: clip.side_label, decidedDate: clip.decided_date } : {}),
     meetingUrl,
     decisionUrl: decision?.event_decision_id ? `/decisions/${encodeURIComponent(decision.event_decision_id)}` : null,
   }
@@ -150,6 +159,16 @@ export function topicSaid({ topicMentions: n, matchedPhrases }: Pick<Reel, 'topi
   const [first, second] = matchedPhrases
   if (!first) return `The topic comes up ${times} in this clip`
   return second ? `The topic comes up ${times} in this clip, including “${first}”` : `“${first}” said ${times} in this clip`
+}
+
+/**
+ * The clip Next goes to from one side of a decision: the other side (#6095). Null once the reader has just come from it, so
+ * the two never go round in a circle, and for a clip that isn't a side.
+ */
+export function otherSideOf(reel: Reel | undefined, clips: readonly Reel[], before: Reel | undefined, skipped: readonly string[]): Reel | null {
+  if (!reel?.pairId) return null
+  const other = clips.find((c) => c.pairId === reel.pairId && c.side !== reel.side)
+  return other && other.id !== before?.id && !skipped.includes(other.id) ? other : null
 }
 
 /** "Dec 15, 2026" on a clip. */
@@ -376,25 +395,47 @@ export interface NearBlockFilter {
   placeName?: string
   /** The area the reader picked; left out, the narrowest with a clip. */
   level?: ReelLevel
+  /** The neighborhood kept with the reader's account, not a one-time look: it goes when they sign out (#6101). */
+  saved?: true
 }
 
 const LEVELS: readonly string[] = ['block', 'block_group', 'tract', 'zip', 'place'] satisfies ReelLevel[]
 const BLOCK_RE = /^\d{15}$/
 const BLOCK_GROUP_RE = /^\d{12}$/
 
-/** Extract a valid near-block filter from React Router location state, or null. */
-export function parseNearBlockState(state: unknown): NearBlockFilter | null {
+/**
+ * Extract a valid near-block filter from React Router location state, or null. The history step outlives a sign-out, so signed
+ * out the account's own neighborhood is not read from it (#6101).
+ */
+export function parseNearBlockState(state: unknown, signedIn: boolean): NearBlockFilter | null {
   if (!state || typeof state !== 'object' || !('nearBlock' in state)) return null
   const raw = (state as { nearBlock?: unknown }).nearBlock
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
+  if (r.saved === true && !signedIn) return null
   const block = typeof r.block === 'string' && BLOCK_RE.test(r.block) ? r.block : undefined
   const blockGroup = !block && typeof r.blockGroup === 'string' && BLOCK_GROUP_RE.test(r.blockGroup) ? r.blockGroup : undefined
   if (!block && !blockGroup) return null
   const place = typeof r.place === 'string' && r.place.trim() ? r.place.trim() : undefined
   const placeName = typeof r.placeName === 'string' && r.placeName.trim() ? r.placeName.trim() : undefined
   const level = typeof r.level === 'string' && LEVELS.includes(r.level) ? (r.level as ReelLevel) : undefined
-  return { block, blockGroup, place, placeName, ...(level && { level }) }
+  return { block, blockGroup, place, placeName, ...(level && { level }), ...(r.saved === true && { saved: true as const }) }
+}
+
+/** The address of the reader's own towns and topics. Signed in, the plain `/reels` can be My block's (#6103). */
+export const MY_TOWNS_REELS = '/reels?tab=following'
+
+/**
+ * Whether plain Reels is My block's (#6103; owner, 2027-01-02: "my block is supposed to be the default location when signed in").
+ * It is for a signed-in reader, unless the address or the step that led here names something else: a tab, a choice, one clip.
+ */
+export const startsOnBlock = (o: { signedIn: boolean; choice: boolean; tab: string | null; clip: boolean }): boolean => o.signedIn && !o.choice && !o.tab && !o.clip
+
+/** The area saved with the account, as the clips' request takes it. It is never put in the address. */
+export function savedNearBlock(saved: { following: boolean; block_group_geoid?: string | null; near?: { governing?: { jurisdiction_id?: string | null; name?: string | null } | null } | null } | undefined): NearBlockFilter | null {
+  if (!saved?.following || !saved.block_group_geoid) return null
+  const town = saved.near?.governing
+  return { blockGroup: saved.block_group_geoid, place: town?.jurisdiction_id ?? undefined, placeName: town?.name ?? undefined, saved: true }
 }
 
 export interface LevelButton extends ReelLevelTotal {

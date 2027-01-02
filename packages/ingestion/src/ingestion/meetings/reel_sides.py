@@ -6,6 +6,11 @@ For/Against slide for the country, then a closing slide. ``reel_export`` runs it
     python -m ingestion.meetings.reel_export check  tuscaloosa-short-term-rentals
     python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --music guitar.mp3
 
+A plan with a ``full`` section also makes one Reel for each side: that person's whole statement, ending on the other side's card,
+so the two and the summary can be watched one after another:
+
+    python -m ingestion.meetings.reel_export render windsor-plate-cameras --side against --music guitar.mp3
+
 Plans are in ``reel_plans/sides/``. A person writes each one and watches the whole clip. Nothing here writes copy. Every quote
 on a slide carries the recording and the second it was said, and ``check`` looks it up in our saved transcript when we have it.
 """
@@ -18,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from functools import cache
 from pathlib import Path
@@ -51,6 +56,8 @@ TRANSCRIPTS = REPO / "data" / "cache" / "gemini_audio"
 USER_AGENT = "open-navigator"
 MAX_SECONDS, HOOK_SECONDS = 60.0, 3.4
 SLIDE_SECONDS, CLOSING_SECONDS = 6.5, 4.0
+# One side's whole statement, then the other side's card
+FULL_SECONDS, NEXT_SECONDS = 120.0, 7.0
 VIDEO_TOP, VIDEO_HEIGHT, CAPTION_MIDDLE = 330, 1350, 1352
 # The words being said, as the site's Reels show them (ClipCaptions.tsx): a few at a time, the one being said in yellow
 PHRASE_WORDS, PHRASE_LETTERS, LIT = 4, 18, "#fde047"
@@ -141,6 +148,14 @@ class Decision:
 
 
 @dataclass(frozen=True)
+class Full:
+    """One side's whole statement, for a Reel of its own."""
+
+    hook: tuple[str, ...]
+    clip: Clip
+
+
+@dataclass(frozen=True)
 class SidesPlan:
     slug: str
     topic: str
@@ -153,6 +168,12 @@ class SidesPlan:
     national: Slide
     question: str
     sources: tuple[str, ...]
+    full: dict[str, Full] = field(default_factory=dict)
+
+    @property
+    def every_clip(self) -> tuple[Clip, ...]:
+        """In the order they are in the file."""
+        return (*self.clips, *(f.clip for f in self.full.values()))
 
     @property
     def clip_seconds(self) -> float:
@@ -189,6 +210,17 @@ def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
             foot,
         )
 
+    def clip(part: dict[str, Any]) -> Clip:
+        said = tuple(
+            Line(speaker=part["who"], **{**w, "at": tuple(w.get("at", ()))})
+            for w in part["captions"]
+        )
+        return Clip(**{**part, "captions": said})
+
+    def full(side: str, part: dict[str, Any]) -> Full:
+        rest = {k: v for k, v in part.items() if k != "hook"}
+        return Full(tuple(part["hook"]), clip({**rest, "side": side}))
+
     try:
         plan = SidesPlan(
             slug=slug,
@@ -197,24 +229,12 @@ def parse_plan(raw: dict[str, Any], slug: str) -> SidesPlan:
             date=raw["date"],
             decision=Decision(**raw["decision"]),
             hook=tuple(raw["hook"]),
-            clips=tuple(
-                Clip(
-                    **{
-                        **c,
-                        "captions": tuple(
-                            Line(
-                                speaker=c["who"], **{**w, "at": tuple(w.get("at", ()))}
-                            )
-                            for w in c["captions"]
-                        ),
-                    }
-                )
-                for c in raw["clips"]
-            ),
+            clips=tuple(map(clip, raw["clips"])),
             local=slide(raw["local"], raw["decision"]["result"]),
             national=slide(raw["national"], raw["national"]["foot"]),
             question=raw["closing"]["question"],
             sources=tuple(raw["sources"]),
+            full={side: full(side, part) for side, part in raw.get("full", {}).items()},
         )
     except (KeyError, TypeError) as error:
         raise PlanError(f"The plan is missing or misspells a field: {error}") from error
@@ -240,9 +260,14 @@ def check_plan(plan: SidesPlan) -> None:
         )
     if plan.seconds > MAX_SECONDS:
         raise PlanError(f"The Reel is {plan.seconds:g}s; the most is {MAX_SECONDS:g}s")
+    if plan.full and set(plan.full) != {"for", "against"}:
+        raise PlanError("Full statements come in pairs: one for and one against")
+    for part in plan.full.values():
+        if part.clip.seconds > FULL_SECONDS:
+            raise PlanError(f"The full statement is {part.clip.seconds:g}s; the most is {FULL_SECONDS:g}s")  # fmt: skip
     if not plan.sources:
         raise PlanError("List the public records the copy was checked against")
-    for clip in plan.clips:
+    for clip in plan.every_clip:
         if clip.side not in SIDES:
             raise PlanError(
                 f"A clip's side is one of {', '.join(SIDES)}, not {clip.side!r}"
@@ -269,15 +294,16 @@ def check_plan(plan: SidesPlan) -> None:
     parts = [plan.local, plan.national]
     ours = [
         *plan.hook,
+        *(line for f in plan.full.values() for line in f.hook),
         plan.question,
         plan.topic,
         *(t for p in parts for t in (p.title, p.note, p.foot)),
     ]
     ours += [t for s in plan.quotes for t in (s.label, s.reason, s.count)] + [
-        c.label for c in plan.clips
+        c.label for c in plan.every_clip
     ]
     # an organization's name is a name, not our wording, so it is held to the privacy rules only
-    names = [plan.place, *(c.who for c in plan.clips), *(s.who for s in plan.quotes)]
+    names = [plan.place, *(c.who for c in plan.every_clip), *(s.who for s in plan.quotes)]
     for text in map(plain, ours):
         # a line of the hook that quotes the speaker is shown as a quote
         found = (
@@ -292,7 +318,7 @@ def check_plan(plan: SidesPlan) -> None:
     ):
         raise PlanError("School meetings are left out: a student may be on video")
     # an address can run over two captions, so each clip's words are read together as well
-    said_aloud = [" ".join(w.words for w in c.captions) for c in plan.clips]
+    said_aloud = [" ".join(w.words for w in c.captions) for c in plan.every_clip]
     for text in map(
         plain, [*ours, *names, *said_aloud, *(s.quote for s in plan.quotes)]
     ):
@@ -301,7 +327,7 @@ def check_plan(plan: SidesPlan) -> None:
                 raise PlanError(
                     f"The plan has {what}. The recording can't be redacted, so leave this out"
                 )
-    for line in (line for clip in plan.clips for line in clip.captions):
+    for line in (line for clip in plan.every_clip for line in clip.captions):
         if line.at and (
             len(line.at) != len(line.words.split())
             or list(line.at) != sorted(line.at)
@@ -352,7 +378,7 @@ def describe(plan: SidesPlan, transcripts: Path = TRANSCRIPTS) -> str:
         f"{plan.place}, {plan.topic}, {plan.date}: {plan.seconds:.1f}s",
         f"Hook: {' / '.join(plan.hook)}",
     ]
-    for clip in plan.clips:
+    for clip in plan.every_clip:
         rows.append(
             f"Clip ({clip.seconds:g}s) {clip.label}, {clip.who}: {clip.source} {clip.start:g} to {clip.end:g}"
         )
@@ -516,10 +542,10 @@ def draw_frame(plan: SidesPlan, clip: Clip) -> Image.Image:
     return sheet.image
 
 
-def draw_hook(plan: SidesPlan) -> Image.Image:
+def draw_hook(hook: tuple[str, ...]) -> Image.Image:
     sheet = Sheet()
-    y = CAPTION_MIDDLE - 84 - 104 * len(plan.hook)
-    for i, line in enumerate(plan.hook):
+    y = CAPTION_MIDDLE - 84 - 104 * len(hook)
+    for i, line in enumerate(hook):
         size = 86
         while (
             _font(size, 900).getlength(line.upper()) > SAFE_RIGHT - LEFT - 44
@@ -530,7 +556,7 @@ def draw_hook(plan: SidesPlan) -> Image.Image:
         sheet.draw.rectangle(
             (LEFT, y, LEFT + font.getlength(line.upper()) + 44, y + 102), fill=DARK
         )
-        last = i == len(plan.hook) - 1 and i > 0
+        last = i == len(hook) - 1 and i > 0
         sheet.line(
             LEFT + 22, y + 51, line.upper(), font, MINT if last else "white", "lm"
         )
@@ -598,52 +624,72 @@ def draw_words(phrase: Phrase, lit: int) -> Image.Image:
     return sheet.image
 
 
-def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
-    sheet = Sheet(solid=True)
-    sheet.brand(190)
-    sheet.line(LEFT, 262, plan.topic.upper(), _font(38, 800), MINT)
-    sheet.line(LEFT, 310, part.title, _font(80, 800, True), "white")
-    sheet.line(LEFT, 428, part.note, _font(38, 600), PALE)
-    # the place's slide gives the room to the outcome
-    card, tops = (345, (486, 847)) if part is plan.local else (385, (500, 903))
-    for top, side, said in zip(tops, ("for", "against"), (part.for_, part.against), strict=True):  # fmt: skip
-        sheet.draw.rounded_rectangle(
-            (LEFT, top, SAFE_RIGHT, top + card), 28, fill="white"
-        )
-        inner, right = LEFT + 36, SAFE_RIGHT - 36
-        sheet.pill(inner, top + 26, said.label, 40, *SIDES[side])
-        if said.count:
-            sheet.line(right, top + 57, said.count, _font(36, 600), "#57534e", "rm")
-        y = sheet.text(
-            top + 98, said.reason, _font(44, 800), "#1c1917", 52, inner, right, most=1
-        )
-        y = sheet.text(
-            y + 6,
-            f"\u201c{said.quote}\u201d",
-            _font(38, 500),
-            "#44403c",
-            47,
-            inner,
-            right,
-            most=2 if part is plan.local else 3,
-        )
-        sheet.text(top + card - 80 + (22 if _font(32, 700).getlength(said.who) <= right - inner else 0), said.who,
-                   _font(32, 700), TEAL, 36, inner, right, most=2)  # fmt: skip
-    if part is not plan.local:
-        sheet.text(1340, part.foot, _font(36, 600), PALE, 46, centred=True, most=3)
-        return sheet.image
-    decided = plan.decision
+def _card(sheet: Sheet, top: int, height: int, side: str, said: Said, most: int) -> None:
+    """One side: the label, why, what someone said and who."""
+    sheet.draw.rounded_rectangle(
+        (LEFT, top, SAFE_RIGHT, top + height), 28, fill="white"
+    )
+    inner, right = LEFT + 36, SAFE_RIGHT - 36
+    sheet.pill(inner, top + 26, said.label, 40, *SIDES[side])
+    if said.count:
+        sheet.line(right, top + 57, said.count, _font(36, 600), "#57534e", "rm")
+    y = sheet.text(top + 98, said.reason, _font(44, 800), "#1c1917", 52, inner, right, most=1)  # fmt: skip
+    quote = f"\u201c{said.quote}\u201d"
+    sheet.text(y + 6, quote, _font(38, 500), "#44403c", 47, inner, right, most=most)
+    one_line = _font(32, 700).getlength(said.who) <= right - inner
+    sheet.text(top + height - (58 if one_line else 80), said.who, _font(32, 700), TEAL, 36, inner, right, most=2)  # fmt: skip
+
+
+def _outcome(sheet: Sheet, top: int, bottom: int, decided: Decision) -> None:
+    """How it ended, the largest type on the screen."""
     left, right = LEFT + 36, SAFE_RIGHT - 36
-    sheet.draw.rounded_rectangle((LEFT, 1212, SAFE_RIGHT, SAFE_BOTTOM - 4), 28, fill=MINT if decided.date else PALE)  # fmt: skip
+    sheet.draw.rounded_rectangle((LEFT, top, SAFE_RIGHT, bottom), 28, fill=MINT if decided.date else PALE)  # fmt: skip
     size = 84
     while _font(size, 900).getlength(decided.outcome.upper()) > right - left:
         size -= 1
-    sheet.line(left, 1278, decided.outcome.upper(), _font(size, 900), DARK, "lm")
-    top = 1332
+    sheet.line(left, top + 66, decided.outcome.upper(), _font(size, 900), DARK, "lm")
+    y = top + 120
     if decided.date:
-        sheet.line(left, top, f"Decided {_day(decided.date)}", _font(44, 800), DARK)
-        top += 58
-    sheet.text(top, decided.result, _font(36, 600), DARK, 43, left, right, most=3)
+        sheet.line(left, y, f"Decided {_day(decided.date)}", _font(44, 800), DARK)
+        y += 58
+    sheet.text(y, decided.result, _font(36, 600), DARK, 43, left, right, most=3)
+
+
+def _heading(plan: SidesPlan, title: str, note: str) -> Sheet:
+    sheet = Sheet(solid=True)
+    sheet.brand(190)
+    sheet.line(LEFT, 262, plan.topic.upper(), _font(38, 800), MINT)
+    sheet.line(LEFT, 310, title, _font(80, 800, True), "white")
+    sheet.line(LEFT, 428, note, _font(38, 600), PALE)
+    return sheet
+
+
+def draw_slide(plan: SidesPlan, part: Slide) -> Image.Image:
+    sheet = _heading(plan, part.title, part.note)
+    if part is plan.local:  # the place's slide gives the room to the outcome
+        _card(sheet, 486, 345, "for", part.for_, most=2)
+        _card(sheet, 847, 345, "against", part.against, most=2)
+        _outcome(sheet, 1212, SAFE_BOTTOM - 4, plan.decision)
+    else:
+        _card(sheet, 500, 385, "for", part.for_, most=3)
+        _card(sheet, 903, 385, "against", part.against, most=3)
+        sheet.text(1340, part.foot, _font(36, 600), PALE, 46, centred=True, most=3)
+    return sheet.image
+
+
+def draw_next(plan: SidesPlan, side: str) -> Image.Image:
+    """The end of one side's Reel: the other side in its own words, how it ended, and where to watch."""
+    other = "against" if side == "for" else "for"
+    said = plan.local.for_ if other == "for" else plan.local.against
+    sheet = _heading(plan, "Now the other side", f"{plan.place}  \u00b7  Next: hear them in full")  # fmt: skip
+    _card(sheet, 486, 345, other, said, most=2)
+    _outcome(sheet, 851, 1171, plan.decision)
+    middle = (LEFT + SAFE_RIGHT) / 2
+    sheet.draw.rounded_rectangle((middle - 290, 1203, middle + 290, 1297), 47, fill="white")  # fmt: skip
+    sheet.line(middle, 1250, "communityone.com", _font(52, 800), "#115e59", "mm")
+    small = _font(30, 500)
+    rows = len(base.wrap(NEUTRAL_LINE, small, SAFE_RIGHT - LEFT))
+    sheet.text(SAFE_BOTTOM - rows * 38 - 8, NEUTRAL_LINE, small, "#c3dcd9", 38, centred=True)  # fmt: skip
     return sheet.image
 
 
@@ -690,10 +736,14 @@ def draw_closing(plan: SidesPlan) -> Image.Image:
     return sheet.image
 
 
-def draw_all(plan: SidesPlan) -> dict[str, Image.Image]:
+def draw_all(plan: SidesPlan, side: str | None = None) -> dict[str, Image.Image]:
     """Every still the Reel uses. Copy that doesn't fit is refused here, before anything is downloaded."""
-    stills = {"hook": draw_hook(plan), "local": draw_slide(plan, plan.local), "national": draw_slide(plan, plan.national), "closing": draw_closing(plan)}  # fmt: skip
-    for i, clip in enumerate(plan.clips):
+    if side:
+        part = plan.full[side]
+        stills = {"hook": draw_hook(part.hook), "next": draw_next(plan, side)}
+    else:
+        stills = {"hook": draw_hook(plan.hook), "local": draw_slide(plan, plan.local), "national": draw_slide(plan, plan.national), "closing": draw_closing(plan)}  # fmt: skip
+    for i, clip in enumerate([plan.full[side].clip] if side else plan.clips):
         stills[f"frame{i}"] = draw_frame(plan, clip)
         for k, phrase in enumerate(phrases(clip)):
             for lit in range(len(phrase.words)):
@@ -843,23 +893,24 @@ def render(
     music: Path | None,
     output: Path,
     preset: str = "veryfast",
+    side: str | None = None,
 ) -> Path:
-    """``recordings`` holds one file for each clip, already cut to the clip's seconds."""
+    """``recordings`` holds one file for each clip, already cut to the clip's seconds. ``side`` makes that side's own Reel."""
+    clips = (plan.full[side].clip,) if side else plan.clips
+    slides = (("next", NEXT_SECONDS),) if side else (("local", SLIDE_SECONDS), ("national", SLIDE_SECONDS), ("closing", CLOSING_SECONDS))  # fmt: skip
+    clip_seconds = round(sum(c.seconds for c in clips), 3)
+    seconds_in_all = round(clip_seconds + sum(s for _, s in slides), 3)
     with tempfile.TemporaryDirectory() as tmp:
         folder, stills = Path(tmp), {}
-        for name, image in draw_all(plan).items():
+        for name, image in draw_all(plan, side).items():
             stills[name] = folder / f"{name}.png"
             # the word pictures change many times a second, so only their own strip of the screen is drawn
             (image.crop(WORDS_STRIP) if name.startswith("words") else image).save(stills[name])  # fmt: skip
         parts = []
-        for i, (clip, recording) in enumerate(zip(plan.clips, recordings, strict=True)):
+        for i, (clip, recording) in enumerate(zip(clips, recordings, strict=True)):
             parts.append(folder / f"part{i}.mp4")
             _clip_part(clip, recording, stills, i, parts[-1], preset)
-        for name, seconds in (
-            ("local", SLIDE_SECONDS),
-            ("national", SLIDE_SECONDS),
-            ("closing", CLOSING_SECONDS),
-        ):
+        for name, seconds in slides:
             parts.append(folder / f"{name}.mp4")
             base._run(
                 ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS), "-i", str(stills[name]), "-f", "lavfi",
@@ -881,8 +932,8 @@ def render(
             str(listing),
         ]
         if music:
-            begin = max(0.0, plan.clip_seconds - MUSIC_LEAD)
-            length = plan.seconds - begin
+            begin = max(0.0, clip_seconds - MUSIC_LEAD)
+            length = seconds_in_all - begin
             gain = MUSIC_LUFS - float(base._loudness(music, 0, length)["input_i"])
             bed = (
                 f"[1:a]atrim=0:{length:g},volume={gain:.2f}dB,aresample=48000,aformat=channel_layouts=stereo,"
@@ -912,7 +963,7 @@ def render(
                 "-b:a",
                 "160k",
                 "-t",
-                f"{plan.seconds:g}",
+                f"{seconds_in_all:g}",
                 "-movflags",
                 "+faststart",
                 str(output),
@@ -922,18 +973,29 @@ def render(
 
 
 def run(
-    action: str, plan: SidesPlan, music: Path | None, output: Path | None
+    action: str,
+    plan: SidesPlan,
+    music: Path | None,
+    output: Path | None,
+    side: str | None = None,
 ) -> Path | None:
-    draw_all(plan)
+    if side and not plan.full:
+        raise PlanError(f"{plan.slug} has no full statements; add a full section to its plan")  # fmt: skip
+    for part in (None, *plan.full) if action == "check" else (side,):
+        draw_all(plan, part)
     refuse_missing_quotes(plan)
     if action == "check":
         print(describe(plan))
         return None
     folder = base.OUTPUT / plan.slug
-    recordings = [fetch_clip(clip, folder) for clip in plan.clips]
     if action == "fetch":
+        for clip in plan.every_clip:
+            fetch_clip(clip, folder)
         return folder
-    return render(plan, recordings, music, output or folder / f"{plan.slug}.mp4")
+    clips = (plan.full[side].clip,) if side else plan.clips
+    recordings = [fetch_clip(clip, folder) for clip in clips]
+    name = f"{plan.slug}-{side}" if side else plan.slug
+    return render(plan, recordings, music, output or folder / f"{name}.mp4", side=side)
 
 
 __all__ = [

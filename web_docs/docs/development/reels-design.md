@@ -86,6 +86,7 @@ Open Publica MP4 recordings on archive.org, and video files on a city's own meet
 | dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`, with `player` (`youtube` or `file`) and `media_url`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `reel_topic` | The topics of every clip, one row per clip and topic. Foreign keys to `reel` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
+| API | `GET /api/reels/{reel_id}` | One clip, as the list has it: what an address with `?reel=` names. A clip we don't serve is a 404 |
 
 `decision_clip` keeps the decision's own words (`headline`, `outcome`) and its counted vote (`vote_yes`, `vote_no`, empty when
 the record gives no count). A clip's own minute runs from `clip_start_seconds` to `clip_end_seconds`.
@@ -101,7 +102,8 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 
 | Parameter | Meaning |
 |---|---|
-| `kinds` | Which clips: `decision` (the default), `topic`, or both with a comma. Anything else is a 422 |
+| `kinds` | Which clips: `decision` (the default), `topic`, `viral` and `side`, or several with commas. Anything else is a 422 |
+| `pair` | A `pair_id`: the two sides of one decision ([#6095](#both-sides-of-a-decision)) |
 | `limit` | 1 to 60, 12 by default |
 | `offset` | Clips to skip |
 | `topic` | A topic's slug or id. An unknown topic is a 404 |
@@ -119,6 +121,11 @@ words `/decisions/:id` shows, after the name and address filter; it is null when
 stays ([#5590](https://github.com/getcommunityone/open-navigator/issues/5590)). The answer also gives `total` and repeats
 every filter, so a label on the page can match it. With `q`, an item also has `matched_text`: the headline or the decision's
 sentence with `<mark>` around the words, or null when only the place, the body or the state has them.
+
+`/reels?reel=<id>` opens on that clip, whatever list follows it ([#5998](https://github.com/getcommunityone/open-navigator/issues/5998)).
+When the list's first page doesn't have it, the page asks `GET /api/reels/{reel_id}`, and no other clip plays until the answer
+is in. A clip we no longer serve, or one that didn't load, is said in one line over the first clip of the list. With a choice
+in the address (`?theme=`, `?place=` and so on) the list keeps to that choice.
 
 With no filter, every decision comes before the topic clips (#5761), so Reels opens on something a town decided. Within each, the
 order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
@@ -191,6 +198,11 @@ python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --
   that clip its own `day`. Roseville's second voice is from a month before the first.
 - **Both sides or neither.** A slide with only one side is refused. When we haven't read both sides of a question, it isn't made
   into one of these.
+- **Each side can have a Reel of its own** (owner, 1 January 2027, [#6089](https://github.com/getcommunityone/open-navigator/issues/6089)).
+  A plan's `full` section gives one whole statement for and one against, up to 2 minutes each, and the two are refused apart.
+  `render <plan> --side against` makes that side's Reel. It ends on a "Now the other side" card with the other person's words and
+  the outcome, so the two and the summary are watched one after another. Start after the speaker has given a name and address, and
+  leave nothing else out of the middle.
 - **Every quote has its proof.** The plan gives the recording and the second for each quote. `check` looks the words up in our
   saved transcript and refuses a quote that isn't there within a minute of its second. When we hold no transcript it says so,
   and a person checks it. Only "um" and "uh" are ignored.
@@ -400,6 +412,7 @@ Where a clip's picture comes from (`web_app/src/components/reels/clipStill.ts`):
 |---|---|
 | YouTube | YouTube's still |
 | archive.org | archive.org's picture of the recording |
+| One side of a decision, from any file | Our own frame, cut to the speaker as the side's reel plan frames them (#6095) |
 | A file on a city's own meeting portal | One frame we take about 3 seconds into the clip, served by `GET /api/reels/stills/{reel_id}.jpg` (a 404 when we hold none: the card stays plain teal) |
 
 `python -m ingestion.meetings.reel_stills` takes the frames: one file at a time, 5 seconds apart, as `open-navigator`, and a
@@ -417,6 +430,7 @@ next reel", "i dont like waiting 3 seconds".)
 - **A clip plays to the end of its discussion** when the list says where that is (`discussion_end_seconds`), else to
   `end_seconds`. Next is on the card the whole time, so a long discussion never has to be sat through.
 - **The next clip of the same meeting starts at once.**
+- **One side of a decision is followed by the other at once**, then by another meeting ([#6095](#both-sides-of-a-decision)).
 - **A clip from another meeting is named first**, with its town, where the video was, and starts after 2 seconds. **Stay
   here**, or a press on that box, stops it. It also waits while something is open over the card or the page is out of sight.
   The box offers **Keep watching this meeting** (on from where the clip ended, with no end) and **Watch again**.
@@ -428,9 +442,9 @@ next reel", "i dont like waiting 3 seconds".)
 In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
 or, in a list narrowed by topic or date, opens the page of its newest recording.
 
-**"My block"** is on Reels for every reader, signed in or not, with or without a town
-([#5960](https://github.com/getcommunityone/open-navigator/issues/5960); owner, 31 December 2026). With a saved neighborhood it
-shows the clips there. Signed out, it opens the one-time look at `/near-home`, by location or ZIP code; block clips need the
+**"My block"** is on Reels for a signed-in reader, with or without a town, and never for a signed-out one
+([#6101](https://github.com/getcommunityone/open-navigator/issues/6101); owner, 2 January 2027). With a saved neighborhood it
+shows the clips there. Anyone can take a one-time look at `/near-home`, by location or ZIP code; block clips need the
 location, which a browser gives only to an https page or `localhost`.
 
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
@@ -642,10 +656,16 @@ owner, 29 December 2026). It lists the clips of `POST /api/reels/near` around th
   **Neighborhood**, **ZIP code** and the town, each with its number of clips. One with none can't be pressed.
 - It opens on the closest one that has a clip, and says so when that is further out ("22 clips in your ZIP code. None in your
   neighborhood yet.").
+- **Signed in, plain `/reels` opens on My block** (owner, 2 January 2027,
+  [#6103](https://github.com/getcommunityone/open-navigator/issues/6103)). Nothing plays until the saved area is read, so the
+  towns' clips never come first. An address with a tab, a choice or one clip opens what it names, and "All my towns" is
+  `/reels?tab=following`. The rule is `startsOnBlock()` in `web_app/src/utils/reels.ts`; don't change its tests without the owner's yes.
 - With no neighborhood saved, the pill opens Home's My block, which says how to choose one and that only the Census
   neighborhood is kept, never an address.
 - The neighborhood goes to the list in the browser's history step and the request's body: never in the address, storage, a log or
   our analytics.
+- Signing out ends it at once. The browser's history step marks the account's neighborhood (`saved`), and it is not read signed
+  out (#6101). An area from a one-time look at `/near-home` stays.
 - A town with no clips has no pills. The page says so and plays everyone's clips.
 
 ### Whose clips
@@ -737,6 +757,25 @@ The rest is about `decision_clip` with the rules of #5591, which took it from 2,
   word. The page's clips don't carry either (#5590).
 - **Not on the card yet:** a topic with its own Follow button (#5469).
 - The account menu isn't on Reels on a phone. It is one tap away, on Home.
+
+## Both sides of a decision
+
+Issue [#6095](https://github.com/getcommunityone/open-navigator/issues/6095) (owner, 1 January 2027: a full reel for each side,
+"and we link them together with next"). Each side's whole statement is a clip with `kind = 'side'`, 15 to 120 seconds, from
+`dbt_project/seeds/curated_side_reel_seed.csv`. The two sides share a `pair_id`, the name of their
+[reel plan](#two-sided-reels-for-our-own-channel).
+
+- **Next goes to the other side first**, from either one: the button, a swipe, and the end of the clip. Once both have played,
+  Next goes on to another meeting, never back round. Prev goes back to the first.
+- **The two are treated alike.** Both cards have the same result, vote and date, and headlines in the same words. The side that
+  spoke first in the meeting is listed first, so neither "for" nor "against" always leads.
+- **The card says** the side in green or red, "Next: the other side", the result with its vote, and the day it was decided.
+- **Where they are:** in the lists of their town and topic, in everyone's list, and on their own with **Both sides** in the
+  search (`/reels?kinds=side`).
+- **To add a pair:** make the plan's `full` section, then two rows in the seed with the same seconds, labels, source and result.
+  `tests/test_api_reels_side_6095.py` compares the two and refuses a pair with one side. Use the `video_id` whose captions we
+  hold, or no words are lit. The speaker must be an adult, is never named, and starts after giving a name and address: a clip
+  starts on a whole second, so listen from the second before.
 
 ## Curated viral full-segment clips (#5959)
 

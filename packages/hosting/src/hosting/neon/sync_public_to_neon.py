@@ -605,6 +605,7 @@ LAKEBASE_SERVING = frozenset(
         "reel_area",
         "reel_still",  # one small JPEG per clip on a city's own portal (#6055)
         "census_tract_zip",
+        "zip_census_area",  # the named blocks on the ZIP map of /near-home (#6098)
         # votes by name for a town's Government tab (#5632)
         "meeting_roll_call_item",
         "meeting_roll_call",

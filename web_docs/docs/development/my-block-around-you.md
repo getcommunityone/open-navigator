@@ -37,7 +37,7 @@ the narrowest that has anything. A level with none says 0 and is never filled fr
 
 "What is around you" (`web_app/src/components/block/AroundYou.tsx`,
 [#5864](https://github.com/getcommunityone/open-navigator/issues/5864)) is on Home under My block, for a signed-in reader with a
-saved neighborhood, and on `/near-home` after "Use my location" or a ZIP code, signed in or not. Reels under My block links to it.
+saved neighborhood, and on `/near-home` after an address, an intersection, "Use my location" or a ZIP code, signed in or not. Reels under My block links to it.
 
 - It opens on the narrowest area that has anything. The buttons zoom out: Neighborhood, Wider neighborhood, ZIP code, the town.
 - Each kind is a button with its count. One kind at a time is on the map and in the list.
@@ -53,19 +53,56 @@ saved neighborhood, and on `/near-home` after "Use my location" or a ZIP code, s
 - The area is in the request's body and, between our own pages, in the browser's history step. It is never in an address, storage
   or analytics, and the page never prints it.
 
+## Finding your block by address or corner
+
+Most people know their address, or the nearest corner, and not their Census block. So the first box on `/near-home` is "Your address, or
+the nearest intersection" (owner, 2027-01-02, [#6107](https://github.com/getcommunityone/open-navigator/issues/6107)).
+
+- **An address** goes straight to its block. The page draws it with its streets, and what is near it follows.
+- **An intersection** ("Main St and 2nd Ave, Springfield IL") shows a small map of the blocks that meet there, numbered, and the same
+  blocks as buttons: "Northeast of the corner", then its streets. The reader picks theirs.
+- `POST /api/near-home/find` (`api/block_finder.py`) asks the Census Geocoder once. It knows addresses and intersections alike. Then
+  it asks the Bureau's map service for the block outlines and the streets round them. That service sometimes hangs, so a request
+  that takes more than 4 seconds is sent again, up to 3 times. With no outline an address still gets its block.
+- **Names work anywhere in the country,** because the streets are read for the blocks asked about. A block is
+  "bounded by" its streets when they go round at least half of it, else
+  "along" them, and with none it goes by its Census number. A block needs no 10 homes here: that rule is for naming someone
+  else's home, and here readers are told about their own.
+- A road with a route number and a name goes by its name: University Blvd, not State Rte 215.
+- What the reader types is not kept: [Privacy and data ethics](./privacy-and-data-ethics.md).
+
 ## Finding your block on a map
 
 A browser doesn't always give a location: it refuses on a page that isn't https, and a reader may say no. After a ZIP code is
-looked up on `/near-home`, a map opens on it with the 2020 Census block outlines
-([#5965](https://github.com/getcommunityone/open-navigator/issues/5965), asked for by the owner on 31 December 2026). The reader
-taps their block, sees its tract, number and homes counted, and presses "This is my block". The answer is then "Within a mile
-of your block", from a point inside that block.
+looked up on `/near-home`, a map opens on it ([#5965](https://github.com/getcommunityone/open-navigator/issues/5965)). It works
+like our other shape maps ([#6098](https://github.com/getcommunityone/open-navigator/issues/6098), asked for by the owner on
+1 January 2027):
 
-- We hold no block shapes. The reader's browser asks the Census Bureau's map service (TIGERweb) where the ZIP code is, and for
-  the blocks in the area on screen. See [what that sends](./privacy-and-data-ethics.md#our-users-data).
-- Blocks are drawn from map zoom 15. Further out the map says to zoom in.
-- A keyboard or screen reader user moves the map with the arrow keys and chooses the block in its middle with a button.
-- A ZIP code used only for post office boxes has no area, and the page says so.
+1. **The ZIP code**, as shaded parts: one for each 2020 Census tract people live in, with its name on it ("North Springfield near
+   Main St"). There is no street map at this level. A ZIP code of one part skips it.
+2. **The blocks** of the part pressed, after a smooth zoom (none for a reader who asked for less motion). Streets and buildings
+   show under them from here on.
+3. **One block.** The page says what it is called, and "This is my block" gives the answer: "Within a mile of your block", from a
+   point inside that block.
+
+What an area is called follows the rule for a private home (owner, 29 December 2026: 10 homes or more, else the tract):
+
+| The block | Its name |
+|---|---|
+| 10 or more homes, and named streets go round at least half of it | "the Census block bounded by 6th St, 7th St and 19th Ave (ZIP 35401)" |
+| 10 or more homes, and named streets on less of it | "the Census block along 6th St (ZIP 35401)". Only this map says "along" |
+| Fewer than 10 homes, or no street we can name | its tract: "southwest Springfield near Main St and I-20". The page says why |
+| In a county whose streets aren't loaded | "Census tract 125.02" |
+
+- The names come from `public.zip_census_area` (one row per ZIP code and area) through `POST /api/near-home/areas`, with the ZIP
+  code in the body. Streets are loaded only for the tracts that hold a home from a meeting record
+  (`python -m ingestion.census.block_streets`), so in other places the map shows tract numbers for now.
+- We hold no shapes. The reader's browser asks the Census Bureau's map service (TIGERweb) for the ZIP code's outline, its tracts
+  and the blocks of the tract pressed. See [what that sends](./privacy-and-data-ethics.md#our-users-data).
+  A request with no answer in 5 seconds is dropped and sent again, up to 3 times, because that service sometimes hangs
+  ([#6114](https://github.com/getcommunityone/open-navigator/issues/6114)).
+- Every part and named block is also a button in a list under the map, for a keyboard, a screen reader or a small phone.
+- A ZIP code used only for post office boxes has no homes, and the page says so.
 - The map and its library load only after a ZIP code is looked up
   (`web_app/src/components/block/BlockPicker.tsx`, `web_app/src/utils/censusBlocks.ts`).
 

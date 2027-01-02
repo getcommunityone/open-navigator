@@ -552,7 +552,11 @@ def _two_sided(args: argparse.Namespace) -> int | None:
             "A two-sided plan names the recording of each clip; leave out --recording"
         )
     made = reel_sides.run(
-        args.action, reel_sides.parse_plan(raw, path.stem), args.music, args.output
+        args.action,
+        reel_sides.parse_plan(raw, path.stem),
+        args.music,
+        args.output,
+        args.side,
     )
     if made:
         logger.info("Saved: {}", made)
@@ -570,6 +574,7 @@ def main(argv: list[str] | None = None) -> int:
     sound = parser.add_mutually_exclusive_group()
     sound.add_argument("--music", type=Path, help="a music file you have the rights to use")  # fmt: skip
     sound.add_argument("--no-music", action="store_true", help="leave the text cards silent")  # fmt: skip
+    parser.add_argument("--side", choices=("for", "against"), help="a two-sided plan: only this side's full statement")  # fmt: skip
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
@@ -581,6 +586,8 @@ def main(argv: list[str] | None = None) -> int:
         made = _two_sided(args)
         if made is not None:
             return made
+        if args.side:
+            raise PlanError("--side is for a two-sided plan")
         plan = load_plan(find_plan(args.plan))
         draw_cards(
             plan

@@ -37,7 +37,7 @@ describe('following a neighborhood', () => {
   it('says what is saved, and never shows the area’s number', () => {
     const out = html(<NeighborhoodFollow geoid={GEOID} />)
     expect(out).toContain(WHAT_WE_SAVE)
-    expect(out).toContain('>Follow my neighborhood</button>')
+    expect(out).toContain('>Save as My block</button>')
     expect(out).not.toContain(GEOID)
   })
 
@@ -45,9 +45,10 @@ describe('following a neighborhood', () => {
     auth.user = { id: 7 }
     const same = html(<NeighborhoodFollow geoid={GEOID} />, { following: true, block_group_geoid: GEOID, near: null })
     expect(same).toContain(FOLLOWING)
+    expect(same).toContain('href="/?scope=block"')
     expect(same).toContain('Stop following')
     const other = html(<NeighborhoodFollow geoid={GEOID} />, { following: true, block_group_geoid: '990010001002', near: null })
-    expect(other).toContain('Follow this one instead')
+    expect(other).toContain('Use this one instead')
   })
 
   it('the page opens on the saved neighborhood, measured from its middle', () => {
