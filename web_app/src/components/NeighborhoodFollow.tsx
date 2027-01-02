@@ -1,6 +1,7 @@
 // #4216: "Follow my neighborhood", after a location answer. It says what is saved before the reader presses it: the Census
 // block group, never the location.
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useFollowNeighborhood, useMyNeighborhood, useStopNeighborhood } from '../lib/myNeighborhood'
@@ -9,9 +10,10 @@ import { SIGN_IN_PROVIDERS, SignInToFollow } from './FollowTargetButton'
 export const WHAT_WE_SAVE =
   'We save only your Census block group, an area of about 600 to 3,000 people. We never save your location.'
 export const SHARE_AGAIN = 'You’ll need to find it again after you sign in, because we don’t keep it.'
-export const FOLLOWING = 'You follow this neighborhood. Come back to this page to see it without sharing your location.'
+export const FOLLOWING = 'This is My block. Home and Reels open on it when you are signed in.'
 export const CANT_SAVE = 'That didn’t work. Please try again in a few minutes.'
 
+const main = 'min-h-[44px] rounded-xl border-2 border-[#0f766e] bg-[#0f766e] px-5 text-base font-bold text-white hover:bg-[#115e59] disabled:opacity-60'
 const button = 'min-h-[44px] rounded-xl border-2 border-[#0f766e] bg-white px-5 text-base font-bold text-[#0f766e] hover:bg-teal-50 disabled:opacity-60'
 
 export function StopFollowing() {
@@ -40,23 +42,23 @@ export default function NeighborhoodFollow({ geoid }: { geoid: string }) {
   const saved = mine.data?.following && mine.data.block_group_geoid === geoid
 
   return (
-    <section aria-labelledby="follow-neighborhood" className="mt-8 rounded-xl border border-gray-300 p-4">
+    <section aria-labelledby="follow-neighborhood" className="rounded-xl border-2 border-teal-700 bg-teal-50 p-4">
       <h2 id="follow-neighborhood" className="text-xl font-bold text-gray-900">
-        Follow my neighborhood
+        Make this My block
       </h2>
-      <div role="status">{saved && <p className="mt-1 text-gray-900">{FOLLOWING}</p>}</div>
+      <div role="status">{saved && <p className="mt-1 text-gray-900">{FOLLOWING} <Link to="/?scope=block" className="font-semibold text-teal-800 underline">Open My block</Link></p>}</div>
       <p className="mb-3 mt-1 text-gray-700">{WHAT_WE_SAVE}</p>
       {saved ? (
         <StopFollowing />
       ) : (
         <button
           type="button"
-          className={button}
+          className={main}
           disabled={follow.isPending}
           aria-expanded={user ? undefined : asking}
           onClick={() => (user ? follow.mutate(geoid) : setAsking((v) => !v))}
         >
-          {follow.isPending ? 'Saving…' : mine.data?.following ? 'Follow this one instead' : 'Follow my neighborhood'}
+          {follow.isPending ? 'Saving…' : mine.data?.following ? 'Use this one instead' : 'Save as My block'}
         </button>
       )}
       {!user && asking && (

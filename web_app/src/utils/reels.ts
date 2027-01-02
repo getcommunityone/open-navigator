@@ -416,6 +416,22 @@ export function parseNearBlockState(state: unknown): NearBlockFilter | null {
   return { block, blockGroup, place, placeName, ...(level && { level }) }
 }
 
+/** The address of the reader's own towns and topics. Signed in, the plain `/reels` can be My block's (#6103). */
+export const MY_TOWNS_REELS = '/reels?tab=following'
+
+/**
+ * Whether plain Reels is My block's (#6103; owner, 2027-01-02: "my block is supposed to be the default location when signed in").
+ * It is for a signed-in reader, unless the address or the step that led here names something else: a tab, a choice, one clip.
+ */
+export const startsOnBlock = (o: { signedIn: boolean; choice: boolean; tab: string | null; clip: boolean }): boolean => o.signedIn && !o.choice && !o.tab && !o.clip
+
+/** The area saved with the account, as the clips' request takes it. It is never put in the address. */
+export function savedNearBlock(saved: { following: boolean; block_group_geoid?: string | null; near?: { governing?: { jurisdiction_id?: string | null; name?: string | null } | null } | null } | undefined): NearBlockFilter | null {
+  if (!saved?.following || !saved.block_group_geoid) return null
+  const town = saved.near?.governing
+  return { blockGroup: saved.block_group_geoid, place: town?.jurisdiction_id ?? undefined, placeName: town?.name ?? undefined }
+}
+
 export interface LevelButton extends ReelLevelTotal {
   label: string
   on: boolean
