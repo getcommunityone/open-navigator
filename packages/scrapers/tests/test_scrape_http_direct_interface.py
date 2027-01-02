@@ -101,3 +101,27 @@ def test_host_blocked_on_vpn_is_remembered_and_tried_direct_first(monkeypatch):
     # other.gov: not remembered, so VPN first again.
     assert calls == ["vpn", "direct", "direct", "vpn", "direct"]
     assert sh.prefers_direct("https://CITY.gov/x") and other.status_code == 200
+
+
+def test_a_saved_host_the_home_line_cannot_reach_loses_only_one_timeout_a_run(monkeypatch):
+    """#6083: web.archive.org waited a minute for the home line on every request."""
+    url = "https://copies.example.org/web/1"
+    sh._DIRECT_FIRST_HOSTS.add("copies.example.org")
+    tried = []
+
+    async def direct(_client, asked, _kwargs):
+        tried.append(asked)
+        raise httpx.ConnectTimeout("")
+
+    monkeypatch.setattr(sh, "_direct_get", direct)
+    page = "<html><head><title>City Council</title></head><body>" + "".join(
+        f"<p>Council meeting notice number {i} for residents.</p><a href='/p{i}'>page {i}</a>" for i in range(60)
+    ) + "</body></html>"
+
+    async def go():
+        transport = httpx.MockTransport(lambda _r: httpx.Response(200, text=page, headers={"content-type": "text/html"}))
+        async with httpx.AsyncClient(transport=transport) as client:
+            return [(await sh.async_get_with_vpn_bypass(client, url)).status_code for _ in range(3)]
+
+    assert asyncio.run(go()) == [200, 200, 200]
+    assert tried == [url]
