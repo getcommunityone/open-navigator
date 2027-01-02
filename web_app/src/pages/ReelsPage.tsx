@@ -3,7 +3,7 @@
 // everywhere. With no `tab` the page opens on the reader's own list when they have one, else on everyone's; an empty one
 // shows everyone's and says so (#5637). A reader with a town has no tabs: the words name the town ("My towns" with two or
 // more), and everyone's list is reached from the search, reads "Everywhere" and has a way back. A reader with no town has
-// the "My town" (or "My topics") and "National" tabs. Every reader has "My block" (#5960). Follow, in Details, is a real follow of the clip's
+// the "My town" (or "My topics") and "National" tabs. A signed-in reader has "My block" (#6101). Follow, in Details, is a real follow of the clip's
 // town (#3569), the same one the feed lists. Save keeps the decision on this device (#5475). `?map=` is the Topic map of the
 // clip's meeting (#5525): a moment chosen there plays next, and Prev goes back to the clip the reader was on. One choice at
 // a time (#5589: `?theme=`, `?place=`, `?state=`, `?meeting=` or `?q=`) takes the tabs' place until the reader clears it,
@@ -93,10 +93,10 @@ export default function ReelsPage() {
   const askedMine = !choice && tabParam === 'following'
   // The reader's block comes from /near-home in the history step alone, never the address (#5580). Each step made here hands
   // it on, so the map, the search and Clear come back to the same clips.
-  const nearHome = useMemo(() => parseNearBlockState(routerLocation.state), [routerLocation.state])
+  const reader = useReaderFollows()
+  const nearHome = useMemo(() => parseNearBlockState(routerLocation.state, reader.signedIn), [routerLocation.state, reader.signedIn])
   const nearBlock = choice || tabParam ? null : nearHome
   const kept: ReelsState = nearHome ? { from, nearBlock: nearHome } : { from }
-  const reader = useReaderFollows()
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
   const own = useOwnTowns()
   const { towns } = useMyTowns()
@@ -157,9 +157,9 @@ export default function ReelsPage() {
   const townReader = towns.length > 0
   const listedPlaces = reelPlaces(own.towns, reader.follows.filter((f) => !followedHere.includes(f.target_id)))
   // Two or more: a pill for each and one for all of them (#5710). One of theirs chosen keeps the pills, with its own pressed.
-  // "My block" is the first pill for every reader (#5624, #5960), so one town is enough.
+  // Signed in, "My block" is the first pill (#5624, #6101), so one town is enough.
   const ownChoice = choice?.kind === 'place' ? listedPlaces.find((p) => p.id === choice.value) : undefined
-  const pills = townReader && !waiting && listedPlaces.length > 0 && (ownChoice !== undefined || (!choice && (followingTab || nearBlock !== null)))
+  const pills = townReader && !waiting && listedPlaces.length > (reader.signedIn ? 0 : 1) && (ownChoice !== undefined || (!choice && (followingTab || nearBlock !== null)))
   const counted = pills && ownChoice ? [ownChoice.id] : listedPlaces.map((p) => p.id)
   const counting = townReader && !waiting && !nearBlock && counted.length > 0 && (pills || (!choice && followingTab))
   const { data: held, isPlaceholderData: heldBefore } = useReelsOverview(null, undefined, counted, counting)
@@ -453,9 +453,8 @@ export default function ReelsPage() {
     setPrompt(null)
     setPlayingIn(null)
     // With no neighborhood saved, Home's My block says how to choose one. The town is the neighborhood's own, as on Home.
-    // Signed out, it goes straight to the one-time look, by location or ZIP code (#5960).
-    if (!saved?.following || !saved.block_group_geoid) return navigate(reader.signedIn ? BLOCK_HREF : '/near-home')
-    navigate('/reels', { state: { nearBlock: { blockGroup: saved.block_group_geoid, place: saved.near?.governing?.jurisdiction_id ?? undefined, placeName: saved.near?.governing?.name ?? undefined } } })
+    if (!saved?.following || !saved.block_group_geoid) return navigate(BLOCK_HREF)
+    navigate('/reels', { state: { nearBlock: { blockGroup: saved.block_group_geoid, place: saved.near?.governing?.jurisdiction_id ?? undefined, placeName: saved.near?.governing?.name ?? undefined, saved: true } } })
   }
   const pickLevel = (level: ReelLevel) => {
     setPlayingIn(null)
@@ -556,11 +555,11 @@ export default function ReelsPage() {
                   {waiting ? (
                     <span className="flex-1" />
                   ) : pills ? (
-                    <TownPills places={listedPlaces} picked={nearBlock ? undefined : ownChoice?.id ?? (listedPlaces.length > 1 || listedTopics > 0 ? null : listedPlaces[0]!.id)} topics={listedTopics > 0} onPick={pickTown} block={{ on: nearBlock !== null, onPick: pickBlock }} className="flex-1" />
+                    <TownPills places={listedPlaces} picked={nearBlock ? undefined : ownChoice?.id ?? (listedPlaces.length > 1 || listedTopics > 0 ? null : listedPlaces[0]!.id)} topics={listedTopics > 0} onPick={pickTown} block={reader.signedIn ? { on: nearBlock !== null, onPick: pickBlock } : undefined} className="flex-1" />
                   ) : scopeWords ? (
                     <>
                       {/* With no way back to their town's pills, My block stands here: a town with no clips yet, say. */}
-                      {!backTo && !nearBlock && <button type="button" onClick={pickBlock} className={tab(false)}>My block</button>}
+                      {reader.signedIn && !backTo && !nearBlock && <button type="button" onClick={pickBlock} className={tab(false)}>My block</button>}
                       <p role="status" data-testid="reels-scope" className="m-0 min-w-0 flex-1 px-2 text-[15px] font-bold leading-tight text-white">{scopeWords}</p>
                       {backTo && (
                         <Link to="/reels" state={null} onClick={() => setFollowedHere([])} className="inline-flex min-h-[44px] shrink-0 items-center px-1 text-sm font-bold text-teal-300 underline underline-offset-4">
@@ -570,8 +569,8 @@ export default function ReelsPage() {
                     </>
                   ) : (
                     <>
-                      {/* For every reader, with or without a town (owner, 2026-12-31). */}
-                      <button type="button" onClick={pickBlock} className={tab(nearBlock !== null)} aria-current={nearBlock ? 'true' : undefined}>My block</button>
+                      {/* Signed in, with or without a town (owner, 2026-12-31 and 2027-01-02, #6101). */}
+                      {reader.signedIn && <button type="button" onClick={pickBlock} className={tab(nearBlock !== null)} aria-current={nearBlock ? 'true' : undefined}>My block</button>}
                       <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
                       <Link to="/reels?tab=national" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
                     </>

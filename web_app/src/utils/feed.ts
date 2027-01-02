@@ -211,11 +211,22 @@ export const TOWNS_HREF = '/?scope=towns'
 /** Home with nothing asked for: no place, no list and no filter. The one address that may open on My block. */
 const isPlainHome = (params: URLSearchParams) => ['state', 'city', 'scope', ...HOME_FEED_PARAMS].every((k) => !params.get(k))
 
+/**
+ * The address as a signed-out reader gets it (owner, 2027-01-02, #6101): My block is only for a reader who is signed in, so its
+ * own address reads as Home's plain one. They can be on it because they just signed out there.
+ */
+export function withoutBlock(params: URLSearchParams): URLSearchParams {
+  if (!isBlock(params)) return params
+  const next = new URLSearchParams(params)
+  next.delete('scope')
+  return next
+}
+
 /** Whether My block may be the list on show, so the saved area is worth reading: asked for, or on Home's plain address. */
 export const mayBeBlock = (params: URLSearchParams, townPicked: boolean) => isBlock(params) || (isPlainHome(params) && !townPicked)
 
 /**
- * Whether My block is the list on show (#6054). Asked for, it always is. On Home's plain address it is for a signed-in reader,
+ * Whether My block is the list on show (#6054). Asked for, it is (signed out, `withoutBlock` has taken that away). On Home's plain address it is for a signed-in reader,
  * and while their saved area is read, so their towns never flash first. With no neighborhood saved, or when it can't be read,
  * they get their towns. `townPicked`: a town was just picked in the header, and it is that town's list they asked for.
  */
