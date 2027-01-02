@@ -107,8 +107,9 @@ export function NearHomeResult({ data, around, picked = false }: { data: NearHom
             What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
           </p>
         )}
+        {data.area_name && <p className="mt-2 text-gray-700">You are in {data.area_name}.</p>}
         {census && (
-          <p className="mt-2 text-gray-700">
+          <p className={data.area_name ? 'mt-1 text-sm text-gray-600' : 'mt-2 text-gray-700'}>
             {census} <span className="text-sm text-gray-600">Full block code: {data.block_geoid}. We don’t save it.</span>
           </p>
         )}

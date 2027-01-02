@@ -5277,6 +5277,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/near-home/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zip Areas
+         * @description The Census areas people live in inside a ZIP code, each with its name. The ZIP is not kept.
+         */
+        post: operations["zip_areas_api_near_home_areas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/news": {
         parameters: {
             query?: never;
@@ -17911,6 +17931,48 @@ export interface components {
             /** Zip */
             zip?: string | null;
         };
+        /**
+         * NamedArea
+         * @description A 2020 Census tract people live in inside the ZIP code.
+         */
+        NamedArea: {
+            /**
+             * Blocks
+             * @description Its blocks of 10 or more homes we can name. Any other goes by the tract's name.
+             * @default []
+             */
+            blocks: components["schemas"]["NamedBlock"][];
+            /**
+             * Geoid
+             * @description The 11-digit tract.
+             */
+            geoid: string;
+            /**
+             * Latitude
+             * @description The middle of where its people live inside the ZIP code. Null when we hold no points.
+             */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Name
+             * @description Its part of town and main roads, or its number, to stand after "in".
+             */
+            name: string;
+        };
+        /** NamedBlock */
+        NamedBlock: {
+            /**
+             * Geoid
+             * @description The 15-digit 2020 Census block.
+             */
+            geoid: string;
+            /**
+             * Name
+             * @description Its name by its streets, to stand after "in".
+             */
+            name: string;
+        };
         /** NationalCell */
         NationalCell: {
             /** Available */
@@ -17924,6 +17986,11 @@ export interface components {
         };
         /** NearHome */
         NearHome: {
+            /**
+             * Area Name
+             * @description What that block is called, to stand after "in": by its streets with 10 or more homes, else its tract. Null when it isn't on record.
+             */
+            area_name?: string | null;
             /**
              * Block Geoid
              * @description The reader's Census block (15 digits), for this one answer. Never saved.
@@ -28259,6 +28326,21 @@ export interface components {
             /** Year B */
             year_b: string;
         };
+        /** ZipAreas */
+        ZipAreas: {
+            /**
+             * Areas
+             * @default []
+             */
+            areas: components["schemas"]["NamedArea"][];
+            /**
+             * Matched
+             * @description False when nobody lives in a ZIP area with that number.
+             */
+            matched: boolean;
+            /** Zip */
+            zip: string;
+        };
         /** ZipChoice */
         ZipChoice: {
             /** Jurisdiction Id */
@@ -28308,6 +28390,14 @@ export interface components {
             choices: components["schemas"]["ZipChoice"][];
             /** Layer */
             layer: string;
+        };
+        /** ZipRequest */
+        ZipRequest: {
+            /**
+             * Zip
+             * @description A 5-digit ZIP code.
+             */
+            zip: string;
         };
         /**
          * TimelineYear
@@ -37190,6 +37280,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NearHome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zip_areas_api_near_home_areas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZipRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipAreas"];
                 };
             };
             /** @description Validation Error */

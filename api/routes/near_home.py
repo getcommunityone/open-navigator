@@ -12,6 +12,10 @@ center site placed at its town, a decision about a whole road or a whole town, a
 left out, and ``left_out`` says so. A shelter that
 keeps its location private is never returned. A ZIP code is an area with no point, so a ZIP answer lists what has that
 ZIP in its address and gives no distance.
+
+``POST /api/near-home/areas`` (#6098) names the Census areas people live in inside a ZIP code, for the map a reader picks their
+block on: each tract by its part of town and main roads, and each block of 10 or more homes by its streets. The ZIP is in the
+body there too.
 """
 
 from __future__ import annotations
@@ -55,6 +59,15 @@ MILES_PER_DEGREE = 69.0
 _HTTP_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
 _DOMAIN_RE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.IGNORECASE)
 _ZIP_SQL = "SELECT 1 FROM zip_centroid WHERE zip = $1"
+
+_AREAS_SQL = (
+    "SELECT area_geoid, area_kind, tract_geoid, area_name, latitude, longitude FROM zip_census_area WHERE zip = $1 "
+    "ORDER BY area_name, area_geoid"
+)
+#: The block's own name when it has one, else its tract's.
+_AREA_NAME_SQL = (
+    "SELECT area_name FROM zip_census_area WHERE area_geoid = ANY($1::text[]) ORDER BY length(area_geoid) DESC, zip LIMIT 1"
+)
 
 Kind = Literal["decision", "data_center", "health", "food", "shelter", "jobs"]
 Scope = Literal["mile", "zip", "neighborhood"]
@@ -100,12 +113,43 @@ class NearHome(BaseModel):
     block_group_geoid: str | None = Field(None, description="The Census block group (12 digits): a few blocks, never the home.")
     block_geoid: str | None = Field(None, description="The reader's Census block (15 digits), for this one answer. Never saved.")
     tract_geoid: str | None = Field(None, description="The Census tract of that block (its first 11 digits).")
+    area_name: str | None = Field(
+        None,
+        description="What that block is called, to stand after \"in\": by its streets with 10 or more homes, else its tract. Null when it isn't on record.",
+    )
     governing: Body | None = Field(None, description="The city, town or county that governs there.")
     county: Body | None = None
     counts: dict[Kind, int] = {}
     items: list[NearItem] = []
     unavailable: list[Kind] = Field([], description="Kinds that couldn't be read just now. Not the same as none.")
     left_out: str | None = None
+
+
+class ZipRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    zip: str = Field(..., pattern=r"^[0-9]{5}$", description="A 5-digit ZIP code.")
+
+
+class NamedBlock(BaseModel):
+    geoid: str = Field(..., description="The 15-digit 2020 Census block.")
+    name: str = Field(..., description='Its name by its streets, to stand after "in".')
+
+
+class NamedArea(BaseModel):
+    """A 2020 Census tract people live in inside the ZIP code."""
+
+    geoid: str = Field(..., description="The 11-digit tract.")
+    name: str = Field(..., description='Its part of town and main roads, or its number, to stand after "in".')
+    latitude: float | None = Field(None, description="The middle of where its people live inside the ZIP code. Null when we hold no points.")
+    longitude: float | None = None
+    blocks: list[NamedBlock] = Field([], description="Its blocks of 10 or more homes we can name. Any other goes by the tract's name.")
+
+
+class ZipAreas(BaseModel):
+    matched: bool = Field(..., description="False when nobody lives in a ZIP area with that number.")
+    zip: str
+    areas: list[NamedArea] = []
 
 
 LEFT_OUT_MILE = (
@@ -284,6 +328,42 @@ async def zip_on_record(zip_code: str) -> bool:
         return True
 
 
+async def area_name(block_geoid: str | None) -> str | None:
+    """The block's name for this one answer. A name that can't be read is left out; the rest of the answer stands."""
+    if not block_geoid:
+        return None
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            return await conn.fetchval(_AREA_NAME_SQL, [block_geoid, block_geoid[:11]])
+    except (asyncpg.PostgresError, OSError, RuntimeError) as e:
+        logger.warning("near home: the area's name could not be read ({})", type(e).__name__)
+        return None
+
+
+@router.post("/areas", response_model=ZipAreas)
+async def zip_areas(body: ZipRequest, response: Response) -> ZipAreas:
+    """The Census areas people live in inside a ZIP code, each with its name. The ZIP is not kept."""
+    response.headers["Cache-Control"] = "no-store"
+    with tracer.start_as_current_span("near-home.areas"):  # never the ZIP
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_AREAS_SQL, body.zip)
+        except (asyncpg.PostgresError, OSError, RuntimeError) as e:
+            logger.warning("near home: the ZIP's areas could not be read ({})", type(e).__name__)
+            raise HTTPException(status_code=503, detail="The map is unavailable right now.") from None
+    areas = {
+        r["area_geoid"]: NamedArea(geoid=r["area_geoid"], name=r["area_name"], latitude=r["latitude"], longitude=r["longitude"])
+        for r in rows
+        if r["area_kind"] == "tract"
+    }
+    for r in rows:
+        if r["area_kind"] == "block" and r["tract_geoid"] in areas:
+            areas[r["tract_geoid"]].blocks.append(NamedBlock(geoid=r["area_geoid"], name=r["area_name"]))
+    return ZipAreas(matched=bool(areas), zip=body.zip, areas=list(areas.values()))
+
+
 @router.post("", response_model=NearHome)
 async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
     """Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept."""
@@ -320,6 +400,7 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
             block_group_geoid=str(block["GEOID"]) if block else None,
             block_geoid=home_block,
             tract_geoid=home_block[:11] if home_block else None,
+            area_name=await area_name(home_block),
             governing=to_body(gov, ours),
             county=to_body(county, ours),
             left_out=LEFT_OUT_MILE,
