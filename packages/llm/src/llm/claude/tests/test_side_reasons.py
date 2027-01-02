@@ -604,22 +604,35 @@ def test_parallel_workers_tag_all_and_enforce_hard_cap(tmp_path: Path, monkeypat
 
 def test_call_tagger_retries_rate_limit_error_and_records_cost(tmp_path: Path, monkeypatch) -> None:
     """#6077: HTTP 429 / RateLimitError retries once with backoff and counts both attempts."""
-    import anthropic
-    import httpx
+    import sys
+
     from llm.claude import text_client
     from llm.gemini.audio_extract import PendingRequests
     from llm.usage import calls as usage_calls
 
+    class _FakeAPIError(Exception):
+        def __init__(self, message: str, status_code: int | None = None) -> None:
+            super().__init__(message)
+            self.message = message
+            self.status_code = status_code
+
+    class _FakeRateLimitError(_FakeAPIError):
+        pass
+
+    monkeypatch.setitem(
+        sys.modules,
+        "anthropic",
+        SimpleNamespace(APIError=_FakeAPIError, RateLimitError=_FakeRateLimitError),
+    )
+
     calls = {"n": 0}
     sleeps: list[float] = []
     reply = json.dumps({"reasons": [{"kind": "no_reason_given"}], "speaker_check": "resident"})
-    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    resp = httpx.Response(429, request=req)
 
     def fake_call(**_kw):
         calls["n"] += 1
         if calls["n"] == 1:
-            raise anthropic.RateLimitError("rate limited", response=resp, body=None)
+            raise _FakeRateLimitError("rate limited", status_code=429)
         return SimpleNamespace(
             text=reply,
             usage=SimpleNamespace(
