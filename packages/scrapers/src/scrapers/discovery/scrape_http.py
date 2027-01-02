@@ -582,6 +582,9 @@ async def _async_get_with_vpn_bypass(
             )
         except Exception as exc:  # noqa: BLE001 - fall back to the normal route
             logger.debug("scrape_direct_first failed url={!r}: {!r}", url, exc)
+            # The next request to this host would wait for the same timeout (#6083: a minute each on web.archive.org), so
+            # the rest of the run uses the normal route. The saved list keeps the host for other runs.
+            _DIRECT_FIRST_HOSTS.discard(_host(url))
 
     try:
         response = await client.get(url, **kwargs)
