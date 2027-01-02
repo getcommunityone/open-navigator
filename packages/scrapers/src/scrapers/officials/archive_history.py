@@ -9,7 +9,8 @@ today's page. The members go to ``bronze.bronze_official_roster_sighting`` under
 about is one row in ``bronze.bronze_official_archive_read``, so a stopped run carries on and no page is asked twice.
 
 archive.org gets one request at a time, at least :data:`INTERVAL_S` seconds apart, from a client that names
-``open-navigator`` and reads robots.txt. A 403 or 429 stops the whole run. No model is called.
+``open-navigator`` and reads robots.txt. A 403 or 429 stops the whole run. When archive.org refuses one copy with 403, that
+page is written down with what its other copies gave, so the next run starts behind it (#6093). No model is called.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -38,6 +40,8 @@ ARCHIVE_READ_TABLE = "bronze.bronze_official_archive_read"
 SINCE_YEAR = 2024
 INTERVAL_S = 2.0
 MAX_ERRORS_IN_A_ROW = 5
+#: How ``Blocked`` ends for a plain 403. A 429, a bot check or "stopped earlier in this run" is about us, not the page.
+REFUSED_COPY = re.compile(r": http_403$")
 CREATE_ARCHIVE_READ_SQL = f"""
 CREATE TABLE IF NOT EXISTS {ARCHIVE_READ_TABLE} (
     jurisdiction_id text NOT NULL,
@@ -62,6 +66,7 @@ class PageHistory:
     copies_listed: int = 0
     copies_read: int = 0  # copies that gave a whole council
     rows: list[dict[str, Any]] = field(default_factory=list)
+    refused: str | None = None  # why archive.org refused one of its copies
 
 
 def copies_url(page_url: str) -> str:
@@ -87,7 +92,11 @@ def copy_date(stamp: str) -> date:
 
 
 async def read_history(page: Page, client: PoliteClient, now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> PageHistory:
-    """Every dated copy of one council page. ``Blocked`` is raised to the caller: it ends the run."""
+    """Every dated copy of one council page, up to one that is refused.
+
+    A 403 for one copy, after archive.org answered with the list, is about that copy: the page comes back with ``refused``
+    set. Any other refusal is about us: ``Blocked`` is raised, and the page stays on the list.
+    """
     from scrapers.officials.read_pages import page_people
 
     out = PageHistory(page)
@@ -98,8 +107,11 @@ async def read_history(page: Page, client: PoliteClient, now: Callable[[], datet
         if digest not in seen:
             try:
                 resp = await client.get(copy_url(stamp, page.url))
-            except Blocked:
-                raise
+            except Blocked as exc:
+                if not REFUSED_COPY.search(str(exc)):
+                    raise
+                out.refused = str(exc)
+                return out
             except PlatformFetchError as exc:
                 logger.debug("{} {}: {}", page.jurisdiction_id, stamp, exc)
                 continue
@@ -172,6 +184,10 @@ async def run(pages: Sequence[Page], *, on_history: Callable[[PageHistory], None
             errors = 0
             on_history(history)
             done += 1
+            if history.refused:
+                logger.error("archive.org refused one copy, so the run stops and the next one starts at the next page: {}", history.refused)
+                refused = True
+                break
             if done % 20 == 0:
                 rate = done / (time.monotonic() - started) * 3600
                 logger.info("{}/{} pages, {:,.0f} an hour, {:.1f} h left", done, len(pages), rate, (len(pages) - done) / rate)

@@ -100,7 +100,8 @@ and our list missed her (#6063). `officials-nightly.timer` now runs `hosting.off
    council waits 30 or 90 days.
 2. **The past** (`scrapers.officials.archive_history --max-minutes 15`). archive.org keeps dated copies of many council
    pages. Each page is looked up once: at most one copy a month since 2024, one request at a time, at least 2 seconds apart.
-   A 403 or 429 from archive.org stops the step.
+   A 403 or 429 from archive.org stops the step. When it refuses one copy with a 403, that page is written down with what
+   its other copies gave, so the next night starts at the page after it (#6093).
 3. **The build** of `council_member_term`. If it loses more than 10% of its rows, the night counts as failed.
 
 A failed or skipped night sends a phone alert. The morning brief's "Council lists:" line says when it last ran and how many
