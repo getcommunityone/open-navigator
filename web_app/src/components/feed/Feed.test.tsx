@@ -63,7 +63,7 @@ function draw(query: string, { from = [town], notice = null, ownTown = from.some
   const html = renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[{ pathname: '/', key }]}>
-        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0, town: ownTown }} askBlock={askBlock} notice={notice} between={{ afterFirst, afterSecond }} />
+        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0, town: ownTown, block: (reader.value as typeof SIGNED_OUT | null)?.signedIn ?? false }} askBlock={askBlock} notice={notice} between={{ afterFirst, afterSecond }} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -265,7 +265,7 @@ describe('the topic buttons (#5566)', () => {
   })
 })
 
-describe('My block and the town (#5624, #5960)', () => {
+describe('My block and the town (#5624, #6101)', () => {
   const signedIn = () => { reader.value = { ...SIGNED_OUT, signedIn: true } }
 
   it('are two tabs, the town first in effect', () => {
@@ -287,6 +287,15 @@ describe('My block and the town (#5624, #5960)', () => {
     expect(html).not.toContain('data-testid="feed-topics"')
   })
 
+  it('are not there signed out, and the address never opens My block (#6101)', () => {
+    for (const query of ['', 'scope=block']) {
+      const { html } = draw(query)
+      expect(html).not.toContain('My block')
+      expect(html).not.toContain('feed-own-tabs')
+      expect(html).not.toContain('block feed')
+    }
+  })
+
   // Owner, 2027-01-02: signed in, My block is the default place. With none saved it can't be, so Home asks for it first (#6103).
   it('asks a signed-in reader with no neighborhood saved to choose one, over the town’s decisions', () => {
     signedIn()
@@ -296,14 +305,6 @@ describe('My block and the town (#5624, #5960)', () => {
     expect(hrefOf(html, 'Choose my block')).toBe('/near-home')
     expect(html).toContain('Test decision')
     expect(draw('').html).not.toContain('block-prompt')
-  })
-
-  it('are the same two tabs signed out', () => {
-    expect(hrefOf(nav(draw('').html, 'feed-own-tabs'), 'My block')).toBe('/?scope=block')
-    const { html } = draw('scope=block')
-    expect(chosen(nav(html, 'feed-own-tabs'))).toEqual(['My block'])
-    expect(html).toContain('block feed beside')
-    expect(html).not.toContain('Test decision')
   })
 
   it('are not offered to a reader with no town, and the address then opens the list they have', () => {
@@ -425,7 +426,7 @@ describe('My block skips topic queries (#6021)', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={['/?scope=block']}>
-          <Feed scope={feedScope(params, [town])} params={params} sources={[town]} own={{ label: 'My town', list: true, town: 'Testville' }} />
+          <Feed scope={feedScope(params, [town])} params={params} sources={[town]} own={{ label: 'My town', list: true, town: 'Testville', block: true }} />
         </MemoryRouter>
       </QueryClientProvider>,
     )

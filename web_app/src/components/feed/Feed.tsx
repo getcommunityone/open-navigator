@@ -60,6 +60,8 @@ export interface OwnTab {
   list: boolean
   /** The reader's town ("Mobile"), or "my towns" with two or more. With one there are no tabs (#5637). */
   town?: string | null
+  /** My block stands beside it: the reader is signed in, or their sign-in is still being read (#6101). */
+  block?: boolean
 }
 
 const pressed = (name: string, attributes: Record<string, string | number>) => tracer.startSpan(name, { attributes }).end()
@@ -79,7 +81,7 @@ function Tabs({ at, own }: { at: 'mine' | 'national' | null; own: OwnTab }) {
   )
 }
 
-/** The two lists of a reader with a town, signed in or not (#5960): what is decided close to home, and in their town (#5624). There is no National (#5637). */
+/** A signed-in reader's two lists: what is decided close to home, and in their town (#5624). Signed out there is the town's alone, so no tabs (#6101). There is no National (#5637). */
 function OwnTabs({ block, town }: { block: boolean; town: string }) {
   const press = (id: string) => () => pressed('feed.tab', { 'feed.tab': id })
   return (
@@ -412,7 +414,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, askBl
   // A reader with a town has no National: everyone's list reads "Everywhere", as on Reels (#5637).
   const everyone = scope.mode === 'all' && !scope.place
   const label = everyone && own.town ? 'Everywhere' : feedScopeLabel(scope)
-  const block = Boolean(own.town) && isBlock(params)
+  const block = Boolean(own.town && own.block) && isBlock(params)
   const { here, all } = useTopics(scope, !block)
   const topicLabel = topic ? (all.find((t) => t.slug === topic)?.label ?? topic.replace(/-/g, ' ')) : null
   const mine = placeSources(sources)
@@ -464,7 +466,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, askBl
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
       {askBlock && <BlockPrompt />}
-      {own.town && at === 'mine' && <OwnTabs block={false} town={own.town} />}
+      {own.town && own.block && at === 'mine' && <OwnTabs block={false} town={own.town} />}
       {/* No way back from everyone's list standing in for a town we have no record of: it would only open itself. */}
       {!own.town ? <Tabs at={at} own={own} /> : at !== 'mine' && !notice && <BackToMine town={own.town} />}
       {notice && <p role="status" className="mb-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700" data-testid="feed-notice">{notice}</p>}

@@ -436,9 +436,9 @@ next reel", "i dont like waiting 3 seconds".)
 In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
 or, in a list narrowed by topic or date, opens the page of its newest recording.
 
-**"My block"** is on Reels for every reader, signed in or not, with or without a town
-([#5960](https://github.com/getcommunityone/open-navigator/issues/5960); owner, 31 December 2026). With a saved neighborhood it
-shows the clips there. Signed out, it opens the one-time look at `/near-home`, by location or ZIP code; block clips need the
+**"My block"** is on Reels for a signed-in reader, with or without a town, and never for a signed-out one
+([#6101](https://github.com/getcommunityone/open-navigator/issues/6101); owner, 2 January 2027). With a saved neighborhood it
+shows the clips there. Anyone can take a one-time look at `/near-home`, by location or ZIP code; block clips need the
 location, which a browser gives only to an https page or `localhost`.
 
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
@@ -658,6 +658,8 @@ owner, 29 December 2026). It lists the clips of `POST /api/reels/near` around th
   neighborhood is kept, never an address.
 - The neighborhood goes to the list in the browser's history step and the request's body: never in the address, storage, a log or
   our analytics.
+- Signing out ends it at once. The browser's history step marks the account's neighborhood (`saved`), and it is not read signed
+  out (#6101). An area from a one-time look at `/near-home` stays.
 - A town with no clips has no pills. The page says so and plays everyone's clips.
 
 ### Whose clips

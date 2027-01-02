@@ -122,6 +122,7 @@ export function NearHomeResult({ data, around, picked = false }: { data: NearHom
                   blockGroup: data.block_geoid ? undefined : (data.block_group_geoid ?? undefined),
                   place: town?.jurisdiction_id ?? undefined,
                   placeName: town?.name ?? undefined,
+                  saved: data.scope === 'neighborhood' || undefined,
                 },
               }}
               className={linkStyle}
@@ -210,8 +211,9 @@ export default function NearHomePage() {
   const [state, setState] = useState<State>({ kind: 'idle' })
   // The ZIP code the block map is open on. It stays while a picked block is looked up, so another can be tapped.
   const [mapZip, setMapZip] = useState<string | null>(null)
-  // Reels hands the reader's area over in the history step, never the address (#5864).
-  const fromReels = parseNearBlockState(useLocation().state)
+  const { user } = useAuth()
+  // Reels hands the reader's area over in the history step, never the address (#5864). The account's own goes at sign-out (#6101).
+  const fromReels = parseNearBlockState(useLocation().state, Boolean(user))
   const loading = state.kind === 'loading'
   const ready = zip.length === 5 && !loading
 

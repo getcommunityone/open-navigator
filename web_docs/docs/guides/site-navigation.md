@@ -342,8 +342,9 @@ could not be loaded, and a failed load never counts as "no clips".
 Home has this list when a town is known, or when a reader with no town picks **National**
 ([Home, decisions first](../development/home-decisions-first.md)).
 
-- **A reader with a town has two tabs: My block and their town**, signed in or not
-  ([#5624](https://github.com/getcommunityone/open-navigator/issues/5624), [#5960](https://github.com/getcommunityone/open-navigator/issues/5960)).
+- **A signed-in reader with a town has two tabs: My block and their town**
+  ([#5624](https://github.com/getcommunityone/open-navigator/issues/5624)). Signed out, there is no My block and no tabs, only the
+  town's list ([#6101](https://github.com/getcommunityone/open-navigator/issues/6101)).
   There is no National tab ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)). The town's list is the
   newest decisions of their own towns, and the topics they follow in those towns, and the heading names the towns. With two
   or more there is a button for each. **Decisions from everywhere**, at the end of the list, opens everyone's: it reads
