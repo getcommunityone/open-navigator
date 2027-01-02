@@ -9,7 +9,7 @@ import { fetchReels, fetchReelsNear, type ReelClip, type ReelLevel } from '../ap
 import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
 import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, useReels, type ReelSource } from '../components/reels/useReels'
-import { myReelSources, reelFromClip } from '../utils/reels'
+import { myReelSources, reelFromClip, startsOnBlock } from '../utils/reels'
 import { neighborhoodKey } from '../lib/myNeighborhood'
 import { routeMeta } from '../utils/routeMeta'
 import ReelsPage from './ReelsPage'
@@ -325,30 +325,57 @@ describe('My block, signed out (#6101)', () => {
 
 describe('My block, signed in (#5624)', () => {
   const near = { blockGroup: '011250101001', place: 'testville_1', placeName: 'Testville' }
-  async function page(state: { nearBlock: typeof near & { level?: ReelLevel } } | null, answer = nearList('tract', { block_group: 0, tract: 1, zip: 4, place: 25 })) {
+  async function page(state: { nearBlock: typeof near & { level?: ReelLevel } } | null, answer = nearList('tract', { block_group: 0, tract: 1, zip: 4, place: 25 }), search = '', area: unknown = { following: true, block_group_geoid: near.blockGroup, near: { governing: { jurisdiction_id: near.place, name: near.placeName } } }) {
     Object.assign(reader, { signedIn: true })
     account.user = { id: 7 }
     saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
     const qc = new QueryClient()
-    qc.setQueryData(neighborhoodKey(7), { following: true, block_group_geoid: near.blockGroup, near: null })
+    if (area) qc.setQueryData(neighborhoodKey(7, 'none'), area)
     vi.mocked(fetchReels).mockResolvedValue(list([clip]))
     vi.mocked(fetchReelsNear).mockResolvedValue(answer)
     await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
-    if (state) await qc.prefetchInfiniteQuery(nearBlockQuery(state.nearBlock))
+    await qc.prefetchInfiniteQuery(nearBlockQuery(state?.nearBlock ?? near))
     return renderToStaticMarkup(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={[{ pathname: '/reels', state }]}>
+        <MemoryRouter initialEntries={[{ pathname: '/reels', search, state }]}>
           <ReelsPage />
         </MemoryRouter>
       </QueryClientProvider>,
     )
   }
 
-  it('is the first pill, beside the town Reels opens on, with no National', async () => {
+  // Owner, 2027-01-02: "my block is supposed to be the default location when signed in".
+  it('is where plain Reels opens, with the town one press away and no National (#6103)', async () => {
     const html = await page(null)
-    expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
-    expect(levelsOf(html)).toEqual([])
+    expect(pillsOf(html)).toEqual(['My block*', 'Testville, AL'])
+    expect(html).toContain('1 clip in your neighborhood')
+    expect(html).not.toContain(near.blockGroup)
     expect(html).not.toMatch(/National/)
+  })
+  it('gives way to what the address names: the towns’ list, a town, everyone’s, or one clip (#6103)', async () => {
+    for (const search of ['?tab=following', '?reel=d1']) {
+      const html = await page(null, undefined, search)
+      expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
+      expect(levelsOf(html)).toEqual([])
+    }
+    // Back from everyone's clips is the towns' own address, or it would open My block.
+    expect(await page(null, undefined, '?tab=national')).toMatch(/href="\/reels\?tab=following"[^>]*>Back to Testville</)
+  })
+  it('is the town’s with no neighborhood saved, and neither list while the saved one is read (#6103)', async () => {
+    expect(pillsOf(await page(null, undefined, '', { following: false, block_group_geoid: null, near: null }))).toEqual(['My block', 'Testville, AL*'])
+    const reading = await page(null, undefined, '', null)
+    expect(pillsOf(reading)).toEqual([])
+    expect(reading).not.toContain('Council approves a test item')
+  })
+  it('its rule: signed in, and nothing else asked for (#6103)', () => {
+    const plain = { signedIn: true, choice: false, tab: null, clip: false }
+    expect(startsOnBlock(plain)).toBe(true)
+    for (const other of [{ signedIn: false }, { choice: true }, { tab: 'national' }, { tab: 'following' }, { clip: true }]) expect(startsOnBlock({ ...plain, ...other })).toBe(false)
+  })
+  it('pressing All my towns opens an address My block doesn’t take back (#6103)', () => {
+    const src = readFileSync(new URL('./ReelsPage.tsx', import.meta.url), 'utf8')
+    expect(src).toContain("const myTowns = savedBlock ? MY_TOWNS_REELS : '/reels'")
+    expect(src).toContain('choiceParams({ kind: \'place\', value: id })}` : myTowns,')
   })
   it('zooms out from the neighborhood to the ZIP code and the town, and never writes the area on the page', async () => {
     const html = await page({ nearBlock: near })
@@ -366,7 +393,7 @@ describe('My block, signed in (#5624)', () => {
     const html = await page({ nearBlock: near }, none)
     expect(html).toMatch(link)
     expect(html).not.toContain(near.blockGroup)
-    expect(await page(null)).not.toMatch(link)
+    expect(await page(null, undefined, '?tab=following')).not.toMatch(link)
   })
   it('says why when it widened by itself, and only the count when the reader picked the area', async () => {
     const wide = nearList('zip', { block_group: 0, tract: 0, zip: 1, place: 25 })

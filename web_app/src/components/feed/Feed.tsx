@@ -25,6 +25,7 @@ import { WhenSelector } from '../place/MeetingHighlights'
 import ReelsStrip from '../reels/ReelsStrip'
 import type { ApiCard } from '../StoryLenses'
 import BlockFeed from './BlockFeed'
+import BlockPrompt from './BlockPrompt'
 import FeedPostCard from './FeedPostCard'
 import { useEntryState } from '../../hooks/useEntryState'
 import { useReaderFollows } from './useReaderFollows'
@@ -394,12 +395,14 @@ const missing = (view: Exclude<FeedView, 'foryou'>, topicLabel: string | null) =
 const NO_TOWN: OwnTab = { label: 'My town', list: false }
 const NOTHING: Between = {}
 
-export default function Feed({ scope, params, sources = [], own = NO_TOWN, notice = null, between = NOTHING }: {
+export default function Feed({ scope, params, sources = [], own = NO_TOWN, askBlock = false, notice = null, between = NOTHING }: {
   scope: FeedScope
   params: URLSearchParams
   /** Everything the reader's own tab lists, whichever of their towns is chosen now. */
   sources?: readonly FeedSource[]
   own?: OwnTab
+  /** Signed in, with no neighborhood saved: My block can't open by itself until they choose one (#6103). */
+  askBlock?: boolean
   /** Why a reader with a town sees the whole country (`nationalInstead`). */
   notice?: string | null
   between?: Between
@@ -462,6 +465,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   )
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
+      {askBlock && <BlockPrompt />}
       {own.town && own.block && at === 'mine' && <OwnTabs block={false} town={own.town} />}
       {/* No way back from everyone's list standing in for a town we have no record of: it would only open itself. */}
       {!own.town ? <Tabs at={at} own={own} /> : at !== 'mine' && !notice && <BackToMine town={own.town} />}

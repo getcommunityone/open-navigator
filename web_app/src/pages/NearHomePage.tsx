@@ -308,10 +308,11 @@ export default function NearHomePage() {
           <BlockPicker key={mapZip} zip={mapZip} busy={loading} onPick={pickBlock} />
         </Suspense>
       )}
-      {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} picked={state.picked} />}
+      {/* Before the long answer, so saving it is the next thing a reader sees (#6103). */}
       {state.kind === 'done' && state.data.matched && state.data.block_group_geoid && (
         <NeighborhoodFollow geoid={state.data.block_group_geoid} />
       )}
+      {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} picked={state.picked} />}
       {state.kind === 'error' && (
         <p className="text-gray-700" role="alert">
           {state.message}

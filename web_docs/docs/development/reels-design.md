@@ -650,6 +650,10 @@ owner, 29 December 2026). It lists the clips of `POST /api/reels/near` around th
   **Neighborhood**, **ZIP code** and the town, each with its number of clips. One with none can't be pressed.
 - It opens on the closest one that has a clip, and says so when that is further out ("22 clips in your ZIP code. None in your
   neighborhood yet.").
+- **Signed in, plain `/reels` opens on My block** (owner, 2 January 2027,
+  [#6103](https://github.com/getcommunityone/open-navigator/issues/6103)). Nothing plays until the saved area is read, so the
+  towns' clips never come first. An address with a tab, a choice or one clip opens what it names, and "All my towns" is
+  `/reels?tab=following`. The rule is `startsOnBlock()` in `web_app/src/utils/reels.ts`; don't change its tests without the owner's yes.
 - With no neighborhood saved, the pill opens Home's My block, which says how to choose one and that only the Census
   neighborhood is kept, never an address.
 - The neighborhood goes to the list in the browser's history step and the request's body: never in the address, storage, a log or

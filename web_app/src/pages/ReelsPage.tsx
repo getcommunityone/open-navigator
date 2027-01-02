@@ -3,7 +3,8 @@
 // everywhere. With no `tab` the page opens on the reader's own list when they have one, else on everyone's; an empty one
 // shows everyone's and says so (#5637). A reader with a town has no tabs: the words name the town ("My towns" with two or
 // more), and everyone's list is reached from the search, reads "Everywhere" and has a way back. A reader with no town has
-// the "My town" (or "My topics") and "National" tabs. A signed-in reader has "My block" (#6101). Follow, in Details, is a real follow of the clip's
+// the "My town" (or "My topics") and "National" tabs. A signed-in reader has "My block" (#6101), and with an area saved
+// the plain address opens on it (#6103). Follow, in Details, is a real follow of the clip's
 // town (#3569), the same one the feed lists. Save keeps the decision on this device (#5475). `?map=` is the Topic map of the
 // clip's meeting (#5525): a moment chosen there plays next, and Prev goes back to the clip the reader was on. One choice at
 // a time (#5589: `?theme=`, `?place=`, `?state=`, `?meeting=` or `?q=`) takes the tabs' place until the reader clears it,
@@ -47,7 +48,7 @@ import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { BLOCK_HREF } from '../utils/feed'
-import { emptyReelsText, followStep, landingAt, myReelSources, levelButtons, nearBlockBanner, nextMeetingAt, otherSideOf, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, previousMeetingAt, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, landingAt, myReelSources, levelButtons, MY_TOWNS_REELS, nearBlockBanner, nextMeetingAt, otherSideOf, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, previousMeetingAt, REELS_WIDE, reelPlaces, reelsTabLabel, savedNearBlock, shownReels, startsOnBlock, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
 import { choiceKey, choiceLabel, choiceParams, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { clipsHeld, readMapTab, type MapTab } from '../utils/reelMap'
 import { fetchReels, type ReelLevel } from '../api/reels'
@@ -94,15 +95,24 @@ export default function ReelsPage() {
   // The reader's block comes from /near-home in the history step alone, never the address (#5580). Each step made here hands
   // it on, so the map, the search and Clear come back to the same clips.
   const reader = useReaderFollows()
-  const nearHome = useMemo(() => parseNearBlockState(routerLocation.state, reader.signedIn), [routerLocation.state, reader.signedIn])
-  const nearBlock = choice || tabParam ? null : nearHome
-  const kept: ReelsState = nearHome ? { from, nearBlock: nearHome } : { from }
+  const handedOver = useMemo(() => parseNearBlockState(routerLocation.state, reader.signedIn), [routerLocation.state, reader.signedIn])
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
   const own = useOwnTowns()
   const { towns } = useMyTowns()
   const { login, user } = useAuth()
   // The neighborhood saved with the account (#5624): it goes to the list in the history step alone, never the address.
-  const saved = useMyNeighborhood(user?.id).data
+  const area = useMyNeighborhood(user?.id, 'none')
+  const savedBlock = useMemo(() => savedNearBlock(area.data), [area.data])
+  // Signed in, plain Reels is My block's, as plain Home is (#6103). While the saved area is read nothing plays, so the towns'
+  // clips never come first; with none saved, or when it can't be read, it is the towns'.
+  const plain = !handedOver && startsOnBlock({
+    signedIn: Boolean(user), choice: choice !== null, tab: tabParam, clip: params.has('reel') || Boolean((routerLocation.state as ReelsState | null)?.opened),
+  })
+  const areaPending = plain && area.isPending
+  const nearHome = handedOver ?? (plain ? savedBlock : null)
+  const nearBlock = choice || tabParam ? null : nearHome
+  const kept: ReelsState = nearHome ? { from, nearBlock: nearHome } : { from }
+  const myTowns = savedBlock ? MY_TOWNS_REELS : '/reels'
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
@@ -121,7 +131,7 @@ export default function ReelsPage() {
   const [prompt, setPrompt] = useState<{ placeId: string; townName: string } | null>(null)
 
   // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
-  const waiting = reader.pending || own.pending
+  const waiting = reader.pending || own.pending || areaPending
   // With no `tab`, the reader's own list when they have one. Clips near their block come first.
   const byDefault = !choice && !askedMine && tabParam !== 'national' && !nearHome && (waiting || sources.length > 0)
   const mineAsked = askedMine || byDefault
@@ -446,15 +456,15 @@ export default function ReelsPage() {
     setPrompt(null)
     setPlayingIn(null)
     setFollowedHere([])
-    navigate(id ? `/reels?${choiceParams({ kind: 'place', value: id })}` : '/reels', { state: id ? { from: '/reels' } : null })
+    navigate(id ? `/reels?${choiceParams({ kind: 'place', value: id })}` : myTowns, { state: id ? { from: myTowns } : null })
   }
   const pickBlock = () => {
     clearNotice()
     setPrompt(null)
     setPlayingIn(null)
     // With no neighborhood saved, Home's My block says how to choose one. The town is the neighborhood's own, as on Home.
-    if (!saved?.following || !saved.block_group_geoid) return navigate(BLOCK_HREF)
-    navigate('/reels', { state: { nearBlock: { blockGroup: saved.block_group_geoid, place: saved.near?.governing?.jurisdiction_id ?? undefined, placeName: saved.near?.governing?.name ?? undefined, saved: true } } })
+    if (!savedBlock) return navigate(BLOCK_HREF)
+    navigate('/reels', { state: { nearBlock: savedBlock } })
   }
   const pickLevel = (level: ReelLevel) => {
     setPlayingIn(null)
@@ -562,7 +572,7 @@ export default function ReelsPage() {
                       {reader.signedIn && !backTo && !nearBlock && <button type="button" onClick={pickBlock} className={tab(false)}>My block</button>}
                       <p role="status" data-testid="reels-scope" className="m-0 min-w-0 flex-1 px-2 text-[15px] font-bold leading-tight text-white">{scopeWords}</p>
                       {backTo && (
-                        <Link to="/reels" state={null} onClick={() => setFollowedHere([])} className="inline-flex min-h-[44px] shrink-0 items-center px-1 text-sm font-bold text-teal-300 underline underline-offset-4">
+                        <Link to={myTowns} state={null} onClick={() => setFollowedHere([])} className="inline-flex min-h-[44px] shrink-0 items-center px-1 text-sm font-bold text-teal-300 underline underline-offset-4">
                           Back to {backTo}
                         </Link>
                       )}

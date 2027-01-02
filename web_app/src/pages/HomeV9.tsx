@@ -259,6 +259,7 @@ export default function HomeV9() {
               reader={reader}
               live={live}
               titles={titles}
+              askBlock={feedFirst && area.data?.following === false}
               weeklyAsked={wantsWeekly}
               onWeekly={() => setWantsWeekly(true)}
             />
