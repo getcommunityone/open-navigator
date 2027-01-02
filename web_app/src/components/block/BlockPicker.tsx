@@ -282,7 +282,7 @@ export default function BlockPicker({ zip, busy = false, onPick }: { zip: string
   const names = useQuery({
     queryKey: ['zip-areas', zip],
     // In the body, so the ZIP code is in no address or log of ours.
-    queryFn: async ({ signal }) => (await api.post<ZipAreas>('/near-home/areas', { zip }, { signal })).data,
+    queryFn: async () => (await api.post<ZipAreas>('/near-home/areas', { zip })).data,
     staleTime: Infinity,
   })
   const outline = useQuery({ queryKey: ['census-zip', zip], queryFn: ({ signal }) => askCensus<Shapes>(zipUrl(zip), signal), staleTime: Infinity })
