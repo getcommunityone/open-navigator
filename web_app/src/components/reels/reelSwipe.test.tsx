@@ -244,6 +244,6 @@ describe('the Topic map narrowed by topic and date', () => {
   it('asks the API for the same kinds the list plays, with the topic and date', async () => {
     const { fetchReelsOverview } = await import('../../api/reelMap')
     await fetchReelsOverview({ theme: 'Parks', since: '2026-12-01' })
-    expect(vi.mocked(api.get)).toHaveBeenLastCalledWith('/reels/overview', { params: { kinds: 'decision,topic,viral', theme: 'Parks', since: '2026-12-01' } })
+    expect(vi.mocked(api.get)).toHaveBeenLastCalledWith('/reels/overview', { params: { kinds: 'decision,topic,viral,side', theme: 'Parks', since: '2026-12-01' } })
   })
 })

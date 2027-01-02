@@ -7,7 +7,7 @@ clip's topics, and ``public.meeting_place_tract`` when a Census block (15 digits
 digits) is asked. All are dbt models: nothing is derived here. ``kinds`` chooses the clips (#5698): ``decision``, the
 default, is a decision on record; ``topic`` is the minute of a recording where a topic is said most. A topic clip is not a
 decision: it has no decision id, outcome, vote, theme or summary, its headline is the topic's own name, and it may have no
-meeting page. Census areas and themes are read from decisions, so they leave decision clips only. Private-home rows are
+meeting page. ``side`` is one side's full statement on a decision, and ``pair`` finds the other (#6095). Census areas and themes are read from decisions, so they leave decision clips only. Private-home rows are
 always excluded from playable clips (``NOT mpt.is_private_home``), and GEOIDs are never logged or attached to trace spans.
 Listings that hold unsafe words are left out of the items and the total (``api.content_safety``), and headlines pass through
 name redaction (#1468). ``q`` is matched after that, on the words we serve (#5589, ``api/reel_search.py``). ``summary`` is
@@ -40,9 +40,10 @@ from api.routes.topics import _DETAIL_SQL
 router = APIRouter(prefix="/reels", tags=["reels"])
 tracer = trace.get_tracer(__name__)
 
-ReelKind = Literal["decision", "topic", "viral"]
+ReelKind = Literal["decision", "topic", "viral", "side"]
 REEL_KINDS: tuple[ReelKind, ...] = get_args(ReelKind)
 ReelPlayer = Literal["youtube", "file", "vimeo"]
+ReelSide = Literal["for", "against"]
 VIRAL_CATEGORY_SLUGS: frozenset[str] = frozenset({
     "challenging_officials",
     "development_projects",
@@ -50,7 +51,7 @@ VIRAL_CATEGORY_SLUGS: frozenset[str] = frozenset({
     "taxes_spending_salaries",
     "meeting_confrontations",
 })
-KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision, topic, and viral.")]
+KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision, topic, viral, and side.")]
 #: More places than a reader follows; a list this long still fits a web address.
 MOST_PLACES = 50
 PlacesParam = Annotated[
@@ -69,7 +70,7 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
     "tract": "tract_geoid",
 }
 
-# ``clip_start_seconds`` came with #5591, ``discussion_end_seconds`` with #5949, and viral metadata with #5959.
+# ``clip_start_seconds`` came with #5591, ``discussion_end_seconds`` with #5949, and viral metadata with #5959, the side columns with #6095.
 # Read through the row's JSON they are null, not an error, where the table was built before.
 _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     to_jsonb(c) ->> 'player' AS player, to_jsonb(c) ->> 'media_url' AS media_url,
@@ -81,6 +82,8 @@ _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.vide
     to_jsonb(c) ->> 'viral_view_count' AS viral_view_count,
     to_jsonb(c) ->> 'viral_source_url' AS viral_source_url,
     to_jsonb(c) ->> 'viral_checked_date' AS viral_checked_date,
+    to_jsonb(c) ->> 'pair_id' AS pair_id, to_jsonb(c) ->> 'side' AS side,
+    to_jsonb(c) ->> 'side_label' AS side_label, to_jsonb(c) ->> 'decided_date' AS decided_date,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     (SELECT json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name)
@@ -137,6 +140,7 @@ def _queries(
     since: date | None = None,
     area: tuple[str, str] | None = None,
     viral_category: str | None = None,
+    pair: str | None = None,
 ) -> tuple[str, str, list[Any]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
     ``newest`` asks for the newest meetings first with no filter, as a search does. ``words`` are the search's: they only narrow
@@ -185,6 +189,9 @@ def _queries(
     if viral_category is not None:
         params.append(viral_category)
         where.append(f"c.viral_category = ${len(params)}::text")
+    if pair is not None:
+        params.append(pair)
+        where.append(f"c.kind = 'side' AND to_jsonb(c) ->> 'pair_id' = ${len(params)}::text")
     # ``kinds`` is bound last and is not a choice of the reader's for the order: with no other filter it stays the default one.
     filtered = bool(params) or newest
     params.append(list(kinds))
@@ -245,6 +252,8 @@ SELECT c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     cj.j ->> 'viral_view_count' AS viral_view_count,
     cj.j ->> 'viral_source_url' AS viral_source_url,
     cj.j ->> 'viral_checked_date' AS viral_checked_date,
+    cj.j ->> 'pair_id' AS pair_id, cj.j ->> 'side' AS side,
+    cj.j ->> 'side_label' AS side_label, cj.j ->> 'decided_date' AS decided_date,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     ta.topics, dec.decision_statement, dec.primary_theme
@@ -312,7 +321,8 @@ class ReelTopic(BaseModel):
 class ReelClip(WithDecisionSentence):
     #: The clip's own id. A decision clip's is its ``event_decision_id``, so saved clips and old links still work.
     reel_id: str
-    #: ``decision``: a decision on record. ``topic``: the minute of a recording where a topic is said most.
+    #: ``decision``: a decision on record. ``topic``: the minute of a recording where a topic is said most. ``side``: one side's
+    #: full statement on a decision (#6095).
     kind: ReelKind
     #: Null on a topic clip.
     event_decision_id: str | None
@@ -371,6 +381,13 @@ class ReelClip(WithDecisionSentence):
     viral_source_url: str | None = None
     #: Bare ISO date string (YYYY-MM-DD) when the view count and segment were checked (#5959).
     viral_checked_date: str | None = None
+    #: The two sides of one decision share it, as the ``pair`` filter takes it; null unless ``kind`` is ``side`` (#6095).
+    pair_id: str | None = None
+    side: ReelSide | None = None
+    #: The side in plain words: "Against the cameras".
+    side_label: str | None = None
+    #: The day it was decided, YYYY-MM-DD, on a ``side`` clip; null when we found no vote.
+    decided_date: str | None = None
 
 
 class ReelList(BaseModel):
@@ -400,7 +417,7 @@ def parse_kinds(kinds: str) -> list[ReelKind]:
     """The ``kinds`` parameter, each kind once and in one order. Anything else, and nothing at all, is 422."""
     asked = {k.strip() for k in kinds.split(",")}
     if not asked <= set(REEL_KINDS):
-        raise HTTPException(status_code=422, detail="kinds is a comma list of decision, topic, and viral.")
+        raise HTTPException(status_code=422, detail="kinds is a comma list of decision, topic, viral, and side.")
     return [k for k in REEL_KINDS if k in asked]
 
 
@@ -456,6 +473,10 @@ def _clip(r) -> ReelClip:
         viral_view_count=viral_view_count,
         viral_source_url=r.get("viral_source_url"),
         viral_checked_date=viral_checked_date,
+        pair_id=r.get("pair_id"),
+        side=r.get("side"),
+        side_label=r.get("side_label"),
+        decided_date=r.get("decided_date"),
     )
 
 
@@ -505,6 +526,9 @@ async def list_reels(
     viral_category: str | None = Query(
         None,
         description="Optional viral discovery category slug (challenging_officials, development_projects, humor_unusual, taxes_spending_salaries, meeting_confrontations).",
+    ),
+    pair: str | None = Query(
+        None, pattern=r"^[a-z0-9-]{1,80}$", description="Optional pair_id: the two sides of one decision, with kinds=side."
     ),
     q: str | None = Query(
         None,
@@ -585,6 +609,7 @@ async def list_reels(
                 "kinds": asked_kinds,
                 "since": since,
                 "viral_category": viral_category,
+                "pair": pair,
             }
             # A search reads every clip the other filters leave, and pages and counts what matches.
             page = (limit, offset) if q is None else (None, 0)

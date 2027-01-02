@@ -5,7 +5,8 @@ models:
   - name: reel
     description: >
       One row per clip Reels can play: every decision_clip row, one clip per topic minute of a recent recording that
-      passed the rules of int_reel_topic_clip, and owner-approved full-segment viral clips from curated_viral_reel_seed (#5959).
+      passed the rules of int_reel_topic_clip, and owner-approved full-segment viral clips from curated_viral_reel_seed (#5959),
+      and one full statement for each side of a decision from curated_side_reel_seed (#6095).
     config:
       materialized: table
       on_schema_change: fail
@@ -14,13 +15,16 @@ models:
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "(kind = 'viral' and clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 360) or (kind <> 'viral' and clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 60)"
+            expression: "(kind = 'viral' and clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 360) or (kind = 'side' and clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 120) or (kind not in ('viral', 'side') and clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 60)"
       - dbt_utils.expression_is_true:
           arguments:
             expression: "(kind = 'decision') = (event_decision_id is not null)"
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "kind = 'decision' or (kind = 'topic' and topic_mentions is not null and cardinality(matched_phrases) > 0 and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null) or (kind = 'viral' and viral_category is not null and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null)"
+            expression: "kind = 'decision' or (kind = 'topic' and topic_mentions is not null and cardinality(matched_phrases) > 0 and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null) or (kind = 'viral' and viral_category is not null and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null) or (kind = 'side' and outcome is not null and jurisdiction_id is not null)"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(kind = 'side') = (pair_id is not null and side in ('for', 'against') and side_label is not null)"
       - dbt_utils.expression_is_true:
           arguments:
             expression: "(player = 'youtube' and media_url is null) or (player in ('file', 'vimeo') and media_url ~* '^https?://')"
@@ -35,7 +39,7 @@ models:
           - unique
           - not_null
       - name: kind
-        description: "'decision' (a row of decision_clip), 'topic' (the minute a topic is said most), or 'viral' (curated full-segment moment)."
+        description: "'decision' (a row of decision_clip), 'topic' (the minute a topic is said most), 'viral' (curated full-segment moment), or 'side' (one side's full statement on a decision)."
         data_type: text
         constraints:
           - type: not_null
@@ -43,7 +47,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['decision', 'topic', 'viral']
+                values: ['decision', 'topic', 'viral', 'side']
       - name: event_decision_id
         description: "The decision (event_decision.event_decision_id); null on a topic clip."
         data_type: text
@@ -164,6 +168,18 @@ models:
         data_type: text
       - name: viral_checked_date
         description: "Date the reported view count and segment were checked; null otherwise."
+        data_type: date
+      - name: pair_id
+        description: "Shared by the two sides of one decision; null unless kind='side'."
+        data_type: text
+      - name: side
+        description: "'for' or 'against' on a kind='side' clip; null otherwise."
+        data_type: text
+      - name: side_label
+        description: "The side in plain words, such as 'Against the cameras'; null unless kind='side'."
+        data_type: text
+      - name: decided_date
+        description: "The day it was decided, on a kind='side' clip; null otherwise, and when we found no vote."
         data_type: date
       - name: jurisdiction_name
         description: "The government's name."

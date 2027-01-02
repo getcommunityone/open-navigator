@@ -38,6 +38,9 @@
       kind 'viral'   : an audited, owner-approved full-segment viral moment from curated_viral_reel_seed (15-360s).
                        Not a decision: outcome, votes and event_decision_id are null. Requires speaker_adult_verified = true,
                        safety_approved = true, and clean listing/speech checks.
+      kind 'side'    : one side's full statement on a decision, from curated_side_reel_seed (#6095, 15-120s). pair_id is shared by
+                       the two sides; outcome and votes are the decision's, and decided_date is the day it was made. The side
+                       that spoke first has the lower meeting_clip_number, so neither side always leads.
     FKs: event_meeting_id -> event_meeting (null when the recording has no meeting page), jurisdiction_id -> jurisdictions.
     The topics of all kinds are in reel_topic.
 
@@ -61,6 +64,10 @@ with decision as (
         null::bigint      as viral_view_count,
         null::text        as viral_source_url,
         null::date        as viral_checked_date,
+        null::text        as pair_id,
+        null::text        as side,
+        null::text        as side_label,
+        null::date        as decided_date,
         jurisdiction_name, state_code, state, body_name, meeting_date, meeting_clip_number
     from {{ ref('decision_clip') }}
 ),
@@ -103,6 +110,10 @@ topic as (
         null::bigint                              as viral_view_count,
         null::text                                as viral_source_url,
         null::date                                as viral_checked_date,
+        null::text                                as pair_id,
+        null::text                                as side,
+        null::text                                as side_label,
+        null::date                                as decided_date,
         nullif(btrim(j.name), '')::text           as jurisdiction_name,
         j.state_code::text                        as state_code,
         j.state_name::text                        as state,
@@ -143,6 +154,10 @@ viral as (
         v.viral_view_count::bigint                as viral_view_count,
         nullif(btrim(v.viral_source_url), '')::text as viral_source_url,
         v.viral_checked_date::date                as viral_checked_date,
+        null::text                                as pair_id,
+        null::text                                as side,
+        null::text                                as side_label,
+        null::date                                as decided_date,
         nullif(btrim(j.name), '')::text           as jurisdiction_name,
         j.state_code::text                        as state_code,
         j.state_name::text                        as state,
@@ -161,12 +176,60 @@ viral as (
       and coalesce(v.headline, '') !~* {{ reel_unsafe_speech_pattern() }}
 ),
 
+side as (
+    select
+        s.reel_id::text                           as reel_id,
+        'side'::text                              as kind,
+        null::text                                as event_decision_id,
+        m.event_meeting_id,
+        s.jurisdiction_id::text                   as jurisdiction_id,
+        s.video_id::text                          as video_id,
+        s.player::text                            as player,
+        nullif(btrim(s.media_url), '')::text      as media_url,
+        s.start_seconds::numeric(12, 3)           as window_start_seconds,
+        s.start_seconds::numeric(12, 3)           as clip_start_seconds,
+        s.end_seconds::numeric(12, 3)             as clip_end_seconds,
+        null::numeric(12, 3)                      as discussion_end_seconds,
+        s.headline::text                          as headline,
+        nullif(btrim(s.outcome), '')::text        as outcome,
+        s.vote_yes::integer                       as vote_yes,
+        s.vote_no::integer                        as vote_no,
+        null::integer                             as topic_mentions,
+        null::text[]                              as matched_phrases,
+        null::text                                as viral_category,
+        null::bigint                              as viral_view_count,
+        null::text                                as viral_source_url,
+        null::date                                as viral_checked_date,
+        s.pair_id::text                           as pair_id,
+        s.side::text                              as side,
+        s.side_label::text                        as side_label,
+        s.decided_date::date                      as decided_date,
+        nullif(btrim(j.name), '')::text           as jurisdiction_name,
+        j.state_code::text                        as state_code,
+        j.state_name::text                        as state,
+        nullif(btrim(s.body_name), '')::text      as body_name,
+        s.meeting_date::date                      as meeting_date,
+        row_number() over (
+            partition by s.pair_id order by s.meeting_date, s.start_seconds, s.reel_id
+        )::integer                                as meeting_clip_number
+    from {{ ref('curated_side_reel_seed') }} as s
+    inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = s.jurisdiction_id
+    left join meeting as m on s.player = 'youtube' and m.video_id = s.video_id
+    where s.speaker_adult_verified = true
+      and s.safety_approved = true
+      and s.end_seconds between s.start_seconds + 15 and s.start_seconds + 120
+      and (coalesce(s.headline, '') || ' ' || coalesce(s.body_name, '') || ' ' || coalesce(j.name, '')) !~* {{ reel_unsafe_listing_pattern() }}
+      and coalesce(s.headline, '') !~* {{ reel_unsafe_speech_pattern() }}
+),
+
 all_clips as (
     select * from decision
     union all
     select * from topic
     union all
     select * from viral
+    union all
+    select * from side
 )
 
 -- A video that can't be played on other sites (#6010) plays from archive.org's copy of the same recording, at the same
@@ -178,6 +241,7 @@ select
     a.window_start_seconds, a.clip_start_seconds, a.clip_end_seconds, a.discussion_end_seconds,
     a.headline, a.outcome, a.vote_yes, a.vote_no, a.topic_mentions, a.matched_phrases,
     a.viral_category, a.viral_view_count, a.viral_source_url, a.viral_checked_date,
+    a.pair_id, a.side, a.side_label, a.decided_date,
     a.jurisdiction_name, a.state_code, a.state, a.body_name, a.meeting_date, a.meeting_clip_number,
     case when b.media_url is null and t.video_id is not null then t.offset_seconds else 0 end::numeric(12, 3) as media_offset_seconds
 from all_clips as a

@@ -235,16 +235,16 @@ describe('what is asked for', () => {
   const asked = () => vi.mocked(api.get).mock.calls[vi.mocked(api.get).mock.calls.length - 1]!
   it('the list and the overview ask for the same kinds, so their totals are the same number', async () => {
     await fetchReels({ limit: 12, offset: 0 })
-    expect(asked()).toEqual(['/reels', { params: expect.objectContaining({ kinds: 'decision,topic,viral' }) }])
+    expect(asked()).toEqual(['/reels', { params: expect.objectContaining({ kinds: 'decision,topic,viral,side' }) }])
     await fetchReels({ topic: 'data-center' })
-    expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic,viral', topic: 'data-center' }) })
+    expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic,viral,side', topic: 'data-center' }) })
     await fetchReelsOverview()
-    expect(asked()).toEqual(['/reels/overview', { params: { kinds: 'decision,topic,viral' } }])
+    expect(asked()).toEqual(['/reels/overview', { params: { kinds: 'decision,topic,viral,side' } }])
     // The reader's towns, in both: one number for one list (#5710).
     await fetchReels({ place: ['a_1', 'b_2'] })
-    expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic,viral', place: ['a_1', 'b_2'] }) })
+    expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic,viral,side', place: ['a_1', 'b_2'] }) })
     await fetchReelsOverview({ places: ['a_1', 'b_2'] })
-    expect(asked()[1]).toEqual({ params: { kinds: 'decision,topic,viral', place: ['a_1', 'b_2'] } })
+    expect(asked()[1]).toEqual({ params: { kinds: 'decision,topic,viral,side', place: ['a_1', 'b_2'] } })
   })
   it('one meeting is its decisions, in its map and in “Play all”', async () => {
     await fetchReels({ meeting: 5 })

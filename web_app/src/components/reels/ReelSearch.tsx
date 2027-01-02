@@ -83,6 +83,7 @@ export function Choices({ towns, topics, total, words, on, onPick }: {
         <ul aria-label="Whose clips" className={group}>
           {towns.map((t) => <Choice key={t.id} name={t.name} count={t.count} on={is('place', t.id)} line testid="reels-town" onPress={() => pick(is('place', t.id) ? null : { kind: 'place', value: t.id })} />)}
           <Choice name="Viral clips" on={is('viral', 'viral')} line testid="reels-viral" onPress={() => pick(is('viral', 'viral') ? null : { kind: 'viral', value: 'viral' })} />
+          <Choice name="Both sides" on={is('side', 'side')} line testid="reels-sides" onPress={() => pick(is('side', 'side') ? null : { kind: 'side', value: 'side' })} />
           <Choice name="Clips from everywhere" count={total || undefined} on={on === null} line testid="reels-everywhere" onPress={() => pick(null)} />
         </ul>
       )}

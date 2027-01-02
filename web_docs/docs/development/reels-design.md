@@ -101,7 +101,8 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 
 | Parameter | Meaning |
 |---|---|
-| `kinds` | Which clips: `decision` (the default), `topic`, or both with a comma. Anything else is a 422 |
+| `kinds` | Which clips: `decision` (the default), `topic`, `viral` and `side`, or several with commas. Anything else is a 422 |
+| `pair` | A `pair_id`: the two sides of one decision ([#6095](#both-sides-of-a-decision)) |
 | `limit` | 1 to 60, 12 by default |
 | `offset` | Clips to skip |
 | `topic` | A topic's slug or id. An unknown topic is a 404 |
@@ -405,6 +406,7 @@ Where a clip's picture comes from (`web_app/src/components/reels/clipStill.ts`):
 |---|---|
 | YouTube | YouTube's still |
 | archive.org | archive.org's picture of the recording |
+| One side of a decision, from any file | Our own frame, cut to the speaker as the side's reel plan frames them (#6095) |
 | A file on a city's own meeting portal | One frame we take about 3 seconds into the clip, served by `GET /api/reels/stills/{reel_id}.jpg` (a 404 when we hold none: the card stays plain teal) |
 
 `python -m ingestion.meetings.reel_stills` takes the frames: one file at a time, 5 seconds apart, as `open-navigator`, and a
@@ -422,6 +424,7 @@ next reel", "i dont like waiting 3 seconds".)
 - **A clip plays to the end of its discussion** when the list says where that is (`discussion_end_seconds`), else to
   `end_seconds`. Next is on the card the whole time, so a long discussion never has to be sat through.
 - **The next clip of the same meeting starts at once.**
+- **One side of a decision is followed by the other at once**, then by another meeting ([#6095](#both-sides-of-a-decision)).
 - **A clip from another meeting is named first**, with its town, where the video was, and starts after 2 seconds. **Stay
   here**, or a press on that box, stops it. It also waits while something is open over the card or the page is out of sight.
   The box offers **Keep watching this meeting** (on from where the clip ended, with no end) and **Watch again**.
@@ -742,6 +745,25 @@ The rest is about `decision_clip` with the rules of #5591, which took it from 2,
   word. The page's clips don't carry either (#5590).
 - **Not on the card yet:** a topic with its own Follow button (#5469).
 - The account menu isn't on Reels on a phone. It is one tap away, on Home.
+
+## Both sides of a decision
+
+Issue [#6095](https://github.com/getcommunityone/open-navigator/issues/6095) (owner, 1 January 2027: a full reel for each side,
+"and we link them together with next"). Each side's whole statement is a clip with `kind = 'side'`, 15 to 120 seconds, from
+`dbt_project/seeds/curated_side_reel_seed.csv`. The two sides share a `pair_id`, the name of their
+[reel plan](#two-sided-reels-for-our-own-channel).
+
+- **Next goes to the other side first**, from either one: the button, a swipe, and the end of the clip. Once both have played,
+  Next goes on to another meeting, never back round. Prev goes back to the first.
+- **The two are treated alike.** Both cards have the same result, vote and date, and headlines in the same words. The side that
+  spoke first in the meeting is listed first, so neither "for" nor "against" always leads.
+- **The card says** the side in green or red, "Next: the other side", the result with its vote, and the day it was decided.
+- **Where they are:** in the lists of their town and topic, in everyone's list, and on their own with **Both sides** in the
+  search (`/reels?kinds=side`).
+- **To add a pair:** make the plan's `full` section, then two rows in the seed with the same seconds, labels, source and result.
+  `tests/test_api_reels_side_6095.py` compares the two and refuses a pair with one side. Use the `video_id` whose captions we
+  hold, or no words are lit. The speaker must be an adult, is never named, and starts after giving a name and address: a clip
+  starts on a whole second, so listen from the second before.
 
 ## Curated viral full-segment clips (#5959)
 

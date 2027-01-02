@@ -732,6 +732,29 @@ seeds:
         speaker_adult_verified: boolean
         safety_approved: boolean
         topic_slug: text
+    curated_side_reel_seed:
+      # One full statement for each side of a decision (#6095).
+      +column_types:
+        reel_id: text
+        pair_id: text
+        side: text
+        side_label: text
+        jurisdiction_id: text
+        video_id: text
+        player: text
+        media_url: text
+        start_seconds: numeric(12, 3)
+        end_seconds: numeric(12, 3)
+        headline: text
+        body_name: text
+        meeting_date: date
+        outcome: text
+        vote_yes: integer
+        vote_no: integer
+        decided_date: date
+        topic_slug: text
+        speaker_adult_verified: boolean
+        safety_approved: boolean
 
 # Snapshots configuration
 snapshots:

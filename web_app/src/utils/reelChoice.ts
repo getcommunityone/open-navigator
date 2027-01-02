@@ -7,7 +7,7 @@ import { CLIP_DATE, type PickedReel, type Reel } from './reels'
 import { stateName } from './routeMeta'
 
 export interface ReelChoice {
-  kind: 'theme' | 'topic' | 'place' | 'state' | 'meeting' | 'q' | 'viral'
+  kind: 'theme' | 'topic' | 'place' | 'state' | 'meeting' | 'q' | 'viral' | 'side'
   value: string
   /** With a theme only: the one town its clips are from (#5710). */
   place?: string
@@ -28,7 +28,10 @@ const VALID: Record<ReelChoice['kind'], (v: string) => boolean> = {
   topic: (v) => /^[a-z0-9-]{1,120}$/.test(v),
   theme: (v) => v.length > 0 && v.length <= 120,
   viral: (v) => v === 'viral',
+  side: (v) => v === 'side',
 }
+/** Chosen by the kind of clip, written `?kinds=`. */
+const byKind = (kind: ReelChoice['kind']): kind is 'viral' | 'side' => kind === 'viral' || kind === 'side'
 const KINDS = Object.keys(VALID) as ReelChoice['kind'][]
 
 /**
@@ -39,10 +42,11 @@ const KINDS = Object.keys(VALID) as ReelChoice['kind'][]
 export function readChoice(params: URLSearchParams): ReelChoice | null {
   const [theme, place] = [params.get('theme')?.trim() ?? '', params.get('place')?.trim() ?? '']
   if (VALID.theme(theme) && VALID.place(place) && !params.has('q') && !params.has('meeting')) return { kind: 'theme', value: theme, place }
-  if (params.get('kinds')?.trim() === 'viral') return { kind: 'viral', value: 'viral' }
+  const clips = params.get('kinds')?.trim()
+  if (clips === 'viral' || clips === 'side') return { kind: clips, value: clips }
   for (const kind of KINDS) {
     if (kind === 'state' && params.has('city')) continue
-    if (kind === 'viral') continue
+    if (byKind(kind)) continue
     const value = params.get(kind)?.trim() ?? ''
     if (VALID[kind](value)) return { kind, value }
   }
@@ -53,16 +57,16 @@ export const choiceKey = ({ kind, value, place }: ReelChoice): string => `${kind
 
 /** The choice as the page's address has it. */
 export const choiceParams = ({ kind, value, place }: ReelChoice): URLSearchParams =>
-  kind === 'viral' ? new URLSearchParams({ kinds: 'viral' }) : new URLSearchParams({ [kind]: value, ...(place && { place }) })
+  byKind(kind) ? new URLSearchParams({ kinds: kind }) : new URLSearchParams({ [kind]: value, ...(place && { place }) })
 
 /** What the API is asked for. */
 export const choiceQuery = ({ kind, value, place }: ReelChoice): ReelQuery =>
-  kind === 'viral' ? { kinds: ['viral'] } : kind === 'meeting' ? { meeting: Number(value) } : { [kind]: value, ...(place && { place }) }
+  byKind(kind) ? { kinds: [kind] } : kind === 'meeting' ? { meeting: Number(value) } : { [kind]: value, ...(place && { place }) }
 
 export const clipCount = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'clip' : 'clips'}`
 export const playAllLabel = (n: number): string => `Play all ${n.toLocaleString('en-US')}`
 
-const KIND_LABEL: Record<ReelChoice['kind'], string> = { theme: 'Topic', topic: 'Topic', place: 'Place', state: 'State', meeting: 'Meeting', q: 'Search', viral: 'Clips' }
+const KIND_LABEL: Record<ReelChoice['kind'], string> = { theme: 'Topic', topic: 'Topic', place: 'Place', state: 'State', meeting: 'Meeting', q: 'Search', viral: 'Clips', side: 'Clips' }
 
 /** What the bar says is on. A topic, a place and a meeting are named by their own clips, so `name` is null until one is here. */
 export function choiceLabel({ kind, value, place }: ReelChoice, first: (Pick<Reel, 'place' | 'date'> & Partial<Pick<Reel, 'topics'>>) | undefined): { kind: string; name: string | null } {
@@ -74,6 +78,7 @@ export function choiceLabel({ kind, value, place }: ReelChoice, first: (Pick<Ree
     place: () => first?.place || null,
     meeting: () => [first?.place, formatDateOnly(first?.date, CLIP_DATE)].filter(Boolean).join(' · ') || null,
     viral: () => 'Viral clips',
+    side: () => 'Both sides',
   }[kind]()
   return { kind: KIND_LABEL[kind], name }
 }

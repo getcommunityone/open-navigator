@@ -17452,6 +17452,8 @@ export interface components {
         Moment: {
             /** Body Name */
             body_name?: string | null;
+            /** Decided Date */
+            decided_date?: string | null;
             /** Discussion End Seconds */
             discussion_end_seconds?: number | null;
             /** End Seconds */
@@ -17470,7 +17472,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "decision" | "topic" | "viral";
+            kind: "decision" | "topic" | "viral" | "side";
             /** Matched Phrases */
             matched_phrases?: string[];
             /** Matched Text */
@@ -17485,6 +17487,8 @@ export interface components {
             officials?: components["schemas"]["MapOfficial"][];
             /** Outcome */
             outcome?: string | null;
+            /** Pair Id */
+            pair_id?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
             /** Platform Meeting Id */
             platform_meeting_id?: string | null;
@@ -17496,6 +17500,10 @@ export interface components {
             player: "youtube" | "file" | "vimeo";
             /** Reel Id */
             reel_id: string;
+            /** Side */
+            side?: ("for" | "against") | null;
+            /** Side Label */
+            side_label?: string | null;
             /** Start Seconds */
             start_seconds: number;
             /** State */
@@ -21947,6 +21955,8 @@ export interface components {
         ReelClip: {
             /** Body Name */
             body_name?: string | null;
+            /** Decided Date */
+            decided_date?: string | null;
             /** Discussion End Seconds */
             discussion_end_seconds?: number | null;
             /** End Seconds */
@@ -21965,7 +21975,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "decision" | "topic" | "viral";
+            kind: "decision" | "topic" | "viral" | "side";
             /** Matched Phrases */
             matched_phrases?: string[];
             /** Matched Text */
@@ -21978,6 +21988,8 @@ export interface components {
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /** Pair Id */
+            pair_id?: string | null;
             /** Platform Meeting Id */
             platform_meeting_id?: string | null;
             /**
@@ -21988,6 +22000,10 @@ export interface components {
             player: "youtube" | "file" | "vimeo";
             /** Reel Id */
             reel_id: string;
+            /** Side */
+            side?: ("for" | "against") | null;
+            /** Side Label */
+            side_label?: string | null;
             /** Start Seconds */
             start_seconds: number;
             /** State */
@@ -22024,7 +22040,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Limit */
             limit: number;
             /** Matched Scope */
@@ -22060,7 +22076,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Level */
             level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
             /** Levels */
@@ -22100,10 +22116,11 @@ export interface components {
              * @default [
              *       "decision",
              *       "topic",
-             *       "viral"
+             *       "viral",
+             *       "side"
              *     ]
              */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Level */
             level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
             /**
@@ -22128,7 +22145,7 @@ export interface components {
             /** First Date */
             first_date?: string | null;
             /** Kinds */
-            kinds: ("decision" | "topic" | "viral")[];
+            kinds: ("decision" | "topic" | "viral" | "side")[];
             /** Latest Date */
             latest_date?: string | null;
             /** Meetings */
@@ -39246,7 +39263,7 @@ export interface operations {
     list_reels_api_reels_get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
@@ -39262,6 +39279,8 @@ export interface operations {
                 since?: string | null;
                 /** @description Optional viral discovery category slug (challenging_officials, development_projects, humor_unusual, taxes_spending_salaries, meeting_confrontations). */
                 viral_category?: string | null;
+                /** @description Optional pair_id: the two sides of one decision, with kinds=side. */
+                pair?: string | null;
                 /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body, state or topic names. */
                 q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
@@ -39306,7 +39325,7 @@ export interface operations {
     reels_meeting_api_reels_meetings__event_meeting_id__get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
             };
             header?: never;
@@ -39373,7 +39392,7 @@ export interface operations {
     reels_overview_api_reels_overview_get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
                 /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
                 place?: string[] | null;
@@ -39450,7 +39469,7 @@ export interface operations {
     reels_town_api_reels_towns__jurisdiction_id__get: {
         parameters: {
             query?: {
-                /** @description Which clips: a comma list of decision, topic, and viral. */
+                /** @description Which clips: a comma list of decision, topic, viral, and side. */
                 kinds?: string;
                 /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
                 since?: string | null;

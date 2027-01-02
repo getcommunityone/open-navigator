@@ -32,7 +32,7 @@ import { useGoneVideos, videosAhead, withoutGone } from '../components/reels/mis
 import { ReelSlide, type ReelMotion } from '../components/reels/ReelSwipe'
 import { pageScrolls } from '../components/reels/useCardSwipe'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
-import { useReels } from '../components/reels/useReels'
+import { clipsOf, useReels } from '../components/reels/useReels'
 import { useReelsOverview } from '../components/reels/map/useReelsOverview'
 import BlockLevels from '../components/reels/BlockLevels'
 import TownPills from '../components/reels/TownPills'
@@ -47,10 +47,10 @@ import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { BLOCK_HREF } from '../utils/feed'
-import { emptyReelsText, followStep, landingAt, myReelSources, levelButtons, nearBlockBanner, nextMeetingAt, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, previousMeetingAt, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, landingAt, myReelSources, levelButtons, nearBlockBanner, nextMeetingAt, otherSideOf, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, previousMeetingAt, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
 import { choiceKey, choiceLabel, choiceParams, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { clipsHeld, readMapTab, type MapTab } from '../utils/reelMap'
-import type { ReelLevel } from '../api/reels'
+import { fetchReels, type ReelLevel } from '../api/reels'
 
 const TopicMap = lazy(() => import('../components/reels/map/TopicMap'))
 
@@ -209,7 +209,16 @@ export default function ReelsPage() {
   // own clips of the meeting, so the words over it stay true.
   const walksMeeting = !nearBlock && !(followingTab && listedTopics > 0) && (!choice || choice.kind === 'place' || choice.kind === 'state' || choice.kind === 'meeting')
   const ofMeeting = clipsOfMeeting(shown, moments, reel?.meetingId, walksMeeting)
-  const nextHere = reel ? meetingStep(ofMeeting, reel, 1, skipped) : null
+  // One side of a decision is followed by the other (owner, 2027-01-01, #6095), then by another meeting.
+  const pairId = reel?.pairId ?? null
+  const pair = useQuery({
+    queryKey: ['reels', 'pair', pairId],
+    queryFn: () => fetchReels({ kinds: ['side'], pair: pairId! }),
+    enabled: pairId !== null,
+    staleTime: 10 * 60_000,
+  }).data
+  const otherSide = otherSideOf(reel, withoutGone(clipsOf(pair), gone), shown[at - 1], skipped)
+  const nextHere = otherSide ?? (reel && !pairId ? meetingStep(ofMeeting, reel, 1, skipped) : null)
   const previousHere = reel ? meetingStep(ofMeeting, reel, -1, skipped) : null
   // Where the reader was in each meeting they went up or down from, so coming back lands there.
   const [wasAt, setWasAt] = useState<Record<number, string>>({})
@@ -218,7 +227,7 @@ export default function ReelsPage() {
   const clipOfNextMeeting = shown[nextMeetingIndex >= 0 ? nextMeetingIndex : at + 1]
   const clipOfPreviousMeeting = previousMeetingIndex >= 0 ? shown[previousMeetingIndex] : undefined
   const nextClip = nextHere ?? clipOfNextMeeting
-  const upNext = reel && nextClip ? { reel: nextClip, inMeeting: nextHere !== null } : null
+  const upNext = reel && nextClip ? { reel: nextClip, inMeeting: nextHere !== null, otherSide: otherSide !== null } : null
   // The next clip can be further on than the ones looked at above, so it is looked at too (#5785).
   useGoneVideos(nextClip ? videosAhead([nextClip], 0) : [], (id) => setGone((ids) => (ids.includes(id) ? ids : [...ids, id])))
   const [motion, setMotion] = useState<ReelMotion>()
