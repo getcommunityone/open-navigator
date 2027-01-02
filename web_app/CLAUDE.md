@@ -11,6 +11,9 @@ asked for this many times: **never move sign-in down in a redesign**, and don't 
 Home (`/`) and Reels (`/reels`) open on **My block** for a signed-in reader with a neighborhood saved, and Home asks for one when none
 is. Don't change `showsBlock()`, `startsOnBlock()` or their tests without the owner's yes.
 
+Signed out there is **no My block anywhere** (owner, 2027-01-02, #6101): no tab on Home, no button in Reels, `/?scope=block` reads as
+`/`, and an area saved with the account is not read from the browser's history. `/near-home` stays open to everyone.
+
 ## The Phone Footer Stays Nearly Empty (MANDATORY, owner, 2027-01-01, #6028)
 On a phone (under 768 px) the site footer shows only Privacy Policy, Terms of Service, Corrections and the one nonprofit line. **Never
 show section links, social icons or any other link there, and never bring them back in a redesign**: the owner has asked for this

@@ -68,3 +68,15 @@ export async function fetchReels({
   })
   return data
 }
+
+/** One clip by its id (#5998). Null when we don't serve it, or the address holds no clip's id; a failed load throws. */
+export async function fetchReel(id: string): Promise<ReelClip | null> {
+  try {
+    const { data } = await api.get<ReelClip>(`/reels/${encodeURIComponent(id)}`)
+    return data
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status
+    if (status === 404 || status === 422) return null
+    throw error
+  }
+}

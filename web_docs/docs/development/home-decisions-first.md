@@ -58,6 +58,17 @@ regional or national ([#5633](https://github.com/getcommunityone/open-navigator/
 In `web_app/src/utils/feed.ts`, `homeState` gives the state for the quotes and `talkingAbout` the place for the count of
 speakers. On National, and with no town, both give the whole country.
 
+## My block is for signed-in readers only: 2 January 2027 (#6101)
+
+The owner: "when I sign out I should not see My block". This ends the signed-out tab of
+[#5960](https://github.com/getcommunityone/open-navigator/issues/5960). Don't bring it back without the owner's word.
+
+- Signed out, Home has no **My block** tab, and a reader with a town sees that town's list with no tabs over it.
+- `/?scope=block` shows a signed-out reader the same page as `/` (`withoutBlock` in `web_app/src/utils/feed.ts`), so signing out
+  on My block leaves it at once.
+- Reels follows the same rule ([My block in Reels](./reels-design.md#my-block)).
+- `/near-home` still gives a one-time look to a reader who goes there, signed in or not.
+
 ## My block opens first: 1 January 2027 (#6054)
 
 The owner: "this should be default tab when logged in but it is really slow". For a signed-in reader with a town and a saved
@@ -77,8 +88,8 @@ neighborhood, Home's plain address (`/`) opens on **My block**. Their towns' lis
 
 ## My block: 31 December 2026 (#5624)
 
-A reader with a town has a **My block** tab beside it (`/?scope=block`,
-[#5624](https://github.com/getcommunityone/open-navigator/issues/5624)), signed in or not. Signed in, it lists the newest decisions on record around the
+A signed-in reader with a town has a **My block** tab beside it (`/?scope=block`,
+[#5624](https://github.com/getcommunityone/open-navigator/issues/5624)). It lists the newest decisions on record around the
 neighborhood saved with their account, and says how far that reaches ("within a mile of the middle of your neighborhood").
 
 - The saved neighborhood is read from the account (`GET /api/me/neighborhood`). It is never in the address, browser storage or a
@@ -86,10 +97,7 @@ neighborhood saved with their account, and says how far that reaches ("within a 
 - With none saved, it offers to choose one, and says what is kept first. With no decisions there, it says so and links to the
   town's. It never fills in with another place's.
 - **Watch Reels near you** opens the same neighborhood in [Reels](./reels-design.md#my-block).
-- Signed out ([#5960](https://github.com/getcommunityone/open-navigator/issues/5960)), it opens `/near-home` for a one-time look.
-  It says what each way gives: a ZIP code lists places, and the device's location also lists decisions within a mile and can be
-  kept by signing in. Before #5960 there was no tab signed
-  out, so a reader on a phone never learned it exists.
+- Signed out, there is no My block ([#6101](https://github.com/getcommunityone/open-navigator/issues/6101)).
 
 ## Fewer filters, no dead end: 30 December 2026 (#5798)
 

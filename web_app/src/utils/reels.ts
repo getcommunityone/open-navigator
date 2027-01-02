@@ -395,25 +395,31 @@ export interface NearBlockFilter {
   placeName?: string
   /** The area the reader picked; left out, the narrowest with a clip. */
   level?: ReelLevel
+  /** The neighborhood kept with the reader's account, not a one-time look: it goes when they sign out (#6101). */
+  saved?: true
 }
 
 const LEVELS: readonly string[] = ['block', 'block_group', 'tract', 'zip', 'place'] satisfies ReelLevel[]
 const BLOCK_RE = /^\d{15}$/
 const BLOCK_GROUP_RE = /^\d{12}$/
 
-/** Extract a valid near-block filter from React Router location state, or null. */
-export function parseNearBlockState(state: unknown): NearBlockFilter | null {
+/**
+ * Extract a valid near-block filter from React Router location state, or null. The history step outlives a sign-out, so signed
+ * out the account's own neighborhood is not read from it (#6101).
+ */
+export function parseNearBlockState(state: unknown, signedIn: boolean): NearBlockFilter | null {
   if (!state || typeof state !== 'object' || !('nearBlock' in state)) return null
   const raw = (state as { nearBlock?: unknown }).nearBlock
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
+  if (r.saved === true && !signedIn) return null
   const block = typeof r.block === 'string' && BLOCK_RE.test(r.block) ? r.block : undefined
   const blockGroup = !block && typeof r.blockGroup === 'string' && BLOCK_GROUP_RE.test(r.blockGroup) ? r.blockGroup : undefined
   if (!block && !blockGroup) return null
   const place = typeof r.place === 'string' && r.place.trim() ? r.place.trim() : undefined
   const placeName = typeof r.placeName === 'string' && r.placeName.trim() ? r.placeName.trim() : undefined
   const level = typeof r.level === 'string' && LEVELS.includes(r.level) ? (r.level as ReelLevel) : undefined
-  return { block, blockGroup, place, placeName, ...(level && { level }) }
+  return { block, blockGroup, place, placeName, ...(level && { level }), ...(r.saved === true && { saved: true as const }) }
 }
 
 /** The address of the reader's own towns and topics. Signed in, the plain `/reels` can be My block's (#6103). */
@@ -429,7 +435,7 @@ export const startsOnBlock = (o: { signedIn: boolean; choice: boolean; tab: stri
 export function savedNearBlock(saved: { following: boolean; block_group_geoid?: string | null; near?: { governing?: { jurisdiction_id?: string | null; name?: string | null } | null } | null } | undefined): NearBlockFilter | null {
   if (!saved?.following || !saved.block_group_geoid) return null
   const town = saved.near?.governing
-  return { blockGroup: saved.block_group_geoid, place: town?.jurisdiction_id ?? undefined, placeName: town?.name ?? undefined }
+  return { blockGroup: saved.block_group_geoid, place: town?.jurisdiction_id ?? undefined, placeName: town?.name ?? undefined, saved: true }
 }
 
 export interface LevelButton extends ReelLevelTotal {

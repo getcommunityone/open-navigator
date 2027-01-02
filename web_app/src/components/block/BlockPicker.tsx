@@ -1,6 +1,6 @@
 // Find your Census block on a map (#4216, #6098), drawn like our other shape maps: the ZIP code as a few named areas, then the
 // blocks of the one pressed, each named by its streets. Streets and buildings show only from there. For a reader whose device
-// can't or won't say where it is. No street address is asked for.
+// can’t or won’t say where it is, and who would rather not type an address (#6107).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { GeoJSON, MapContainer, useMap } from 'react-leaflet'

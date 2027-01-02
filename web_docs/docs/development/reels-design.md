@@ -86,6 +86,7 @@ Open Publica MP4 recordings on archive.org, and video files on a city's own meet
 | dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`, with `player` (`youtube` or `file`) and `media_url`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `reel_topic` | The topics of every clip, one row per clip and topic. Foreign keys to `reel` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
+| API | `GET /api/reels/{reel_id}` | One clip, as the list has it: what an address with `?reel=` names. A clip we don't serve is a 404 |
 
 `decision_clip` keeps the decision's own words (`headline`, `outcome`) and its counted vote (`vote_yes`, `vote_no`, empty when
 the record gives no count). A clip's own minute runs from `clip_start_seconds` to `clip_end_seconds`.
@@ -120,6 +121,11 @@ words `/decisions/:id` shows, after the name and address filter; it is null when
 stays ([#5590](https://github.com/getcommunityone/open-navigator/issues/5590)). The answer also gives `total` and repeats
 every filter, so a label on the page can match it. With `q`, an item also has `matched_text`: the headline or the decision's
 sentence with `<mark>` around the words, or null when only the place, the body or the state has them.
+
+`/reels?reel=<id>` opens on that clip, whatever list follows it ([#5998](https://github.com/getcommunityone/open-navigator/issues/5998)).
+When the list's first page doesn't have it, the page asks `GET /api/reels/{reel_id}`, and no other clip plays until the answer
+is in. A clip we no longer serve, or one that didn't load, is said in one line over the first clip of the list. With a choice
+in the address (`?theme=`, `?place=` and so on) the list keeps to that choice.
 
 With no filter, every decision comes before the topic clips (#5761), so Reels opens on something a town decided. Within each, the
 order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
@@ -436,9 +442,9 @@ next reel", "i dont like waiting 3 seconds".)
 In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
 or, in a list narrowed by topic or date, opens the page of its newest recording.
 
-**"My block"** is on Reels for every reader, signed in or not, with or without a town
-([#5960](https://github.com/getcommunityone/open-navigator/issues/5960); owner, 31 December 2026). With a saved neighborhood it
-shows the clips there. Signed out, it opens the one-time look at `/near-home`, by location or ZIP code; block clips need the
+**"My block"** is on Reels for a signed-in reader, with or without a town, and never for a signed-out one
+([#6101](https://github.com/getcommunityone/open-navigator/issues/6101); owner, 2 January 2027). With a saved neighborhood it
+shows the clips there. Anyone can take a one-time look at `/near-home`, by location or ZIP code; block clips need the
 location, which a browser gives only to an https page or `localhost`.
 
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
@@ -658,6 +664,8 @@ owner, 29 December 2026). It lists the clips of `POST /api/reels/near` around th
   neighborhood is kept, never an address.
 - The neighborhood goes to the list in the browser's history step and the request's body: never in the address, storage, a log or
   our analytics.
+- Signing out ends it at once. The browser's history step marks the account's neighborhood (`saved`), and it is not read signed
+  out (#6101). An area from a one-time look at `/near-home` stays.
 - A town with no clips has no pills. The page says so and plays everyone's clips.
 
 ### Whose clips

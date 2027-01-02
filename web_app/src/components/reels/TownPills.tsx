@@ -12,7 +12,7 @@ export default function TownPills({ places, picked, onPick, block, topics = fals
   /** The id of the one chosen; null for all of them; undefined when the clips are of none of them. */
   picked: string | null | undefined
   onPick: (id: string | null) => void
-  /** Signed in: the clips around the reader's own home, first in the row (#5624). */
+  /** Signed in only (#6101): the clips around the reader's own home, first in the row (#5624). */
   block?: { on: boolean; onPick: () => void }
   /** The whole list holds followed topics too: with one town, it still needs its own pill. */
   topics?: boolean

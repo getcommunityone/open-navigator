@@ -5297,6 +5297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/near-home/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Block
+         * @description The Census block of an address, or the blocks that meet at an intersection. What the reader typed is not kept.
+         */
+        post: operations["find_block_api_near_home_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/news": {
         parameters: {
             query?: never;
@@ -6620,6 +6640,26 @@ export interface paths {
          *     when it has no clip of the kinds and dates asked.
          */
         get: operations["reels_town_api_reels_towns__jurisdiction_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels/{reel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reel
+         * @description One clip by its id, as the list serves it, for an address that names it (#5998).
+         */
+        get: operations["get_reel_api_reels__reel_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14051,6 +14091,14 @@ export interface components {
             /** Share Pct */
             share_pct?: number | null;
         };
+        /** FindRequest */
+        FindRequest: {
+            /**
+             * Place
+             * @description A U.S. street address, or two streets that meet ("Main St and 2nd Ave, Springfield IL"). Looked up once and not kept.
+             */
+            place: string;
+        };
         /** FlowLens */
         FlowLens: {
             /** Accent */
@@ -14244,6 +14292,71 @@ export interface components {
             following_tags: number;
             /** Following Users */
             following_users: number;
+        };
+        /** FoundBlock */
+        FoundBlock: {
+            /**
+             * Geoid
+             * @description The 15-digit 2020 Census block.
+             */
+            geoid: string;
+            /**
+             * Latitude
+             * @description The Census Bureau's own point inside the block, never the address.
+             */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Name
+             * @description Its name by its streets, to stand after "in". Null when they don't say where it is.
+             */
+            name?: string | null;
+            /**
+             * Outline
+             * @description Its outer rings, as longitude and latitude.
+             * @default []
+             */
+            outline: [
+                number,
+                number
+            ][][];
+            /**
+             * Side
+             * @description Its side of the corner ("northeast"). Null for an address.
+             */
+            side?: string | null;
+        };
+        /** FoundPlace */
+        FoundPlace: {
+            /**
+             * Blocks
+             * @description One block for an address, or the blocks that meet at a corner, from the north round.
+             * @default []
+             */
+            blocks: components["schemas"]["FoundBlock"][];
+            /**
+             * Corner
+             * @description Where the two streets meet, as longitude and latitude. Null for an address.
+             */
+            corner?: [
+                number,
+                number
+            ] | null;
+            /** Kind */
+            kind?: ("address" | "corner") | null;
+            /**
+             * Label
+             * @description The address or corner as the Census Bureau matched it.
+             */
+            label?: string | null;
+            /** Matched */
+            matched: boolean;
+            /**
+             * Streets
+             * @default []
+             */
+            streets: components["schemas"]["NamedStreet"][];
         };
         /** FrameBreakdownOut */
         FrameBreakdownOut: {
@@ -17971,6 +18084,19 @@ export interface components {
              * Name
              * @description Its name by its streets, to stand after "in".
              */
+            name: string;
+        };
+        /** NamedStreet */
+        NamedStreet: {
+            /**
+             * Lines
+             * @description Its pieces near the blocks, as longitude and latitude.
+             */
+            lines: [
+                number,
+                number
+            ][][];
+            /** Name */
             name: string;
         };
         /** NationalCell */
@@ -37326,6 +37452,39 @@ export interface operations {
             };
         };
     };
+    find_block_api_near_home_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundPlace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     news_api_news_get: {
         parameters: {
             query?: {
@@ -39613,6 +39772,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TownMap"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reel_api_reels__reel_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A clip's reel_id. */
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelClip"];
+                };
+            };
+            /** @description We don't serve this clip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -1,8 +1,8 @@
 // The Reels page's clips (`GET /api/reels`, #5432, #5580): the main feed, a page at a time, a Census block/neighborhood feed
 // with fallback, the reader's own list (their places, then their topics, #5775), or the list they chose (#5589).
 import { useState } from 'react'
-import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
-import { fetchReels, fetchReelsNear, type ReelLevel, type ReelLevelTotal, type ReelList } from '../../api/reels'
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
+import { fetchReel, fetchReels, fetchReelsNear, type ReelLevel, type ReelLevelTotal, type ReelList } from '../../api/reels'
 import type { FollowItem } from '../../lib/follows'
 import { choiceQuery, type ReelChoice } from '../../utils/reelChoice'
 import { interleave, nextOffset, reelFromClip, type NearBlockFilter, type Reel } from '../../utils/reels'
@@ -67,6 +67,29 @@ export function followQuery({ target_type, target_id }: ReelSource, offset = 0) 
     },
     staleTime: STALE,
     retry: 1,
+  }
+}
+
+/** The clip an address names (`?reel=`), for when the list doesn't have it (#5998). Null when it isn't one we can play. */
+export function linkedQuery(id: string) {
+  return {
+    queryKey: ['reels', 'clip', id],
+    queryFn: async (): Promise<Reel | null> => {
+      const clip = await fetchReel(id)
+      return clip && reelFromClip(clip)
+    },
+    staleTime: STALE,
+    retry: 1,
+  }
+}
+
+/** `id` null: nothing is asked. `lost`: why there is no clip, once we know: it is not served, or it didn't load. */
+export function useLinkedReel(id: string | null) {
+  const q = useQuery({ ...linkedQuery(id ?? ''), enabled: id !== null })
+  return {
+    reel: id === null ? null : (q.data ?? null),
+    pending: id !== null && q.isPending,
+    lost: id === null || q.isPending || q.data ? null : q.isError ? ('failed' as const) : ('gone' as const),
   }
 }
 
