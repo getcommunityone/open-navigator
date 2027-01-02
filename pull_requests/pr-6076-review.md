@@ -3,9 +3,9 @@ pr: 6076
 branch: feat/6071-topic-page-decisions
 title: "feat(topics): topic pages list every decision on the topic (#6071)"
 author: jcbowyer
-reviewed_at: 2027-01-01
+reviewed_at: 2027-01-02
 reviewer: github-actions
-head_sha: 532b9561e742f644fe6c799f1d5f5ff6ab4b40e0
+head_sha: 2c1b630b98ece6ea2a75d39552bfe0e3a3f9f832
 verdict: approve
 ---
 
@@ -27,6 +27,9 @@ Automated review (#648) for PR #6076 on `feat/6071-topic-page-decisions`. Heuris
 - `dbt_project/models/marts/topic_decision.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `packages/mcp-server/src/navigator_mcp/help.py`
+- `pull_requests/assets/6076/after-phone.png`
+- `pull_requests/assets/6076/before-after-desktop.png`
+- `pull_requests/pr-6076-review.md`
 - `tests/test_api_topic_said.py`
 - `web_app/src/api/topics.ts`
 - `web_app/src/components/explorer/MeetingsBehindMap.test.tsx`
@@ -36,12 +39,13 @@ Automated review (#648) for PR #6076 on `feat/6071-topic-page-decisions`. Heuris
 - `web_app/src/lib/api.types.ts`
 - `web_app/src/pages/TopicStory.tsx`
 - `web_app/src/utils/screenBoxes.ts`
+- `web_docs/docs/development/data-contracts.md`
 - `web_docs/docs/development/shared-topic-tables.md`
 - `web_docs/docs/guides/data-stories.md`
 
 ## CI Status
 
-See the PR checks on `532b9561e742`.
+See the PR checks on `2c1b630b98ec`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
