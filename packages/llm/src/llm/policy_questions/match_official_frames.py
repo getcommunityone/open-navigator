@@ -432,12 +432,52 @@ _LOAD_REASONS_SQL = """
 """
 
 
-def load_from_db(conn, *, limit: int = 0) -> tuple[list[OfficialTurn], list[ReasonDef]]:
+def build_load_turns_sql(
+    *,
+    limit: int = 0,
+    min_words: int = DEFAULT_MIN_WORDS,
+    skip_matched_videos: bool = False,
+) -> tuple[str, tuple[Any, ...]]:
+    """Build the SQL query and params for loading eligible official turns."""
+    sql = _LOAD_TURNS_SQL
+    params: list[Any] = []
+    if min_words > 0:
+        sql += " AND array_length(regexp_split_to_array(btrim(t.turn_text), '\\s+'), 1) >= %s\n"
+        params.append(int(min_words))
+    if skip_matched_videos:
+        sql += (
+            f" AND NOT EXISTS (SELECT 1 FROM {BRONZE_TABLE} bm"
+            " WHERE bm.video_id = t.video_id)\n"
+        )
+    if limit > 0:
+        sql += f" LIMIT {int(limit)}"
+    return sql, tuple(params)
+
+
+def _table_exists(conn, qualified_name: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass(%s) IS NOT NULL", (qualified_name,))
+        row = cur.fetchone()
+    return bool(row and row[0])
+
+
+def load_from_db(
+    conn,
+    *,
+    limit: int = 0,
+    min_words: int = DEFAULT_MIN_WORDS,
+    skip_matched_videos: bool = False,
+) -> tuple[list[OfficialTurn], list[ReasonDef]]:
+    skip = skip_matched_videos and _table_exists(conn, BRONZE_TABLE)
     with conn.cursor() as cur:
         cur.execute(_LOAD_REASONS_SQL)
         reasons = [ReasonDef(*row) for row in cur.fetchall()]
-        sql = _LOAD_TURNS_SQL + (f" LIMIT {int(limit)}" if limit > 0 else "")
-        cur.execute(sql)
+        sql, params = build_load_turns_sql(
+            limit=limit,
+            min_words=min_words,
+            skip_matched_videos=skip,
+        )
+        cur.execute(sql, params)
         turns = [
             OfficialTurn(
                 video_id=r[0],
@@ -487,8 +527,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--min-words", type=int, default=DEFAULT_MIN_WORDS)
     ap.add_argument("--top-k", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0, help="Cap official turns loaded (0 = all).")
+    ap.add_argument(
+        "--incremental",
+        action="store_true",
+        help="Skip video_ids that already have rows in bronze.bronze_official_turn_reason_match.",
+    )
+    ap.add_argument(
+        "--chunk-videos",
+        type=int,
+        default=0,
+        help="Embed and upsert in chunks of N videos (0 = all loaded turns at once).",
+    )
     ap.add_argument("--database-url", default=None)
     args = ap.parse_args(argv)
+    if args.chunk_videos < 0:
+        ap.error("--chunk-videos must be >= 0")
 
     if args.eval_check_set:
         report = evaluate_against_check_set(
@@ -498,36 +551,84 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.info("Check-set evaluation: {}", report)
         return 0
 
-    conn = db.connect(args.database_url)
+    read_conn = db.connect(args.database_url)
     try:
-        turns, reasons = load_from_db(conn, limit=args.limit)
-        # The matching takes over an hour. An open transaction would hold topic_question for all of it, and a rebuild of that
-        # table, with every read behind it, would wait (#6064).
-        conn.commit()
-        logger.info("Loaded {:,} official turns and {:,} active reasons", len(turns), len(reasons))
+        turns, reasons = load_from_db(
+            read_conn,
+            limit=args.limit,
+            min_words=args.min_words,
+            skip_matched_videos=args.incremental,
+        )
+    finally:
+        read_conn.close()
+    logger.info(
+        "Loaded {:,} official turns and {:,} active reasons (min_words={}, incremental={})",
+        len(turns),
+        len(reasons),
+        args.min_words,
+        args.incremental,
+    )
+    if not turns or not reasons:
+        logger.info("Nothing to match.")
+        return 0
+
+    def _chunk_turns_by_video(all_turns: Sequence[OfficialTurn], chunk_size: int) -> list[list[OfficialTurn]]:
+        if chunk_size <= 0:
+            return [list(all_turns)]
+        by_video: dict[str, list[OfficialTurn]] = {}
+        for t in all_turns:
+            by_video.setdefault(t.video_id, []).append(t)
+        vids = list(by_video.keys())
+        return [
+            [t for vid in vids[i : i + chunk_size] for t in by_video[vid]]
+            for i in range(0, len(vids), chunk_size)
+        ]
+
+    chunks = _chunk_turns_by_video(turns, args.chunk_videos)
+    total_matches = 0
+    total_written = 0
+    for idx, chunk in enumerate(chunks, 1):
         matches = match_turns_to_reasons(
-            turns,
+            chunk,
             reasons,
             min_score=args.min_score,
             min_margin=args.min_margin,
             min_words=args.min_words,
             top_k=args.top_k,
         )
+        total_matches += len(matches)
+        chunk_vids = len({t.video_id for t in chunk})
         logger.info(
-            "Matched {:,} official turn->reason links (score>={}, margin>={}, model={})",
+            "Chunk {}/{}: matched {:,} links across {:,} videos / {:,} turns (score>={}, margin>={}, model={})",
+            idx,
+            len(chunks),
             len(matches),
+            chunk_vids,
+            len(chunk),
             args.min_score,
             args.min_margin,
             encoder.model_name(),
         )
         if args.dry_run:
-            logger.info("Dry run: nothing written.")
-            return 0
-        written = write_matches(conn, matches)
-        logger.success("Upserted {:,} rows into {}", written, BRONZE_TABLE)
-        return 0
-    finally:
-        conn.close()
+            continue
+        write_conn = db.connect(args.database_url)
+        try:
+            written = write_matches(write_conn, matches)
+            total_written += written
+            logger.success("Chunk {}/{}: upserted {:,} rows into {}", idx, len(chunks), written, BRONZE_TABLE)
+        finally:
+            write_conn.close()
+    if args.dry_run:
+        logger.info("Dry run: {:,} matches found; nothing written.", total_matches)
+    else:
+        logger.success(
+            "Finished {:,} chunk(s): matched {:,} links, upserted {:,} rows into {}",
+            len(chunks),
+            total_matches,
+            total_written,
+            BRONZE_TABLE,
+        )
+    return 0
 
 
 if __name__ == "__main__":

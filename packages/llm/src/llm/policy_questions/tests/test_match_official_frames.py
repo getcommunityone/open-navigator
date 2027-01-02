@@ -5,7 +5,10 @@ Uses deterministic synthetic embeddings so tests run fast with zero network or p
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
+import pytest
 from llm.policy_questions import match_official_frames as mof
 
 
@@ -186,6 +189,108 @@ def test_load_turns_sql_uses_bronze_meeting_pass2_latest() -> None:
     assert "bronze_meeting_pass2_report" not in mof._LOAD_TURNS_SQL
     assert "DISTINCT ON (video_id)" in mof._LOAD_TURNS_SQL
 
+    sql, params = mof.build_load_turns_sql(limit=50, min_words=12, skip_matched_videos=True)
+    assert "regexp_split_to_array" in sql and params == (12,)
+    assert "NOT EXISTS" in sql and mof.BRONZE_TABLE in sql
+    assert sql.endswith("LIMIT 50")
+
+
+def test_chunk_videos_closes_connections_and_preserves_matches(monkeypatch) -> None:
+    """#6116: --chunk-videos closes read conn before encoding and writes each video chunk separately."""
+
+    class _FakeConn:
+        def __init__(self, idx: int) -> None:
+            self.idx = idx
+            self.closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    conns: list[_FakeConn] = []
+    events: list[str] = []
+    written_chunks: list[list[str]] = []
+
+    def fake_connect(_url):
+        c = _FakeConn(len(conns))
+        conns.append(c)
+        events.append(f"connect:{c.idx}")
+        return c
+
+    turns = [
+        mof.OfficialTurn("v1", "t1", "T1", "S1", "Mayor Smith", "official", 10, "a " * 15, frozenset({"lpr.q"})),
+        mof.OfficialTurn("v2", "t2", "T2", "S1", "Mayor Jones", "official", 20, "b " * 15, frozenset({"lpr.q"})),
+        mof.OfficialTurn("v3", "t3", "T3", "S1", "Mayor Lee", "official", 30, "c " * 15, frozenset({"lpr.q"})),
+    ]
+
+    def fake_load(conn, **kwargs):
+        assert conn is conns[0] and not conn.closed
+        assert kwargs["skip_matched_videos"] is True
+        events.append("load")
+        return turns, _reasons()
+
+    def fake_match(chunk, *_a, **_k):
+        assert conns[0].closed is True
+        vids = sorted({t.video_id for t in chunk})
+        events.append(f"match:{','.join(vids)}")
+        return [{"video_id": v} for v in vids]
+
+    def fake_write(conn, matches):
+        assert conn is not conns[0] and not conn.closed
+        vids = [m["video_id"] for m in matches]
+        written_chunks.append(vids)
+        events.append(f"write:{','.join(vids)}")
+        return len(matches)
+
+    monkeypatch.setattr(mof.db, "connect", fake_connect)
+    monkeypatch.setattr(mof, "load_from_db", fake_load)
+    monkeypatch.setattr(mof, "match_turns_to_reasons", fake_match)
+    monkeypatch.setattr(mof, "write_matches", fake_write)
+
+    rc = mof.main(["--incremental", "--chunk-videos", "2"])
+    assert rc == 0
+    assert written_chunks == [["v1", "v2"], ["v3"]]
+    assert all(c.closed for c in conns)
+    assert events == [
+        "connect:0",
+        "load",
+        "match:v1,v2",
+        "connect:1",
+        "write:v1,v2",
+        "match:v3",
+        "connect:2",
+        "write:v3",
+    ]
+
+
+def test_encode_transformer_length_sorting_restores_original_order(monkeypatch) -> None:
+    """#6116: sorting by text length for faster batching restores original row positions identically."""
+    import sys
+
+    torch = pytest.importorskip("torch")
+    from llm.policy_questions import encoder as enc_mod
+
+    class _FakeTok:
+        def __call__(self, batch, padding, truncation, max_length, return_tensors):
+            # Encode each item's exact marker value (its original text length) into input_ids.
+            ids = torch.tensor([[len(s)] for s in batch], dtype=torch.float32)
+            mask = torch.ones((len(batch), 1), dtype=torch.long)
+            return {"input_ids": ids, "attention_mask": mask}
+
+    class _FakeModel:
+        def __call__(self, input_ids, attention_mask):
+            vec = torch.stack([input_ids[:, 0], torch.ones_like(input_ids[:, 0])], dim=1).unsqueeze(1)
+            return SimpleNamespace(last_hidden_state=vec)
+
+    monkeypatch.setitem(sys.modules, "transformers", SimpleNamespace())
+    monkeypatch.setattr(enc_mod, "_tok", _FakeTok())
+    monkeypatch.setattr(enc_mod, "_model", _FakeModel())
+
+    texts = ["a" * 50, "b" * 5, "c" * 20, "d" * 10]
+    out = enc_mod._encode_transformer(texts, batch_size=2)
+    assert out.shape == (4, 2)
+    # Unit-normalized [len, 1] has strictly increasing x/y ratios matching [50, 5, 20, 10].
+    assert out[0, 0] > out[2, 0] > out[3, 0] > out[1, 0]
+
 
 def test_the_transaction_ends_before_the_long_matching_starts(monkeypatch) -> None:
     """An open one blocks a rebuild of topic_question, and the site's reads behind it (#6064)."""
@@ -199,8 +304,9 @@ def test_the_transaction_ends_before_the_long_matching_starts(monkeypatch) -> No
             order.append("close")
 
     monkeypatch.setattr(mof.db, "connect", lambda _url: Conn())
-    monkeypatch.setattr(mof, "load_from_db", lambda _conn, *, limit: order.append("load") or ([], []))
+    sample_turn = mof.OfficialTurn("v1", "t1", "T1", "S1", "Mayor Smith", "official", 10, "a " * 15, frozenset({"lpr.q"}))
+    monkeypatch.setattr(mof, "load_from_db", lambda _conn, **_kw: order.append("load") or ([sample_turn], _reasons()))
     monkeypatch.setattr(mof, "match_turns_to_reasons", lambda *_a, **_k: order.append("match") or [])
     monkeypatch.setattr(mof, "write_matches", lambda _conn, _rows: order.append("write") or 0)
     assert mof.main([]) == 0
-    assert order == ["load", "commit", "match", "write", "close"]
+    assert order == ["load", "close", "match", "write", "close"]
