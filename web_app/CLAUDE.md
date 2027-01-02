@@ -2,6 +2,11 @@
 
 Loaded when working under `web_app/`. Moved from the root `CLAUDE.md`; the root rules still apply.
 
+## Google Sign-In Is First in the Account Menu (MANDATORY, owner, 2027-01-02, #6100)
+Signed out, the first thing in the account menu (`web_app/src/components/AccountMenu.tsx`) is **Continue with Google**. The menu fits
+without a scroll bar and never repeats a link the header or the phone's bar has (Home, Reels, My Town, Maps, Search). The owner has
+asked for this many times: **never move sign-in down in a redesign**, and don't change `AccountMenu.test.tsx` without the owner's yes.
+
 ## The Phone Footer Stays Nearly Empty (MANDATORY, owner, 2027-01-01, #6028)
 On a phone (under 768 px) the site footer shows only Privacy Policy, Terms of Service, Corrections and the one nonprofit line. **Never
 show section links, social icons or any other link there, and never bring them back in a redesign**: the owner has asked for this
