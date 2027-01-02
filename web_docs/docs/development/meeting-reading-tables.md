@@ -342,6 +342,16 @@ Alabama allowlist; the strings live only in the test), `assert_meeting_reading_t
 `assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
 column in gold or public).
 
+Since #6078, `meeting_reading_turn` is incremental (`merge` on `(video_id, turn_id)`), driven by a clock-free MD5 input
+fingerprint in `int_meeting_reading_turn_input` and `gold.meeting_reading_turn_scan` (mirroring
+`meeting_passage_speaker`). The fingerprint hashes report version/flags, turn text/names/labels, `meeting_reading`
+metadata, `int_meeting_turn_gave_address`, `int_meeting_reading_turn_phrase`, `int_meeting_reading_heard_name`, current
+`person_government` roster names, and state government allowlist names. Before inserting changed rows, a pre-hook
+deletes stale/changed recordings (including re-reads that now yield 0 served turns) after removing their referencing
+rows in `meeting_reading_mention` and `meeting_speaker_capacity` so inbound foreign keys remain valid. Rebuild those
+child models after changing `meeting_reading_turn`. To force a full re-redaction after macro/filter changes, bump the
+version literal in `int_meeting_reading_turn_input` or pass `--vars '{full_run: true}'`.
+
 ## One speaker label per person across slices (#3396)
 
 Pass 1 transcribes a meeting in 30-minute slices, and each slice labels its own speakers (`s1:S1`, `s3:S3`). The same
