@@ -65,6 +65,10 @@ neighborhood, Home's plain address (`/`) opens on **My block**. Their towns' lis
 `/?scope=towns`, and its filters stay there.
 
 - With no neighborhood saved, or when it can't be read, Home opens on the towns' list, with My block beside it.
+- With none saved, a signed-in reader is asked for it over that list: "Set up My block", with one button to `/near-home`
+  ([#6103](https://github.com/getcommunityone/open-navigator/issues/6103)). There, **Save as My block** is right under the answer.
+- **Reels does the same** (owner, 2 January 2027: "my block is supposed to be the default location when signed in"). See
+  [Clips near the reader](./reels-design.md#clips-near-the-reader).
 - Picking a town in the header while Home is open shows that town's list.
 - A place, National, a topic or a filter in the address still wins.
 - "What is around your block" is drawn as soon as the saved area is known. The decisions come in under it. Before, both waited
