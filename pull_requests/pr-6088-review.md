@@ -4,49 +4,39 @@ branch: fix/6085-leader-question-argument-jname
 title: "fix(dbt): select j.name as jurisdiction_name in leader_question_argument"
 author: jcbowyer
 reviewed_at: 2027-01-02
-reviewer: github-actions
-head_sha: 4a1e42437ed505bf72d4a560b664462749ef286b
-verdict: approve
+reviewer: research-subagent
+head_sha: 4a1e42437
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(dbt): select j.name as jurisdiction_name in leader_question_argument
+# PR Review: fix(dbt): select j.name as jurisdiction_name in leader_question_argument (#6085)
 
 ## Summary
+1-line fix in `dbt_project/models/marts/leader_question_argument.sql:74` changing `j.jurisdiction_name,` to `j.name as jurisdiction_name,` so it matches `gold.jurisdictions.name` and existing marts conventions (`data_center_agenda_item`, `data_center_meeting_mention`, `recent_transcribed_meeting`, `segmented_meeting`).
 
-Automated review (#648) for PR #6088 on `fix/6085-leader-question-argument-jname`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `dbt_project/models/marts/leader_question_argument.sql`
-
-## CI Status
-
-See the PR checks on `4a1e42437ed5`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+- Secrets: clean
+- Fabricated data: clean
+- Personal data / Privacy & data ethics: clean
+- Nonprofit and neutral: clean
+- Content safety: clean
+- Destructive / bulky data changes: clean
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
+None.
 
-None from automated heuristics.
+### 🔵 Nits
+- `_schema_leader_question_argument.yml:56` describes `jurisdiction_name` as display name while `j.name` is the Census name; consistent with other marts models using `j.name as jurisdiction_name`.
+- Pre-existing: exposes `state_code` without `state`.
 
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Verification
+- `python -m models.odcs --check --dbt-dir /home/developer/projects/on-6085/dbt_project` — 262 contracts valid.
+- `pytest tests/test_brand_name.py -q` — 9 passed.
+- Output column and ODCS contract unchanged (`jurisdiction_name::text`).
 
 ## Verdict
-
-**approve**
+`approve-with-nits` — safe to merge once required CI checks are green.
