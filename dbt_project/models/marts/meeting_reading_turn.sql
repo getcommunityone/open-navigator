@@ -1,3 +1,9 @@
+{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
+{{ config(
+    pre_hook=[
+        "{% if is_incremental() and not var('full_run', false) %}delete from {{ this }} as t where not exists (select 1 from {{ ref('stg_meeting_pass2') }} as l where l.is_latest_passed and l.video_id = t.video_id and l.prompt_version = t.prompt_version and l.transcript_id = t.transcript_id){% endif %}"
+    ]
+) }}
 /*
     public.meeting_reading_turn — the speaker-turn transcript of a meeting Claude Pass 2 read, for the meeting page
     (#3090 part 2, data #3076, privacy #3085). Grain: one row per (video_id, turn_id), from the transcript the meeting's
@@ -40,10 +46,49 @@
     FK : (video_id, prompt_version) -> meeting_reading (its primary key is the pair); jurisdiction_id -> jurisdictions
 */
 
-with latest as (
+with
+{% if not full_scan %}
+existing_videos as (
+    select
+        video_id,
+        max(loaded_at) as max_loaded_at,
+        min(jurisdiction_id) as jurisdiction_id
+    from {{ this }}
+    group by video_id
+),
+
+dirty_turns as (
+    select t.video_id, max(t.loaded_at) as max_loaded_at
+    from {{ ref('stg_meeting_pass2_turn') }} as t
+    join {{ ref('stg_meeting_pass2') }} as l
+        on l.is_latest_passed and l.video_id = t.video_id and l.transcript_id = t.transcript_id
+    group by t.video_id
+),
+
+changed_videos as (
+    select l.video_id
+    from {{ ref('stg_meeting_pass2') }} as l
+    left join existing_videos as ex on ex.video_id = l.video_id
+    left join dirty_turns as dt on dt.video_id = l.video_id
+    left join {{ ref('meeting_reading') }} as mr
+        on mr.video_id = l.video_id and mr.prompt_version = l.prompt_version
+    where l.is_latest_passed
+      and (
+          ex.video_id is null
+          or dt.max_loaded_at > ex.max_loaded_at
+          or mr.loaded_at > ex.max_loaded_at
+          or mr.jurisdiction_id is distinct from ex.jurisdiction_id
+      )
+),
+{% endif %}
+
+latest as (
     select video_id, prompt_version, transcript_id, flags
     from {{ ref('stg_meeting_pass2') }}
     where is_latest_passed
+    {% if not full_scan %}
+      and video_id in (select video_id from changed_videos)
+    {% endif %}
 ),
 
 turn as (

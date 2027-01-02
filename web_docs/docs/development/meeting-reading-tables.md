@@ -342,6 +342,12 @@ Alabama allowlist; the strings live only in the test), `assert_meeting_reading_t
 `assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
 column in gold or public).
 
+Since #6078, `meeting_reading_turn` is incremental by `video_id` (`delete+insert` with a `btree` index on `video_id`).
+Each normal run deletes stale rows whose `(video_id, prompt_version, transcript_id)` is no longer the latest passed
+read, then re-redacts only meetings that are missing from the table, have newer turns loaded in
+`stg_meeting_pass2_turn`, or have a newer load or changed `jurisdiction_id` in `meeting_reading`. When the name-filter
+macro or roster logic changes and old rows need re-redacting, run it with `--vars '{full_run: true}'`.
+
 ## One speaker label per person across slices (#3396)
 
 Pass 1 transcribes a meeting in 30-minute slices, and each slice labels its own speakers (`s1:S1`, `s3:S3`). The same
