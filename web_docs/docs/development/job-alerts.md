@@ -173,7 +173,7 @@ Optional environment variables:
 `hourly.conf` timer drop-in is installed) summarizing the 5 pipeline stages from the local API
 (`GET <api_url>/api/batch-jobs?cohort=all&detail=summary`), live `systemd --user` status for active pipeline jobs
 (`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`,
-`news-nightly.service`, `archive-meetings-nightly.service`, `platform-nightly.service`), `topic-nightly`, local news, and
+`news-nightly.service`, `archive-meetings-nightly.service`, `platform-nightly.service`, `officials-nightly.service`), `topic-nightly`, local news, and
 stalled jobs/low disks (plus `city_batch_load` when runs exist in the last 24 hours).
 
 **Local news (#5673).** The "Local news:" line says when [`news-nightly`](../data-sources/local-news-nightly.md) last ran
@@ -187,6 +187,11 @@ agendas, minutes and meetings came in, how many refused us, which platforms were
 sites are still due. A failed or skipped night says so. With no good
 run for more than 26 hours, the brief starts with "Meeting sites: no good run in over 26 hours.", handled as for local
 news.
+
+**Council lists (#6065).** The "Council lists:" line says when
+[`officials-nightly`](official-directory-pages.md#every-night-with-history-6065) last ran, how many councils and websites it
+read, how many councils changed, and how many websites refused us. With no good run for more than 26 hours, the brief starts
+with "Council lists: no good run in over 26 hours.", handled as for local news.
 
 **Too low (#5666).** A job can end with "success" and still do almost nothing: YouTube blocked the caption job on five runs
 from 2026-12-26 to 2026-12-29, and each one ended normally. So the brief compares the last 24 hours with a fixed minimum

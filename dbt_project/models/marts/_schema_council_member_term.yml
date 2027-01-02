@@ -1,0 +1,101 @@
+version: 2
+
+models:
+  - name: council_member_term
+    description: >
+      From when to when each council, commission or board member was on the government's own page, from our own reads and
+      archive.org's dated copies (#6065). One row per place, member and unbroken run of reads. Use it to name members in a
+      past meeting: a member was serving on any day from first_seen_on to last_seen_on.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: council_member_term_id
+        description: "Primary key: md5 of the place, the member's first and last name, and first_seen_on."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique]
+      - name: jurisdiction_id
+        description: "FK to jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+      - name: state
+        description: "State name."
+        data_type: text
+      - name: member_name
+        description: "The member's name as the newest read of the term prints it (a public officeholder)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: title
+        description: "The seat as the newest read of the term prints it, e.g. 'Councilor, District 1'."
+        data_type: text
+      - name: first_seen_on
+        description: "The first day the page listed the member in this term."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: last_seen_on
+        description: "The last day the page listed the member in this term."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: possible_from
+        description: "The last read before the term, without the member: they joined after it. Null when no earlier read exists."
+        data_type: date
+      - name: gone_by
+        description: "The first read after the term, without the member. Null while they are still listed."
+        data_type: date
+      - name: gone_confirmed_on
+        description: "The second read after the term without the member, which ends the term. Null while they are still listed."
+        data_type: date
+      - name: times_seen
+        description: "How many reads listed the member in this term."
+        data_type: integer
+      - name: is_current
+        description: "True while at most one read in a row, the newest, left the member out."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: source_url
+        description: "The newest page that listed the member: the government's own, or its dated copy on archive.org."
+        data_type: text
+
+unit_tests:
+  - name: council_member_term_one_missing_read_is_not_the_end
+    description: >
+      Made-up names. Ann is missing from one read (one term). Tom is missing from the last two (ended). Rosa is new. Kyle left
+      for two reads and came back (two terms).
+    model: council_member_term
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: sampleton_0100001, state_code: AL, state_name: Alabama}
+      - input: ref('stg_official_roster__sighting')
+        rows:
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-01-01, member_key: ann leeds, full_name: Ann Leeds}
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-01-01, member_key: tom woods, full_name: Tom Woods}
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-01-01, member_key: kyle reedy, full_name: Kyle Reedy}
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-02-01, member_key: tom woods, full_name: Tom Woods}
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-03-01, member_key: ann leeds, full_name: Ann Leeds}
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-04-01, member_key: ann leeds, full_name: Ann Leeds}
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-04-01, member_key: rosa dale, full_name: Rosa Dale}
+          - {jurisdiction_id: sampleton_0100001, seen_on: 2026-04-01, member_key: kyle reedy, full_name: Kyle Reedy}
+    expect:
+      rows:
+        - {member_name: Ann Leeds, first_seen_on: 2026-01-01, last_seen_on: 2026-04-01, possible_from: null, gone_by: null, gone_confirmed_on: null, times_seen: 3, is_current: true}
+        - {member_name: Tom Woods, first_seen_on: 2026-01-01, last_seen_on: 2026-02-01, possible_from: null, gone_by: 2026-03-01, gone_confirmed_on: 2026-04-01, times_seen: 2, is_current: false}
+        - {member_name: Kyle Reedy, first_seen_on: 2026-01-01, last_seen_on: 2026-01-01, possible_from: null, gone_by: 2026-02-01, gone_confirmed_on: 2026-03-01, times_seen: 1, is_current: false}
+        - {member_name: Kyle Reedy, first_seen_on: 2026-04-01, last_seen_on: 2026-04-01, possible_from: 2026-03-01, gone_by: null, gone_confirmed_on: null, times_seen: 1, is_current: true}
+        - {member_name: Rosa Dale, first_seen_on: 2026-04-01, last_seen_on: 2026-04-01, possible_from: 2026-03-01, gone_by: null, gone_confirmed_on: null, times_seen: 1, is_current: true}
