@@ -56,7 +56,7 @@ from api.provenance import Provenance, build_provenance
 from api.record_place import record_place, recording_details
 from api.routes import openpublica_meetings
 from api.routes.search_postgres import get_db_pool
-from core_lib.privacy import default_redactor, is_school_board
+from core_lib.privacy import is_school_board
 from core_lib.privacy.served import redact_cues
 from api.privacy_redaction import (
     DECISION_JSON_FIELDS,
@@ -65,7 +65,6 @@ from api.privacy_redaction import (
     WithDecisionSentence,
     current_officials_snapshot,
     ensure_officials,
-    officials_for,
     redact_payload,
     redact_response,
 )
@@ -240,13 +239,16 @@ async def get_meeting_transcript(
             if not segments and video_id.startswith("openpublica:"):
                 return await _openpublica_transcript_fallback(video_id, row, span)
             # Private residents' full names -> "First L.", home addresses -> "(address removed)" (#1468, #4420).
+            # In a school's meeting a first name on its own goes too, and a line that ties a faith to a removed name (#5993).
+            # In a thread: a long meeting takes the filter a while, and other requests go on meanwhile.
             await ensure_officials()
-            cleaned = default_redactor().redact_segments(
-                [c.text for c in segments],
-                official_names=officials_for(row.get("state_code"), row.get("jurisdiction_name")),
-                school=is_school_board(row.get("jurisdiction_name"), row.get("jurisdiction_type"), row.get("event_title")),
+            state_code, place = row.get("state_code"), row.get("jurisdiction_name")
+            cleaned = await asyncio.to_thread(
+                redact_cues, [c.text for c in segments], state_code, place,
+                is_school_board(place, row.get("jurisdiction_type"), row.get("event_title")),
+                officials=current_officials_snapshot(),
             )
-            segments = [TranscriptCue(start=c.start, text=t) for c, t in zip(segments, cleaned)]
+            segments = [TranscriptCue(start=c.start, text=t) for c, t in zip(segments, cleaned) if t.strip()]
             span.set_attribute("meeting.segment_count", len(segments))
 
             logger.info("🎬 Meeting transcript {} -> {} cues", video_id, len(segments))
