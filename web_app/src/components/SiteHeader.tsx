@@ -1,6 +1,6 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchPlace } from '../api/places'
@@ -12,58 +12,29 @@ import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
 import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
-import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { mapsEntryHref } from '../utils/dataExplorerPaths'
-import { DOCS_INTRO } from '../utils/docsLinks'
-import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { activeNavKey, isDataExplorerPath } from '../utils/navActive'
+import { activeNavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 import PhoneNav from './PhoneNav'
 import HeaderSearch from './HeaderSearch'
+import AccountMenu, { ACCOUNT_MENU_CSS, SIGN_IN_ORDER } from './AccountMenu'
 import AlertBell from './AlertBell'
-import { ALERTS_PATH } from '../lib/siteAlerts'
-import { SAVED_PATH, useSavedDecisions } from '../lib/savedDecisions'
+import { useSavedDecisions } from '../lib/savedDecisions'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
 import { searchScopeLabel, sectionSearchHref, townSearchPlace } from '../utils/searchSection'
 import { useCurrentSection, type HomeSection } from '../hooks/useSectionReached'
-import { PLAIN_NAMES } from '../utils/plainNames'
 import { ownTown } from '../utils/myTowns'
 import { useReaderPlace } from '../hooks/useMyTowns'
 
 /** Below this width the search and account buttons are compact. */
 const PHONE_BREAKPOINT = 640
-
-const menuBtn: CSSProperties = {
-  display: 'block',
-  width: '100%',
-  textAlign: 'left',
-  background: 'none',
-  border: 'none',
-  padding: '10px 12px',
-  fontSize: 14,
-  color: '#44403c',
-  cursor: 'pointer',
-  fontFamily: 'inherit',
-  borderRadius: 8,
-  textDecoration: 'none',
-  boxSizing: 'border-box',
-}
-
-const menuSectionLabel: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  letterSpacing: 0.4,
-  color: '#a8a29e',
-  padding: '8px 12px 2px',
-  borderTop: '1px solid #f5f5f4',
-  marginTop: 4,
-}
 
 const TEAL = '#0d9488'
 const TEAL_DARK = '#0f766e'
@@ -157,14 +128,6 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 @media (min-width: 1080px) {
   .site-header .sh-top { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'brand nav search actions'; padding-top: 0; }
 }
-/* Our mission, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138).
-   Two columns as wide as their names, and a name never breaks (#5512). */
-.site-header .sh-dd-navs { display: grid; grid-template-columns: auto auto; justify-content: start; }
-.site-header .sh-dd-nav { white-space: nowrap; }
-.site-header .sh-dd-sep { display: block; height: 1px; margin: 4px 6px; background: #f5f5f4; }
-/* The header stays put when the page scrolls, so a menu taller than the screen would hide its last items. It stops
-   above the bottom of the screen and the phone's bar, and scrolls inside itself (#5512). 68px: the menu's lowest top (60) and 8 px of room (#5516). */
-.site-header .sh-dd-menu { max-height: calc(100dvh - 68px - var(--phone-nav-height, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { column-gap: 8px; }
   .site-header .sh-brand-text { display: none; }
@@ -205,8 +168,6 @@ interface HomeTopicScope {
   city?: string
   live: LiveStory[]
 }
-
-const SIGN_IN_ORDER = ['google', 'facebook', 'github', 'huggingface'] as const
 
 export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope }) {
   const navigate = useNavigate()
@@ -465,103 +426,31 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           : {}
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
-  const onDataExplorer = isDataExplorerPath(location.pathname)
-
-  /** Data explorer sits in its own separated section of the profile/account menu, not the main nav (#672). */
-  const dataExplorerSection = (style: CSSProperties, done: () => void) => (
-    <>
-      <div style={menuSectionLabel}>Explore</div>
-      <button
-        type="button"
-        aria-current={onDataExplorer ? 'page' : undefined}
-        style={{
-          ...style,
-          fontWeight: onDataExplorer ? 700 : 600,
-          color: TEAL_DARK,
-          background: onDataExplorer ? TEAL_TINT : 'none',
-        }}
-        onClick={() => { done(); navigate(mapsEntryHref(savedLocation)) }}
-      >
-        {PLAIN_NAMES.explore}
-      </button>
-      <button type="button" style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate(`/what-people-say${carriedQuery()}`) }}>What people are talking about</button>
-    </>
-  )
-
-  /** The weekly newsletter's past issues and the email and alert switches (#4130, owner), signed in or out, and the
-   *  decisions saved on this device (#5475). */
-  const stayInformedSection = (style: CSSProperties, done: () => void) => (
-    <>
-      <div style={menuSectionLabel}>Stay informed</div>
-      <button type="button" style={style} onClick={() => { done(); navigate(ALERTS_PATH) }}>Your alerts</button>
-      <button type="button" style={style} onClick={() => { done(); navigate(SAVED_PATH) }}>
-        Saved decisions{savedCount > 0 ? ` (${savedCount})` : ''}
-      </button>
-      <button type="button" style={style} onClick={() => { done(); navigate(newsletterArchiveHref(placeState)) }}>Past newsletters</button>
-      <button type="button" style={style} onClick={() => { done(); navigate(SUBSCRIPTIONS_PATH) }}>Newsletter and alerts</button>
-    </>
-  )
-
-  /** The signed-in account's links in the account dropdown. */
-  const accountLinks = (style: CSSProperties, done: () => void) =>
-    user ? (
-      <>
-        <button type="button" style={style} onClick={() => { done(); navigate('/profile') }}>My Profile</button>
-        <button type="button" style={style} onClick={() => { done(); navigate('/settings?section=account&tab=profile') }}>Settings</button>
-        <button type="button" style={style} onClick={() => { done(); navigate('/chat') }}>Chat & Contact</button>
-        <a href={DOCS_INTRO} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Documentation ↗</a>
-        {stayInformedSection(style, done)}
-        {dataExplorerSection(style, done)}
-        {user.is_admin && (
-          <>
-            <div style={menuSectionLabel}>Databricks</div>
-            <a href={DATABRICKS_WORKSPACE_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Workspace ↗</a>
-            <a href={DATABRICKS_APP_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>App ↗</a>
-          </>
-        )}
-        <div style={{ borderTop: '1px solid #f5f5f4', marginTop: 4, paddingTop: 4 }}>
-          <button type="button" style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
-        </div>
-      </>
-    ) : null
-  /** The account menu leads with the site links: the bottom bar's four, Our mission and Search. */
-  const phoneNav = (
-    <>
-      <div className="sh-dd-navs">
-        {([['feed', 'Home'], ['reels', 'Reels'], ['town', townName], ['maps', 'Maps'], ['mission', 'Our mission'], ['search', 'Search']] as const).map(([section, label]) => (
-          <a
-            key={section}
-            href={sectionHref(section)}
-            className="sh-dd-nav"
-            aria-current={currentSection === section ? 'page' : undefined}
-            style={{ ...menuBtn, display: undefined, width: undefined, fontWeight: 600, color: currentSection === section ? TEAL_DARK : menuBtn.color }}
-            onClick={goSection(section)}
-          >
-            {label}
-          </a>
-        ))}
-      </div>
-      {/* Owner, 2026-12-29 (#5628): the town is changed here, not from a button in the header, which the mockups don't have. */}
-      <button type="button" style={{ ...menuBtn, fontWeight: 600 }} onClick={openPicker}>
-        {ownTown(readerPlace) ? `Change town (${townLabel(readerPlace)})` : 'Choose your town'}
-      </button>
-      <div className="sh-dd-sep" aria-hidden="true" />
-    </>
-  )
-  const onStory = location.pathname.startsWith('/stories/')
-  const soundItem = onStory ? (
-    <button type="button" role="switch" aria-checked={soundOn} style={menuBtn} onClick={() => writeSoundSetting(!soundOn)}>
-      Story sound: {soundOn ? 'On' : 'Off'}
-    </button>
-  ) : null
   // #4086: only the sign-in methods set up on this site.
   const providers = useOfferedProviders(SIGN_IN_ORDER, (p) => p)
-  const providerName = (p: (typeof SIGN_IN_ORDER)[number]) => (p === 'huggingface' ? 'HuggingFace' : p)
+  const closeMenu = () => setShowLoginMenu(false)
+  // Signed in or out, one menu (#6100): Google sign-in first, no scroll bar, and nothing the header or the phone's bar shows.
+  const accountMenu = showLoginMenu && (
+    <AccountMenu
+      user={isAuthenticated ? user : null}
+      providers={providers}
+      onSignIn={(provider) => { closeMenu(); login(provider) }}
+      onSignOut={() => { closeMenu(); logout() }}
+      go={(to) => { closeMenu(); navigate(to) }}
+      done={closeMenu}
+      town={ownTown(readerPlace) ? townLabel(readerPlace) : null}
+      onTown={openPicker}
+      savedCount={savedCount}
+      newslettersHref={newsletterArchiveHref(placeState)}
+      talkHref={`/what-people-say${carriedQuery()}`}
+      sound={location.pathname.startsWith('/stories/') ? { on: soundOn, onToggle: () => writeSoundSetting(!soundOn) } : undefined}
+    />
+  )
 
   return (
     <>
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
-      <style>{HEADER_CSS}</style>
+      <style>{HEADER_CSS + ACCOUNT_MENU_CSS}</style>
       {/* The nonprofit line is not in the header (#5516): Home draws it in a pale strip right under it (MissionStrip). */}
       <div className={searchOnPage ? 'sh-top sh-top-home' : 'sh-top'}>
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="C1, CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
@@ -614,13 +503,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                   <span className="sh-profile-avatar" aria-hidden="true" data-initial={userName.charAt(0).toUpperCase()} />
                 )}
               </button>
-              {showLoginMenu && (
-                <div className="sh-dd-menu" style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 6, zIndex: 60 }}>
-                  {phoneNav}
-                  {soundItem}
-                  {accountLinks(menuBtn, () => setShowLoginMenu(false))}
-                </div>
-              )}
+              {accountMenu}
             </div>
             </>
           ) : (
@@ -637,28 +520,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                 <ChevronDown size={14} className="sh-account-caret" aria-hidden="true" />
                 <UserRound size={18} className="sh-account-icon" aria-hidden="true" />
               </button>
-              {showLoginMenu && (
-                <div className="sh-dd-menu" style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 8, zIndex: 60 }}>
-                  {phoneNav}
-                  <button type="button" onClick={() => { setShowLoginMenu(false); navigate('/chat') }} style={menuBtn}>
-                    Chat & Contact
-                  </button>
-                  {soundItem}
-                  {stayInformedSection(menuBtn, () => setShowLoginMenu(false))}
-                  {dataExplorerSection(menuBtn, () => setShowLoginMenu(false))}
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#78716c', padding: '8px 8px 8px', borderTop: '1px solid #f5f5f4', marginTop: 4 }}>Sign in with:</div>
-                  {providers.map((provider) => (
-                    <button
-                      key={provider}
-                      type="button"
-                      onClick={() => { setShowLoginMenu(false); login(provider) }}
-                      style={{ ...menuBtn, fontWeight: 600, textTransform: 'capitalize' }}
-                    >
-                      {providerName(provider)}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {accountMenu}
             </div>
           )}
         </div>
