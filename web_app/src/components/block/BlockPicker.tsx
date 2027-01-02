@@ -1,5 +1,5 @@
 // Find your Census block on a map (#4216): the ZIP code's middle, the blocks drawn around it, and a tap to choose yours.
-// For a reader whose device can't or won't say where it is. No street address is asked for.
+// For a reader whose device can't or won't say where it is, and who would rather not type an address (#6107).
 import { useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { GeoJSON, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'

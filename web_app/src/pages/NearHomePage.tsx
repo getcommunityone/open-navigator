@@ -1,5 +1,6 @@
-// #4216 (MAP-5.1): what our records hold within a mile of the device's location, or in a ZIP code. Never a street address
-// (owner, #4340). Both go to us in the body of `POST /api/near-home` alone: not the URL, not analytics, not storage. A ZIP
+// #4216 (MAP-5.1): what our records hold within a mile of the reader's block, or in a ZIP code. They find the block by address or the
+// nearest intersection (owner, 2027-01-02, #6107, which changes #4340 for this page), or by the device's location. Each goes to
+// us in a request's body alone (`POST /api/near-home/find`, `POST /api/near-home`): not the URL, analytics or storage. A ZIP
 // code also opens a block map, for which the reader's browser asks the Census Bureau and OpenStreetMap (#5965).
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -7,6 +8,7 @@ import { MapPinIcon } from '@heroicons/react/24/outline'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEditionList } from '../api/editions'
 import AroundYou from '../components/block/AroundYou'
+import FoundBlocks from '../components/block/FoundBlocks'
 import { HomeWeekly } from '../components/home/HomeYourTown'
 import NeighborhoodFollow, { StopFollowing } from '../components/NeighborhoodFollow'
 import { useAuth } from '../contexts/AuthContext'
@@ -15,6 +17,7 @@ import api from '../lib/api'
 import { track } from '../lib/analytics'
 import { formatDay } from '../lib/governingBodies'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
+import type { FoundBlock, FoundPlace } from '../utils/cornerPicture'
 import { askDevicePoint, LOCATION_FAILED, LOCATION_ROUGH, type DevicePoint } from '../utils/devicePoint'
 import { directionsUrl, nearGroups, censusLine, noneLine, phoneHref, unavailableLine, whereLabel, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
 import { parseNearBlockState } from '../utils/reels'
@@ -23,11 +26,12 @@ import { townPath } from '../utils/townPaths'
 // The map and its library load only for a reader who asks by ZIP code.
 const BlockPicker = lazy(() => import('../components/block/BlockPicker'))
 
-type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome; zip?: string; picked?: boolean } | { kind: 'error'; message: string }
+type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome; zip?: string; picked?: boolean; blockName?: string } | { kind: 'error'; message: string }
 
-export const NEIGHBORHOOD_UNAVAILABLE = 'We can’t show the neighborhood you follow right now. You can still use your location or your ZIP code.'
-export const UNMATCHED_POINT = 'We couldn’t tell which city or county you are in. Use your ZIP code instead.'
+export const NEIGHBORHOOD_UNAVAILABLE = 'We can’t show the neighborhood you follow right now. You can still type your address, or use your location or ZIP code.'
+export const UNMATCHED_POINT = 'We couldn’t tell which city or county you are in. Type your address or your ZIP code instead.'
 export const UNMATCHED_ZIP = 'We don’t have that ZIP code. Check it, or use your location.'
+export const NOT_FOUND = 'We couldn’t find that. Check the spelling and add the town and state, like “Main St and 2nd Ave, Springfield IL”. Or use your location or ZIP code.'
 export const UNAVAILABLE = 'The lookup is unavailable right now. Please try again in a few minutes.'
 
 const HEADING = { mile: 'Within a mile of you', zip: 'In your ZIP code', neighborhood: 'Your neighborhood' }
@@ -85,7 +89,7 @@ function Item({ item, scope }: { item: NearItem; scope: NearHome['scope'] }) {
 /** An answer about a block picked on the map is below it: bring the reader there, screen reader included. */
 const focusOnArrival = (el: HTMLHeadingElement | null) => el?.focus()
 
-export function NearHomeResult({ data, around, picked = false }: { data: NearHome; /** What our maps hold there (#5864). */ around?: ReactNode; /** The reader chose a block on the map. */ picked?: boolean }) {
+export function NearHomeResult({ data, around, picked = false, focus = picked, blockName }: { data: NearHome; /** What our maps hold there (#5864). */ around?: ReactNode; /** The reader chose a block. */ picked?: boolean; /** Bring the reader to the answer. */ focus?: boolean; /** The block by its streets, to stand after "in" (#6107). */ blockName?: string }) {
   if (!data.matched) {
     return (
       <p className="text-gray-700" role="status" data-unmatched>
@@ -101,12 +105,13 @@ export function NearHomeResult({ data, around, picked = false }: { data: NearHom
   return (
     <div data-answer>
       <div role="status">
-        <h2 ref={picked ? focusOnArrival : undefined} tabIndex={picked ? -1 : undefined} className="text-2xl font-bold text-gray-900">{picked ? 'Within a mile of your block' : HEADING[data.scope ?? 'mile']}</h2>
+        <h2 ref={focus ? focusOnArrival : undefined} tabIndex={focus ? -1 : undefined} className="text-2xl font-bold text-gray-900">{picked ? 'Within a mile of your block' : HEADING[data.scope ?? 'mile']}</h2>
         {data.scope === 'neighborhood' && (
           <p className="mt-1 text-gray-700">
             What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
           </p>
         )}
+        {blockName && <p className="mt-2 text-gray-700">You are in {blockName}.</p>}
         {census && (
           <p className="mt-2 text-gray-700">
             {census} <span className="text-sm text-gray-600">Full block code: {data.block_geoid}. We don’t save it.</span>
@@ -211,16 +216,24 @@ export default function NearHomePage() {
   const [state, setState] = useState<State>({ kind: 'idle' })
   // The ZIP code the block map is open on. It stays while a picked block is looked up, so another can be tapped.
   const [mapZip, setMapZip] = useState<string | null>(null)
+  const [place, setPlace] = useState('')
+  const [found, setFound] = useState<FoundPlace | null>(null)
+  const [foundPick, setFoundPick] = useState<FoundBlock | null>(null)
   const { user } = useAuth()
   // Reels hands the reader's area over in the history step, never the address (#5864). The account's own goes at sign-out (#6101).
   const fromReels = parseNearBlockState(useLocation().state, Boolean(user))
   const loading = state.kind === 'loading'
   const ready = zip.length === 5 && !loading
 
-  const ask = async (where: { zip: string } | DevicePoint, picked = false) => {
+  const clearFound = () => {
+    setFound(null)
+    setFoundPick(null)
+  }
+
+  const ask = async (where: { zip: string } | DevicePoint, picked = false, name?: string | null) => {
     try {
       const res = await withSpan('near_home.lookup', () => api.post<NearHome>('/near-home', where))
-      setState({ kind: 'done', data: res.data, zip: 'zip' in where ? where.zip : undefined, picked })
+      setState({ kind: 'done', data: res.data, blockName: name ?? undefined, zip: 'zip' in where ? where.zip : undefined, picked })
     } catch {
       setState({ kind: 'error', message: UNAVAILABLE })
     }
@@ -230,8 +243,34 @@ export default function NearHomePage() {
     e.preventDefault()
     if (!ready) return
     setState({ kind: 'loading' })
+    clearFound()
     setMapZip(zip)
     void ask({ zip })
+  }
+
+  // The block of an address or a corner, by the Census Bureau's point inside it.
+  const pickFound = (block: FoundBlock) => {
+    setFoundPick(block)
+    setState({ kind: 'loading' })
+    void ask({ latitude: block.latitude, longitude: block.longitude }, true, block.name)
+  }
+
+  const findPlace = async (e: FormEvent) => {
+    e.preventDefault()
+    if (loading || place.trim().length < 5) return
+    setMapZip(null)
+    clearFound()
+    setState({ kind: 'loading' })
+    try {
+      const { data } = await withSpan('near_home.find', () => api.post<FoundPlace>('/near-home/find', { place: place.trim() }))
+      const first = data.blocks?.[0]
+      if (!data.matched || !first) return setState({ kind: 'error', message: NOT_FOUND })
+      setFound(data)
+      if (data.kind === 'address') pickFound(first)
+      else setState({ kind: 'idle' })
+    } catch {
+      setState({ kind: 'error', message: UNAVAILABLE })
+    }
   }
 
   const pickBlock = (point: DevicePoint) => {
@@ -242,6 +281,7 @@ export default function NearHomePage() {
   const answerMyLocation = async () => {
     if (loading) return
     setMapZip(null)
+    clearFound()
     setState({ kind: 'loading' })
     const point = await askDevicePoint()
     if (typeof point === 'string') return setState({ kind: 'error', message: point === 'rough' ? LOCATION_ROUGH : LOCATION_FAILED })
@@ -252,44 +292,78 @@ export default function NearHomePage() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">What’s near my home?</h1>
-        <p className="mt-1 text-gray-700">Use your location to see the local decisions, food, shelter and health care within a mile of you. Or enter a ZIP code to see what is in that ZIP code and find your block on a map.</p>
+        <p className="mt-1 text-gray-700">Find your block to see the local decisions, food, shelter and health care within a mile of it.</p>
       </div>
-      <form onSubmit={onSubmit} className="space-y-3">
-        <button
-          type="button"
-          onClick={() => void answerMyLocation()}
-          disabled={loading}
-          aria-describedby="near-home-privacy"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0f766e] px-6 text-base font-bold text-white hover:bg-[#115e59] disabled:bg-gray-600"
-        >
-          <MapPinIcon className="h-5 w-5" aria-hidden="true" />
-          {loading ? 'Looking…' : 'Use my location'}
-        </button>
-        <label htmlFor="near-home-zip" className="block font-medium text-gray-900">
-          Or enter your ZIP code
+      <form onSubmit={(e) => void findPlace(e)} className="space-y-2">
+        <label htmlFor="near-home-place" className="block text-lg font-bold text-gray-900">
+          Your address, or the nearest intersection
         </label>
-        <div className="flex gap-3">
+        <p id="near-home-hint" className="text-gray-700">
+          Add the town and state. For an intersection, type both streets: Main St and 2nd Ave, Springfield IL.
+        </p>
+        <div className="flex flex-wrap gap-3">
           <input
-            id="near-home-zip"
+            id="near-home-place"
             type="text"
-            inputMode="numeric"
-            autoComplete="postal-code"
-            value={zip}
-            onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
-            aria-describedby="near-home-privacy"
-            className="min-h-[44px] w-32 rounded-md border border-gray-500 bg-white px-3 text-base text-gray-900"
+            autoComplete="street-address"
+            maxLength={200}
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+            aria-describedby="near-home-hint near-home-privacy"
+            className="min-h-[48px] min-w-0 flex-[1_1_260px] rounded-md border border-gray-500 bg-white px-3 text-base text-gray-900"
           />
           <button
             type="submit"
-            disabled={!ready}
-            className="min-h-[44px] rounded-xl border-2 border-teal-800 bg-white px-6 text-base font-bold text-teal-800 hover:bg-teal-50 disabled:border-gray-400 disabled:text-gray-600"
+            disabled={loading || place.trim().length < 5}
+            className="min-h-[48px] rounded-xl bg-[#0f766e] px-6 text-base font-bold text-white hover:bg-[#115e59] disabled:bg-gray-600"
           >
-            Look up
+            {loading ? 'Looking…' : 'Find my block'}
           </button>
         </div>
+      </form>
+      {/* Right under the box that asked for it, ahead of the other ways. */}
+      {found && <FoundBlocks place={found} picked={foundPick?.geoid ?? null} busy={loading} onPick={pickFound} />}
+      {found && loading && <p role="status" className="text-gray-700">Looking for what is near your block…</p>}
+      <form onSubmit={onSubmit} className="space-y-3">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <button
+            type="button"
+            onClick={() => void answerMyLocation()}
+            disabled={loading}
+            aria-describedby="near-home-privacy"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-teal-800 bg-white px-5 text-base font-bold text-teal-800 hover:bg-teal-50 disabled:border-gray-400 disabled:text-gray-600"
+          >
+            <MapPinIcon className="h-5 w-5" aria-hidden="true" />
+            Use my location
+          </button>
+          <div>
+            <label htmlFor="near-home-zip" className="block font-medium text-gray-900">
+              Or your ZIP code, to pick on a map
+            </label>
+            <div className="mt-1 flex gap-3">
+              <input
+                id="near-home-zip"
+                type="text"
+                inputMode="numeric"
+                autoComplete="postal-code"
+                value={zip}
+                onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                aria-describedby="near-home-privacy"
+                className="min-h-[44px] w-28 rounded-md border border-gray-500 bg-white px-3 text-base text-gray-900"
+              />
+              <button
+                type="submit"
+                disabled={!ready}
+                className="min-h-[44px] rounded-xl border-2 border-teal-800 bg-white px-5 text-base font-bold text-teal-800 hover:bg-teal-50 disabled:border-gray-400 disabled:text-gray-600"
+              >
+                Look up
+              </button>
+            </div>
+          </div>
+        </div>
         <p id="near-home-privacy" className="text-sm text-gray-700">
-          No street address needed. Your location goes to the U.S. Census Bureau for this one answer. We don’t store it. With a
-          ZIP code, your browser also asks the Census Bureau and OpenStreetMap for a map of that area.
+          What you type, or your location, goes to the U.S. Census Bureau for this one answer. We don’t store it. With a ZIP code,
+          your browser also asks the Census Bureau and OpenStreetMap for a map of that area.
         </p>
       </form>
       <p className="text-sm text-gray-700">
@@ -298,10 +372,10 @@ export default function NearHomePage() {
           Who governs where I live
         </Link>
       </p>
-      {state.kind === 'idle' && fromReels && (
+      {state.kind === 'idle' && !found && fromReels && (
         <AroundYou area={{ block: fromReels.block, block_group: fromReels.blockGroup, place: fromReels.place }} town={fromReels.placeName} />
       )}
-      {state.kind === 'idle' && !fromReels && <SavedNeighborhood />}
+      {state.kind === 'idle' && !found && !fromReels && <SavedNeighborhood />}
       {mapZip && (
         <Suspense fallback={<p role="status" className="text-gray-700">Opening the map…</p>}>
           {/* A new ZIP code is a new map: the block tapped on the last one goes. */}
@@ -312,7 +386,7 @@ export default function NearHomePage() {
       {state.kind === 'done' && state.data.matched && state.data.block_group_geoid && (
         <NeighborhoodFollow geoid={state.data.block_group_geoid} />
       )}
-      {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} picked={state.picked} />}
+      {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} picked={state.picked} focus={state.picked && found?.kind !== 'address'} blockName={state.blockName} />}
       {state.kind === 'error' && (
         <p className="text-gray-700" role="alert">
           {state.message}
