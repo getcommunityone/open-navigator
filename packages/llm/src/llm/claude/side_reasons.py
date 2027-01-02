@@ -38,8 +38,10 @@ import argparse
 import csv
 import json
 import re
+import threading
 import time
 from collections.abc import Iterable, Sequence
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -839,10 +841,14 @@ def call_tagger(
                 error == "unparseable reply"
                 or "Connection" in error
                 or "Timeout" in error
+                or "RateLimit" in error
+                or "429" in error
+                or "Overloaded" in error
             )
         ):
+            delay = 2.0 * attempts if ("RateLimit" in error or "429" in error or "Overloaded" in error) else 1.0
             logger.warning("{}: attempt failed ({}); retrying once", side_id, error)
-            time.sleep(1.0)
+            time.sleep(delay)
             continue
         return {"text": text, "cost_usd": round(total, 6), "error": error}
 
@@ -927,9 +933,11 @@ def run(
         sides = sides[: ns.limit]
     done = tagged_keys(out_dir) if out_dir.exists() else {}
     jobs, skipped = plan_jobs(sides, turns, lists, labels, done)
+    jobs.sort(key=lambda j: (j.side.proposition_slug, j.side.video_id, j.side.turn_id))
     logger.info("{:,} sides; {:,} to tag; skipped {}", len(sides), len(jobs), skipped)
     if not jobs:
         return 0
+    workers = max(1, int(getattr(ns, "workers", 1)))
     if client is None and not ns.dry_run:
         import anthropic
 
@@ -941,17 +949,26 @@ def run(
 
         count_client = anthropic.Anthropic(max_retries=2)  # counting tokens is free
     expected = worst = 0.0
-    for job in jobs:
-        job.tokens = count_tokens(count_client, ns.model, job.system, job.user_text)
-        expected += expected_usd(ns.model, job.tokens)
-        worst += worst_case_usd(ns.model, job.tokens, 0)
+    if workers > 1 and len(jobs) > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            counts = list(pool.map(lambda j: count_tokens(count_client, ns.model, j.system, j.user_text), jobs))
+        for job, tok in zip(jobs, counts, strict=True):
+            job.tokens = tok
+            expected += expected_usd(ns.model, job.tokens)
+            worst += worst_case_usd(ns.model, job.tokens, 0)
+    else:
+        for job in jobs:
+            job.tokens = count_tokens(count_client, ns.model, job.system, job.user_text)
+            expected += expected_usd(ns.model, job.tokens)
+            worst += worst_case_usd(ns.model, job.tokens, 0)
     logger.info(
-        "Estimate for {:,} sides on {}: about ${:.4f} expected, ${:.4f} worst case ({:,} prompt tokens)",
-        len(jobs), ns.model, expected, worst, sum(j.tokens for j in jobs),
+        "Estimate for {:,} sides on {} (workers={}): about ${:.4f} expected, ${:.4f} worst case ({:,} prompt tokens)",
+        len(jobs), ns.model, workers, expected, worst, sum(j.tokens for j in jobs),
     )  # fmt: skip
     if ns.dry_run:
         logger.info("Dry run: nothing sent.")
         return 0
+    from llm.claude import meeting_pass2 as p2
     from llm.gemini.audio_extract import PendingRequests
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -964,55 +981,150 @@ def run(
         6,
     )
     tagged = 0
-    for n, job in enumerate(jobs, 1):
-        prefix = min(job.tokens, len(job.system[0]["text"]) // 4)
-        reserve = worst_case_usd(ns.model, job.tokens, prefix)
-        if spent + reserve > ns.cap_usd:
-            logger.error(
-                "Stopped at {} of {}: worst case ${:.5f} plus ${:.5f} spent is over the cap ${:.2f}",
-                n - 1, len(jobs), reserve, spent, ns.cap_usd,
-            )  # fmt: skip
-            return 2
-        from llm.claude import meeting_pass2 as p2
-
-        pending = PendingRequests(
-            out_dir / f"{CLASSIFIER_VERSION}-{stamp}-pending.json",
-            p2.estimate_usd(
-                ns.model,
-                job.tokens,
-                output_tokens=MAX_OUTPUT_TOKENS,
-                cache_write_tokens=prefix,
-            ),
-        )
-        res = call_tagger(
-            client,
-            ns.model,
-            job.system,
-            job.user_text,
-            job.tokens,
-            prefix,
-            pending,
-            job.side.meeting_reading_side_id,
-        )
-        spent += res["cost_usd"]
-        if res["error"]:
-            logger.warning(
-                "{}: not tagged ({})", job.side.meeting_reading_side_id, res["error"]
+    if workers <= 1 or len(jobs) <= 1:
+        for n, job in enumerate(jobs, 1):
+            prefix = min(job.tokens, len(job.system[0]["text"]) // 4)
+            reserve = worst_case_usd(ns.model, job.tokens, prefix)
+            if spent + reserve > ns.cap_usd:
+                logger.error(
+                    "Stopped at {} of {}: worst case ${:.5f} plus ${:.5f} spent is over the cap ${:.2f}",
+                    n - 1, len(jobs), reserve, spent, ns.cap_usd,
+                )  # fmt: skip
+                return 2
+            pending = PendingRequests(
+                out_dir / f"{CLASSIFIER_VERSION}-{stamp}-pending.json",
+                p2.estimate_usd(
+                    ns.model,
+                    job.tokens,
+                    output_tokens=MAX_OUTPUT_TOKENS,
+                    cache_write_tokens=prefix,
+                ),
             )
-            pending.clear()
-            continue
-        tag = check_answer(parse_reply(res["text"]), job.reason_list, job.window)
-        row = tag_row(
-            job.side,
-            tag,
-            list_version=job.reason_list.list_version,
-            model=ns.model,
-            cost_usd=res["cost_usd"],
+            res = call_tagger(
+                client,
+                ns.model,
+                job.system,
+                job.user_text,
+                job.tokens,
+                prefix,
+                pending,
+                job.side.meeting_reading_side_id,
+            )
+            spent += res["cost_usd"]
+            if res["error"]:
+                logger.warning(
+                    "{}: not tagged ({})", job.side.meeting_reading_side_id, res["error"]
+                )
+                pending.clear()
+                continue
+            tag = check_answer(parse_reply(res["text"]), job.reason_list, job.window)
+            row = tag_row(
+                job.side,
+                tag,
+                list_version=job.reason_list.list_version,
+                model=ns.model,
+                cost_usd=res["cost_usd"],
+            )
+            with out.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            pending.clear()  # the row now records the cost
+            tagged += 1
+        logger.success(
+            "Tagged {:,} of {:,} sides into {}; ${:.4f} spent on these sides in total",
+            tagged,
+            len(jobs),
+            out,
+            spent,
         )
-        with out.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-        pending.clear()  # the row now records the cost
-        tagged += 1
+        return 0
+
+    lock = threading.Lock()
+    in_flight_reserved = 0.0
+    stopped_at_cap = False
+    stop_reason: tuple[int, float, float] | None = None
+    in_flight: dict[Future[dict[str, Any]], tuple[Job, Any, float]] = {}
+
+    def _settle(done_futs: Iterable[Future[dict[str, Any]]]) -> None:
+        nonlocal spent, in_flight_reserved, tagged
+        for fut in done_futs:
+            job, pending, reserve = in_flight.pop(fut)
+            res = fut.result()
+            with lock:
+                in_flight_reserved = max(0.0, in_flight_reserved - reserve)
+                spent += res["cost_usd"]
+                if res["error"]:
+                    logger.warning(
+                        "{}: not tagged ({})", job.side.meeting_reading_side_id, res["error"]
+                    )
+                    pending.clear()
+                    continue
+                tag = check_answer(parse_reply(res["text"]), job.reason_list, job.window)
+                row = tag_row(
+                    job.side,
+                    tag,
+                    list_version=job.reason_list.list_version,
+                    model=ns.model,
+                    cost_usd=res["cost_usd"],
+                )
+                with out.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                pending.clear()  # the row now records the cost
+                tagged += 1
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for n, job in enumerate(jobs, 1):
+            prefix = min(job.tokens, len(job.system[0]["text"]) // 4)
+            reserve = worst_case_usd(ns.model, job.tokens, prefix)
+            while True:
+                while len(in_flight) >= workers:
+                    done_futs, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+                    _settle(done_futs)
+                with lock:
+                    over_cap = spent + in_flight_reserved + reserve > ns.cap_usd
+                    if not over_cap:
+                        in_flight_reserved += reserve
+                        break
+                    cur_spent = spent
+                if in_flight:
+                    done_futs, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+                    _settle(done_futs)
+                    continue
+                stopped_at_cap = True
+                stop_reason = (n - 1, reserve, cur_spent)
+                break
+            if stopped_at_cap:
+                break
+            pending = PendingRequests(
+                out_dir / f"{CLASSIFIER_VERSION}-{stamp}-{job.side.meeting_reading_side_id}-pending.json",
+                p2.estimate_usd(
+                    ns.model,
+                    job.tokens,
+                    output_tokens=MAX_OUTPUT_TOKENS,
+                    cache_write_tokens=prefix,
+                ),
+            )
+            fut = pool.submit(
+                call_tagger,
+                client,
+                ns.model,
+                job.system,
+                job.user_text,
+                job.tokens,
+                prefix,
+                pending,
+                job.side.meeting_reading_side_id,
+            )
+            in_flight[fut] = (job, pending, reserve)
+        while in_flight:
+            done_futs, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+            _settle(done_futs)
+    if stopped_at_cap and stop_reason is not None:
+        done_n, reserve, cur_spent = stop_reason
+        logger.error(
+            "Stopped at {} of {}: worst case ${:.5f} plus ${:.5f} spent is over the cap ${:.2f}",
+            done_n, len(jobs), reserve, cur_spent, ns.cap_usd,
+        )  # fmt: skip
+        return 2
     logger.success(
         "Tagged {:,} of {:,} sides into {}; ${:.4f} spent on these sides in total",
         tagged,
@@ -1054,6 +1166,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--limit", type=int, default=0, help="at most this many sides")
     ap.add_argument(
+        "--workers",
+        type=int,
+        default=8,
+        help="concurrent Claude requests for token counting and tagging (default: 8)",
+    )
+    ap.add_argument(
         "--speaker-groups",
         default="public,official",
         help="comma-separated meeting_reading_side.speaker_group values to tag (default: public,official)",
@@ -1075,6 +1193,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
     ns = ap.parse_args(argv)
+    if ns.workers < 1:
+        ap.error("--workers must be >= 1")
     if not ns.dry_run and ns.cap_usd <= 0:
         ap.error("--cap-usd is required (and above 0) unless --dry-run")
     return run(ns)

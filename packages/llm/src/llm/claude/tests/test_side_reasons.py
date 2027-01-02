@@ -518,6 +518,86 @@ def test_official_speaker_group_prompt_and_check_answer() -> None:
 def test_parser_default_speaker_groups_includes_official() -> None:
     ns = sr.build_parser().parse_args(["--all", "--dry-run"])
     assert ns.speaker_groups == "public,official"
+    assert ns.workers == 8
+    with pytest.raises(SystemExit):
+        sr.main(["--question", Q, "--dry-run", "--workers", "0"])
+
+
+def test_parallel_workers_tag_all_and_enforce_hard_cap(tmp_path: Path, monkeypatch) -> None:
+    """#6077: --workers runs concurrently, clears per-side pending files, and never breaches --cap-usd."""
+    import threading
+
+    sides = [
+        sr.Side(f"sid-{i}", "vid-1", Q, "against", "T3", "S2", "They track everyone", "buy the cameras", "Against the cameras")
+        for i in range(4)
+    ]
+    labels = {Q: ("buy the cameras", "Wants the cameras", "Against the cameras")}
+    reply = json.dumps(
+        {
+            "reasons": [
+                {
+                    "kind": "reason",
+                    "slug": "no-oversight",
+                    "evidence_quote": "nobody ever voted on this contract",
+                    "evidence_turn_id": "T5",
+                }
+            ],
+            "speaker_check": "resident",
+        }
+    )
+
+    barrier = threading.Barrier(2, timeout=2.0)
+    use_barrier = True
+    active = 0
+    max_active = 0
+    guard = threading.Lock()
+    call_cost = 0.0002
+
+    def fake_call_tagger(*a, **k):
+        nonlocal active, max_active
+        with guard:
+            active += 1
+            max_active = max(max_active, active)
+        if use_barrier and max_active <= 2:
+            try:
+                barrier.wait()
+            except threading.BrokenBarrierError:
+                pass
+        with guard:
+            active -= 1
+        return {"text": reply, "cost_usd": call_cost, "error": None}
+
+    monkeypatch.setattr(sr, "call_tagger", fake_call_tagger)
+
+    # Full run with 4 workers writes all 4 unique rows concurrently and leaves zero pending files.
+    out_all = tmp_path / "all"
+    rc = sr.run(
+        _ns(tmp_path, out_dir=str(out_all), dry_run=False, cap_usd=1.0, workers=4),
+        client=object(),
+        count_client=_Counter(),
+        data=(sides, {"vid-1": _turns()}, labels),
+    )
+    assert rc == 0
+    assert max_active >= 2
+    rows = [json.loads(line) for line in next(out_all.glob("*.jsonl")).read_text().splitlines()]
+    assert {r["meeting_reading_side_id"] for r in rows} == {f"sid-{i}" for i in range(4)}
+    assert list(out_all.glob("*-pending.json")) == []
+
+    # Tight cap where each settled call costs one full reserve fits at most 2 of 4 -> stops with exit code 2.
+    use_barrier = False
+    one_reserve = sr.worst_case_usd(sr.DEFAULT_MODEL, 900, 900)
+    call_cost = one_reserve
+    out_cap = tmp_path / "cap"
+    rc_cap = sr.run(
+        _ns(tmp_path, out_dir=str(out_cap), dry_run=False, cap_usd=one_reserve * 2.1, workers=4),
+        client=object(),
+        count_client=_Counter(),
+        data=(sides, {"vid-1": _turns()}, labels),
+    )
+    assert rc_cap == 2
+    rows_cap = [json.loads(line) for line in next(out_cap.glob("*.jsonl")).read_text().splitlines()]
+    assert len(rows_cap) == 2
+    assert list(out_cap.glob("*-pending.json")) == []
 
 
 def test_max_output_tokens_leaves_room_for_haiku_thinking() -> None:
