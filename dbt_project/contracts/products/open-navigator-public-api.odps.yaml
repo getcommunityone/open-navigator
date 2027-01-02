@@ -575,6 +575,11 @@ outputPorts:
   contractId: open-navigator-public-census_tract_zip
   type: table
   description: 'One row per 2020 Census tract with residents: the ZIP area most of them live in.'
+- name: zip_census_area
+  version: 1.0.0
+  contractId: open-navigator-public-zip_census_area
+  type: table
+  description: The Census areas people live in inside a ZIP code, each with its name (#6098).
 - name: meeting_roll_call_item
   version: 1.0.0
   contractId: open-navigator-public-meeting_roll_call_item
