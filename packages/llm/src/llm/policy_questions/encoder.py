@@ -53,9 +53,17 @@ def _try_load_transformer(name: str) -> bool:
 def _encode_transformer(texts: List[str], batch_size: int) -> np.ndarray:
     import torch
 
-    out = []
-    for start in range(0, len(texts), batch_size):
-        batch = texts[start:start + batch_size]
+    total = len(texts)
+    if total == 0:
+        return np.zeros((0, 384), dtype=np.float32)
+    # Sort by length so each batch pads only to its own longest text (~2-3x faster on CPU).
+    order = sorted(range(total), key=lambda i: len(texts[i]))
+    ordered_texts = [texts[i] for i in order]
+    chunks: list[np.ndarray] = []
+    done = 0
+    next_log = 5000
+    for start in range(0, total, batch_size):
+        batch = ordered_texts[start : start + batch_size]
         enc = _tok(batch, padding=True, truncation=True, max_length=256, return_tensors="pt")
         with torch.no_grad():
             model_out = _model(**enc)
@@ -65,8 +73,15 @@ def _encode_transformer(texts: List[str], batch_size: int) -> np.ndarray:
         counts = mask.sum(dim=1).clamp(min=1e-9)
         mean = summed / counts
         mean = torch.nn.functional.normalize(mean, p=2, dim=1)
-        out.append(mean.cpu().numpy().astype(np.float32))
-    return np.vstack(out)
+        chunks.append(mean.cpu().numpy().astype(np.float32))
+        done += len(batch)
+        if total >= 5000 and (done >= next_log or done == total):
+            logger.info("Encoded {:,} / {:,} texts", done, total)
+            next_log += 5000
+    stacked = np.vstack(chunks)
+    out = np.empty_like(stacked)
+    out[order] = stacked
+    return out
 
 
 def _encode_tfidf(texts: List[str]) -> np.ndarray:

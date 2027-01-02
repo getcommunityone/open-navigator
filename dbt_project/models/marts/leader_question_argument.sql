@@ -23,7 +23,19 @@ with latest as (
 ),
 
 matches as (
-    select m.*
+    select
+        m.*,
+        nullif(
+            btrim(
+                regexp_replace(
+                    btrim(coalesce(m.speaker_name, '')),
+                    '^(?:(?:(?:vice|interim|acting|deputy)\s+)?(?:mayor|council\s+member|councilmember|councilman|councilwoman|commissioner|chair|chairman|chairwoman|chairperson|president|alderman|alderwoman|supervisor|director|dr\.?|mr\.?|mrs\.?|ms\.?|member|judge|sheriff|trustee|rep\.?|representative|senator)(?:\s+pro\s+tem)?\s+)+',
+                    '',
+                    'i'
+                )
+            ),
+            ''
+        ) as speaker_name_clean
     from {{ ref('stg_official_turn_reason_match') }} as m
     join latest as l on l.video_id = m.video_id and l.transcript_id = m.transcript_id
     where lower(coalesce(m.speaker_name, '')) not like '%candidate%'
@@ -76,8 +88,8 @@ matched_roster as (
         rd.video_url,
         t.text_filter,
         t.text as served_text,
-        coalesce(rf.person_id, rl.person_id) as matched_person_id,
-        coalesce(rf.full_name, rl.full_name) as matched_full_name
+        coalesce(rf_disp.person_id, rf.person_id, rl.person_id) as matched_person_id,
+        coalesce(rf_disp.full_name, rf.full_name, rl.full_name) as matched_full_name
     from matches as m
     inner join {{ ref('meeting_reading_turn') }} as t
       on t.video_id = m.video_id
@@ -86,17 +98,22 @@ matched_roster as (
      and t.text_filter <> 'held_back'
     left join reading as rd on rd.video_id = m.video_id
     left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = rd.jurisdiction_id
+    left join roster_unique_full as rf_disp
+      on rf_disp.jurisdiction_id = rd.jurisdiction_id
+     and t.speaker_roster_confirmed
+     and t.speaker_display is not null
+     and rf_disp.full_name_norm = lower(btrim(t.speaker_display))
     left join roster_unique_full as rf
       on rf.jurisdiction_id = rd.jurisdiction_id
-     and m.speaker_name is not null
-     and rf.full_name_norm = lower(btrim(m.speaker_name))
+     and m.speaker_name_clean is not null
+     and rf.full_name_norm = lower(m.speaker_name_clean)
     left join roster_unique_last as rl
       on rl.jurisdiction_id = rd.jurisdiction_id
-     and m.speaker_name is not null
-     and rl.last_name = lower(regexp_replace(btrim(m.speaker_name), '^.*\s', ''))
+     and m.speaker_name_clean is not null
+     and rl.last_name = lower(regexp_replace(m.speaker_name_clean, '^.*\s', ''))
      and (
-         m.speaker_name !~ '^\S+\s+\S+'
-         or lower(split_part(rl.full_name, ' ', 1)) = lower(split_part(btrim(m.speaker_name), ' ', 1))
+         m.speaker_name_clean !~ '^\S+\s+\S+'
+         or lower(split_part(rl.full_name, ' ', 1)) = lower(split_part(m.speaker_name_clean, ' ', 1))
      )
 )
 
