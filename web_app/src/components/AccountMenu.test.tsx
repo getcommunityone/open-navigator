@@ -14,9 +14,10 @@ const draw = (props: Partial<AccountMenuProps> = {}) => {
     />,
   )
 }
+/** The words between the tags. */
+const words = (html: string) => [...`>${html}<`.matchAll(/>([^<]+)</g)].map((m) => m[1]).join('').split('&amp;').join('&').trim()
 /** The words of each button and link, in the order they are drawn. */
-const items = (html: string) =>
-  [...html.matchAll(/<(button|a)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim())
+const items = (html: string) => [...html.matchAll(/<(button|a)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => words(m[2]))
 const MENUS = { 'signed out': draw(), 'signed in': draw({ user: {} }), admin: draw({ user: { is_admin: true } }) }
 
 describe('the account menu (#6100)', () => {
@@ -24,7 +25,7 @@ describe('the account menu (#6100)', () => {
     expect(SIGN_IN_ORDER[0]).toBe('google')
     const html = draw()
     expect(items(html).slice(0, 4)).toEqual(['Continue with Google', 'Facebook', 'GitHub', 'Hugging Face'])
-    expect(html.slice(0, html.indexOf('Continue with Google')).replace(/<[^>]+>/g, '')).toBe('')
+    expect(words(html)).toMatch(/^Continue with Google/)
     expect(items(draw({ sound: { on: true, onToggle: () => undefined } }))[0]).toBe('Continue with Google')
   })
 
