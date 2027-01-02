@@ -28,8 +28,8 @@ matches as (
         nullif(
             btrim(
                 regexp_replace(
-                    coalesce(m.speaker_name, ''),
-                    '^\s*(?:(?:vice|interim|acting|deputy|pro\s+tem)\s+)?(?:mayor|council\s+member|councilmember|councilman|councilwoman|council|commissioner|chair|chairman|chairwoman|chairperson|president|alderman|alderwoman|supervisor|director|dr\.?|mr\.?|mrs\.?|ms\.?|member|judge|sheriff|trustee|rep\.?|representative|senator)\s+',
+                    btrim(coalesce(m.speaker_name, '')),
+                    '^(?:(?:(?:vice|interim|acting|deputy)\s+)?(?:mayor|council\s+member|councilmember|councilman|councilwoman|commissioner|chair|chairman|chairwoman|chairperson|president|alderman|alderwoman|supervisor|director|dr\.?|mr\.?|mrs\.?|ms\.?|member|judge|sheriff|trustee|rep\.?|representative|senator)(?:\s+pro\s+tem)?\s+)+',
                     '',
                     'i'
                 )

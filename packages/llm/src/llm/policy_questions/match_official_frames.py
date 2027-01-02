@@ -418,9 +418,8 @@ _LOAD_TURNS_SQL = """
     JOIN latest la ON la.video_id = t.video_id AND la.transcript_id = t.transcript_id
     JOIN video_props vp ON vp.video_id = t.video_id
     WHERE lower(coalesce(t.role, '')) = 'official'
-      AND lower(coalesce(t.speaker_name, '')) NOT LIKE '%candidate%'
+      AND strpos(lower(coalesce(t.speaker_name, '')), 'candidate') = 0
       AND t.turn_text IS NOT NULL
-    ORDER BY t.video_id, t.turn_no
 """
 
 _LOAD_REASONS_SQL = """
@@ -442,13 +441,15 @@ def build_load_turns_sql(
     sql = _LOAD_TURNS_SQL
     params: list[Any] = []
     if min_words > 0:
-        sql += " AND array_length(regexp_split_to_array(btrim(t.turn_text), '\\s+'), 1) >= %s\n"
+        # Fast SQL pre-filter; Python is_eligible_official_turn applies the exact regex word check.
+        sql += " AND array_length(regexp_split_to_array(btrim(t.turn_text), '[^A-Za-z0-9'']+'), 1) >= %s\n"
         params.append(int(min_words))
     if skip_matched_videos:
         sql += (
             f" AND NOT EXISTS (SELECT 1 FROM {BRONZE_TABLE} bm"
-            " WHERE bm.video_id = t.video_id)\n"
+            " WHERE bm.video_id = t.video_id AND bm.transcript_id = t.transcript_id)\n"
         )
+    sql += " ORDER BY t.video_id, t.turn_no\n"
     if limit > 0:
         sql += f" LIMIT {int(limit)}"
     return sql, tuple(params)
@@ -477,7 +478,7 @@ def load_from_db(
             min_words=min_words,
             skip_matched_videos=skip,
         )
-        cur.execute(sql, params)
+        cur.execute(sql, params or None)
         turns = [
             OfficialTurn(
                 video_id=r[0],
@@ -609,7 +610,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.min_margin,
             encoder.model_name(),
         )
-        if args.dry_run:
+        if args.dry_run or not matches:
             continue
         write_conn = db.connect(args.database_url)
         try:
