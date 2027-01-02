@@ -212,13 +212,13 @@ export function saidBoxes(c: TopicSaidCounts | null | undefined, place: string):
   return { title: `${place}: ${fmt(read)} of ${plural(total, 'meeting')} read; the public took a side in ${fmt(sum(sides))}`, unit: 'meetings', groups: gs }
 }
 
-/** Decisions that name the topic against those that only mention it. */
+/** Decisions on the topic against those that only mention it. */
 export function decidedBoxes(d: { on_topic_total: number; in_passing_total: number } | null | undefined, place: string): BoxesSpec | null {
   if (!d) return null
-  const gs = [group('on_topic', 'Names the policy', d.on_topic_total, GROUP_COLORS[0]!), group('in_passing', 'Mentioned in passing', d.in_passing_total, BOX_COLORS.none)]
+  const gs = [group('on_topic', 'On the topic', d.on_topic_total, GROUP_COLORS[0]!), group('in_passing', 'Mentioned in passing', d.in_passing_total, BOX_COLORS.none)]
   const total = sum(gs)
   if (total === 0) return { title: `No decision on this topic on record in ${place}`, unit: 'decisions', groups: gs }
-  return { title: `${place}: ${fmt(d.on_topic_total)} of ${plural(total, 'decision')} name the policy`, unit: 'decisions', groups: gs }
+  return { title: `${place}: ${fmt(d.on_topic_total)} of ${plural(total, 'decision')} ${d.on_topic_total === 1 ? 'is' : 'are'} on the topic`, unit: 'decisions', groups: gs }
 }
 
 /** The recap: what the record holds, one group per kind of record counted. */

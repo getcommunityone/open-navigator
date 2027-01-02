@@ -6,6 +6,9 @@ import { DecisionPanel, SaidQuoteCard } from './TopicRecordCards'
 
 // Test stand-ins, not warehouse figures.
 const dec = (id: string): TopicDecision => ({
+  decision_id: id,
+  source: 'youtube',
+  contested: true,
   event_decision_id: id,
   title: `Decision ${id}`,
   excerpt: 'the <mark>firearms</mark> ordinance',
@@ -42,6 +45,18 @@ describe('DecisionPanel follows the shared display rule (#1289)', () => {
     expect(out).toContain('data-display="units"')
     expect(out).toContain('<details')
     expect(out).toContain('Show the newest 6')
+  })
+  it('an Open Publica vote opens our meeting page and credits Open Publica (#6071)', () => {
+    const vote: TopicDecision = { ...dec('op'), source: 'openpublica', contested: false, event_decision_id: null, decision_url: null, meeting_url: '/meetings/openpublica/m1', video_url: null, source_url: 'https://example.org/m1' }
+    const out = renderToStaticMarkup(
+      <MemoryRouter>
+        <DecisionPanel heading="Decisions" total={40} items={[vote]} testId="t" lead="40 decisions." open />
+      </MemoryRouter>,
+    )
+    expect(out).toMatch(/<a class="topic-story-item-title[^>]*href="\/meetings\/openpublica\/m1"/)
+    expect(out).toContain('Vote record: Open Publica')
+    expect(out).not.toContain('Decision details')
+    expect(out).not.toContain('<details')
   })
   it('draws nothing for 0', () => {
     expect(html(0, 0)).toBe('')

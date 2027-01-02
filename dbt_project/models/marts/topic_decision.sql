@@ -1,4 +1,4 @@
-{{ config(materialized='table', tags=['marts', 'topics']) }}
+{{ config(materialized='table', tags=['marts', 'topics', 'serving']) }}
 
 /*
     Every decision a local meeting took on a curated topic (#6040, part of #6033).

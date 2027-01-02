@@ -26,7 +26,7 @@ import re
 import time
 from datetime import date
 from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import asyncpg
 from core_lib.text import normalize_place_name, place_name_sql
@@ -2549,10 +2549,17 @@ async def topic_states(
 
 
 class TopicDecision(DecisionPeople):
-    """One decision whose headline or statement matched the topic's keywords, with where it was taken and why it is (or
-    isn't) counted as a decision on the topic."""
+    """One decision on the topic, or one that mentions it, with where it was taken and why it is (or isn't) counted as a
+    decision on the topic."""
 
-    event_decision_id: str
+    # The record's own id, unique with `source` (#6071).
+    decision_id: str
+    # 'youtube': our reading of a recording. 'openpublica': a vote Open Publica records.
+    source: Literal["youtube", "openpublica"]
+    # Debated on the record. False for an item taken up without debate.
+    contested: bool
+    # Set only for a debated decision, which has its own page.
+    event_decision_id: Optional[str] = None
     title: str
     # The matched passage of the headline and statement, terms in <mark>…</mark> (render with highlightSnippet).
     excerpt: Optional[str] = None
@@ -2563,10 +2570,12 @@ class TopicDecision(DecisionPeople):
     meeting_name: Optional[str] = None
     # ISO yyyy-mm-dd or None.
     meeting_date: Optional[str] = None
-    # The decision's page (/decisions/{id}).
-    decision_url: str
-    # The meeting's page in the app (/meetings/{event_meeting_id}), or None.
+    # The decision's page (/decisions/{id}), or None when it has none: link its meeting instead.
+    decision_url: Optional[str] = None
+    # The meeting's page in the app (/meetings/{event_meeting_id} or /meetings/openpublica/{meeting_id}), or None.
     meeting_url: Optional[str] = None
+    # Open Publica's page for a vote it records: its terms ask every use to cite it with a link (#2725). Else None.
+    source_url: Optional[str] = None
     # The recording (YouTube). Decisions carry no timestamp, so it opens at the start.
     video_url: Optional[str] = None
     video_id: Optional[str] = None
@@ -2578,7 +2587,7 @@ class TopicDecision(DecisionPeople):
 class TopicDecisionList(BaseModel):
     topic_id: int
     topic_slug: Optional[str] = None
-    # Every decision in scope whose text matched the topic, and the split of them.
+    # Every decision in scope on the topic or mentioning it, and the split of them.
     total: int = 0
     on_topic_total: int = 0
     in_passing_total: int = 0
@@ -2587,8 +2596,36 @@ class TopicDecisionList(BaseModel):
     in_passing: List[TopicDecision] = []
 
 
-_TOPIC_DECISIONS_SQL = """
-    SELECT d.event_decision_id, d.headline, d.decision_statement, d.outcome, d.jurisdiction_name, d.state_code, d.state,
+# "On the topic" (#6071): every row of the shared table for the scope, newest first. No limit, so the total is the table's.
+_TOPIC_DECISION_ROWS_SQL = """
+    SELECT t.decision_id, t.source, t.contested, t.headline, t.outcome, t.votes_for, t.votes_against, t.jurisdiction_name,
+           t.state_code, t.state, t.event_meeting_id, t.meeting_id, t.video_id, t.meeting_date::text AS meeting_date
+    FROM topic_decision t
+    WHERE t.topic_id = $1
+      AND ($2::text IS NULL OR t.state_code = $2::text)
+      AND ($3::text IS NULL OR """ + place_name_sql("t.jurisdiction_name", "$3::text") + """)
+    ORDER BY t.meeting_date DESC NULLS LAST, t.topic_decision_id DESC
+"""
+
+# What a listed debated decision also shows: its statement, who was on each side and the body.
+_DECISION_DETAIL_SQL = """
+    SELECT d.event_decision_id, d.decision_statement, d.jurisdiction_type, d.competing_views::text AS competing_views,
+           (SELECT ds.speaker_ids::text FROM decision_speakers ds WHERE ds.event_decision_id = d.event_decision_id) AS speaker_ids,
+           ts_headline('english', d.decision_statement, to_tsquery('english', $2),
+                       'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>') AS excerpt
+    FROM event_decision d
+    WHERE d.event_decision_id = ANY($1::text[])
+"""
+
+_MEETING_BODY_SQL = "SELECT event_meeting_id::text AS id, body_name, NULL::text AS jurisdiction_type, NULL::text AS source_url FROM event_meeting WHERE event_meeting_id = ANY($1::int[])"
+#: Names Open Publica takes from a video portal's page, not from the body that met. Shown as plain "Meeting".
+_PORTAL_NAMES = frozenset({"default view", "meeting portal", "public meetings"})
+_OPENPUBLICA_BODY_SQL = "SELECT meeting_id AS id, body_name, jurisdiction_type, openpublica_url AS source_url FROM meeting_openpublica WHERE meeting_id = ANY($1::text[])"
+
+# "In passing": debated decisions whose headline or statement matched the topic's keywords and that aren't in the table.
+_DECISIONS_IN_PASSING_SQL = """
+    SELECT d.event_decision_id AS decision_id, 'youtube' AS source, TRUE AS contested, d.headline, d.decision_statement,
+           d.outcome, d.jurisdiction_name, d.state_code, d.state,
            d.jurisdiction_type, d.competing_views::text AS competing_views, d.vote_tally::text AS vote_tally,
            (SELECT ds.speaker_ids::text FROM decision_speakers ds WHERE ds.event_decision_id = d.event_decision_id) AS speaker_ids,
            m.event_meeting_id, m.body_name, m.video_id,
@@ -2605,6 +2642,7 @@ _TOPIC_DECISIONS_SQL = """
     WHERE d.search_tsv @@ to_tsquery('english', $1)
       AND ($2::text IS NULL OR d.state_code = $2::text)
       AND ($3::text IS NULL OR """ + place_name_sql("d.city", "$3::text") + """ OR """ + place_name_sql("d.jurisdiction_name", "$3::text") + """)
+      AND NOT EXISTS (SELECT 1 FROM topic_decision t WHERE t.topic_id = $4 AND t.decision_id = d.event_decision_id)
     ORDER BY meeting_date DESC NULLS LAST, d.event_decision_id DESC
     LIMIT 2000
 """
@@ -2624,55 +2662,79 @@ def decision_people_fields(r: dict[str, Any], officials: Any = None) -> dict[str
     return people_fields(r, officials)
 
 
-def shape_topic_decisions(
-    topic_id: int, slug: Optional[str], rows: List[Any], lean: dict[str, dict[str, Any]], limit: int, officials: Any = None
-) -> TopicDecisionList:
-    """Classify every decision in scope (topic_relevance) and keep the newest `limit` of each group."""
-    from api.routes.topic_relevance import classify_decision
+def split_topic_decisions(
+    slug: Optional[str], recorded: List[dict[str, Any]], mentions: List[dict[str, Any]]
+) -> tuple[List[dict[str, Any]], List[dict[str, Any]]]:
+    """(on the topic, in passing), each newest first. A ``topic_decision`` row is on the topic unless the topic's own rules
+    set it aside (topic_relevance.classify_recorded); then it joins the decisions that only mention the topic."""
+    from api.routes.topic_relevance import classify_recorded
 
-    on: List[TopicDecision] = []
-    passing: List[TopicDecision] = []
-    n_on = n_pass = 0
-    for r in rows:
-        reading = lean.get(str(r.get("video_id") or "")) or {}
-        rel, basis = classify_decision(
-            slug, r.get("headline"), r.get("decision_statement"),
-            public_stance=reading.get("public_stance"), vote=reading.get("vote"),
-        )
-        if rel == "on_topic":
-            n_on += 1
-            bucket, room = on, len(on) < limit
-        else:
-            n_pass += 1
-            bucket, room = passing, len(passing) < limit
-        if not room:
-            continue
-        title = (r.get("headline") or r.get("decision_statement") or "Untitled decision").strip()
-        emid = r.get("event_meeting_id")
-        bucket.append(
-            TopicDecision(
-                event_decision_id=str(r["event_decision_id"]),
-                title=title[:150] + ("…" if len(title) > 150 else ""),
-                excerpt=r.get("excerpt"),
-                outcome=r.get("outcome"),
-                jurisdiction_name=r.get("jurisdiction_name"),
-                state_code=r.get("state_code"),
-                state=r.get("state"),
-                meeting_name=r.get("body_name"),
-                meeting_date=r.get("meeting_date"),
-                decision_url=f"/decisions/{r['event_decision_id']}",
-                meeting_url=f"/meetings/{emid}" if emid is not None else None,
-                video_url=youtube_url(r.get("video_id")),
-                video_id=r.get("video_id") if youtube_url(r.get("video_id")) else None,
-                relevance=rel,
-                relevance_basis=basis,
-                **decision_people_fields(r, officials),
-            )
-        )
-    return TopicDecisionList(
-        topic_id=topic_id, topic_slug=slug, total=n_on + n_pass, on_topic_total=n_on, in_passing_total=n_pass,
-        on_topic=on, in_passing=passing,
+    on: List[dict[str, Any]] = []
+    passing = [{**r, "relevance": "in_passing", "basis": "mentions the topic; its headline doesn't name it"} for r in mentions]
+    for r in recorded:
+        relevance, basis = classify_recorded(slug, r.get("headline"))
+        (on if relevance == "on_topic" else passing).append({**r, "relevance": relevance, "basis": basis})
+    passing.sort(key=lambda r: r.get("meeting_date") or "", reverse=True)
+    return on, passing
+
+
+def topic_decision_card(r: dict[str, Any], officials: Any = None) -> TopicDecision:
+    """One listed decision. It opens its own page when it was debated, else our page for the meeting; never the source site."""
+    title = (r.get("headline") or r.get("decision_statement") or "Untitled decision").strip()
+    outcome = (r.get("outcome") or "").strip()
+    openpublica = r["source"] == "openpublica"
+    decision_id = str(r["decision_id"])
+    debated = bool(r["contested"]) and not openpublica
+    meeting = r.get("meeting_id") if openpublica else r.get("event_meeting_id")
+    people = decision_people_fields(r, officials)
+    if "votes_for" in r:
+        people["vote_yes"], people["vote_no"] = r["votes_for"], r["votes_against"]
+    if people.get("vote_yes") is None or people.get("vote_no") is None:
+        people["vote_yes"] = people["vote_no"] = None
+    return TopicDecision(
+        decision_id=decision_id,
+        source=r["source"],
+        contested=bool(r["contested"]),
+        event_decision_id=decision_id if debated else None,
+        title=title[:150] + ("…" if len(title) > 150 else ""),
+        excerpt=r.get("excerpt"),
+        outcome=outcome[:1].upper() + outcome[1:] or None,
+        jurisdiction_name=r.get("jurisdiction_name"),
+        state_code=r.get("state_code"),
+        state=r.get("state"),
+        meeting_name=r.get("body_name"),
+        meeting_date=r.get("meeting_date"),
+        decision_url=f"/decisions/{decision_id}" if debated else None,
+        meeting_url=None if meeting is None else f"/meetings/{'openpublica/' if openpublica else ''}{quote(str(meeting), safe='')}",
+        source_url=r.get("source_url"),
+        video_url=youtube_url(r.get("video_id")),
+        video_id=r.get("video_id") if youtube_url(r.get("video_id")) else None,
+        relevance=r["relevance"],
+        relevance_basis=r["basis"],
+        **people,
     )
+
+
+async def _add_decision_details(conn: Any, rows: List[dict[str, Any]], tsq: str) -> None:
+    """Fill what only the listed ``topic_decision`` rows need: the statement, the people and the body that met."""
+    table = [r for r in rows if "votes_for" in r]
+    debated = [r["decision_id"] for r in table if r["contested"] and r["source"] == "youtube"]
+    ours = sorted({r["event_meeting_id"] for r in table if r.get("event_meeting_id") is not None})
+    theirs = sorted({r["meeting_id"] for r in table if r.get("meeting_id") is not None})
+    details = {r["event_decision_id"]: dict(r) for r in await conn.fetch(_DECISION_DETAIL_SQL, debated, tsq)} if debated else {}
+    bodies: dict[str, dict[str, Any]] = {}
+    if ours:
+        bodies |= {f"youtube:{r['id']}": dict(r) for r in await conn.fetch(_MEETING_BODY_SQL, ours)}
+    if theirs:
+        bodies |= {f"openpublica:{r['id']}": dict(r) for r in await conn.fetch(_OPENPUBLICA_BODY_SQL, theirs)}
+    for r in table:
+        key = r["meeting_id"] if r["source"] == "openpublica" else r["event_meeting_id"]
+        body = bodies.get(f"{r['source']}:{key}") or {}
+        r.update({k: body.get(k) for k in ("body_name", "jurisdiction_type", "source_url")})
+        if (r["body_name"] or "").strip().lower() in _PORTAL_NAMES:
+            r["body_name"] = None
+        if r["source"] == "youtube" and r["contested"]:
+            r.update(details.get(r["decision_id"]) or {})
 
 
 @router.get("/{topic_id}/decisions", response_model=TopicDecisionList)
@@ -2680,11 +2742,13 @@ async def list_topic_decisions(
     topic_id: int = Path(..., description="Topic id."),
     state: Optional[str] = Query(None, description="Optional 2-letter state code."),
     city: Optional[str] = Query(None, description="Optional city; matches the government's whole name, ignoring case and a 'City of' style word."),
-    limit: int = Query(12, ge=1, le=60, description="Decisions listed per group (1..60); the totals are the scope's."),
+    limit: int = Query(12, ge=1, le=300, description="Decisions listed per group (1..300); the totals are the scope's."),
+    offset: int = Query(0, ge=0, le=100_000, description="Decisions on the topic to skip, newest first. 'In passing' always starts at its newest."),
 ) -> TopicDecisionList:
-    """Decisions whose headline or statement matched the topic's keywords, split into decisions on the topic and ones
-    that only mention it (api/routes/topic_relevance.py: deterministic rules and the meeting's AI reading; no model
-    call). An unclassifiable decision is "in passing", never on the topic. Each links its meeting and its page."""
+    """Decisions on the topic, and ones that only mention it. On the topic: every decision in ``topic_decision``, whose
+    headline names the topic, debated or not, from our own readings and Open Publica's votes, less the ones the topic's own
+    rules set aside (api/routes/topic_relevance.py). In passing: those, and debated decisions whose words match the topic's
+    keywords but whose headline doesn't name it. Rules only; no model call. Each links its own page or its meeting's."""
     from api.routes.search import resolve_topic_tsquery
 
     with tracer.start_as_current_span("topic-decisions") as span:
@@ -2699,26 +2763,24 @@ async def list_topic_decisions(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 slug = await conn.fetchval("SELECT query_id FROM civicsearch_topic WHERE topic_id = $1", topic_id)
-                rows = [dict(r) for r in await conn.fetch(_TOPIC_DECISIONS_SQL, tsq, state_code, city_like)]
-                videos = sorted({str(r["video_id"]) for r in rows if r.get("video_id")})
+                recorded = [dict(r) for r in await conn.fetch(_TOPIC_DECISION_ROWS_SQL, topic_id, state_code, city_like)]
+                mentions = [dict(r) for r in await conn.fetch(_DECISIONS_IN_PASSING_SQL, tsq, state_code, city_like, topic_id)]
+                on, passing = split_topic_decisions(slug, recorded, mentions)
+                on_page, passing_page = on[offset : offset + limit], passing[:limit]
+                listed = on_page + passing_page
+                await _add_decision_details(conn, listed, tsq)
                 from api.routes.decision_people import load_officials
 
-                officials = await load_officials(conn, {(r.get("state_code"), r.get("jurisdiction_name")) for r in rows})
-                lean: dict[str, dict[str, Any]] = {}
-                if videos:
-                    try:
-                        choice = await readings.resolve_proposition(
-                            conn, topic_id, None, state_code=state_code, city_like=city_like
-                        )
-                        lean_sql = meeting_labels_sql(choice.slug if choice else None, topic_id == DATA_CENTERS_TOPIC_ID)
-                        lean = {str(r["video_id"]): dict(r) for r in await conn.fetch(lean_sql, topic_id, videos)}
-                    except asyncpg.exceptions.PostgresError as e:
-                        logger.warning("topic decisions: the meeting readings are unavailable ({}); rules only", e)
+                officials = await load_officials(conn, {(r.get("state_code"), r.get("jurisdiction_name")) for r in listed})
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic decisions failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Decisions for this topic are unavailable right now.") from exc
-        out = shape_topic_decisions(topic_id, slug, rows, lean, limit, officials)
+        out = TopicDecisionList(
+            topic_id=topic_id, topic_slug=slug, total=len(on) + len(passing), on_topic_total=len(on), in_passing_total=len(passing),
+            on_topic=[topic_decision_card(r, officials) for r in on_page],
+            in_passing=[topic_decision_card(r, officials) for r in passing_page],
+        )
         span.set_attribute("topics.decisions_total", out.total)
         span.set_attribute("topics.decisions_on_topic", out.on_topic_total)
         return await redact_response(out, SNIPPET_FIELDS)

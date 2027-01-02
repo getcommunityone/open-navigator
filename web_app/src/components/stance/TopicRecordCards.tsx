@@ -84,18 +84,23 @@ export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
 }
 
 /**
- * One decision card (#1293): its title links the decision's page; the meeting's name and date link the recording (decisions
- * carry no timestamp, so it opens at the start) or else the meeting page. The whole card opens the decision on a phone.
+ * One decision card (#1293): its title links the decision's page, or our page for its meeting when it has none (#6071: an
+ * item with no debate, or a vote Open Publica records). The whole card opens the same page on a phone.
  */
 export function TopicDecisionCard({ d }: { d: TopicDecision }) {
   const date = fmtDate(d.meeting_date)
   const meetingText = [d.meeting_name ?? 'Meeting', date].filter(Boolean).join(' · ')
   const meetingHref = (d.meeting_url ? meetingPageHref({ url: d.meeting_url }) : internalMeetingUrl(d.video_url)) ?? null
+  const primary = d.decision_url ?? meetingHref
   return (
-    <li className="topic-story-item topic-story-card is-linked" data-testid="decision-card" data-relevance={d.relevance}>
-      <Link to={d.decision_url} className="topic-story-item-title topic-story-card-link">
-        {d.title}
-      </Link>
+    <li className={`topic-story-item topic-story-card${primary ? ' is-linked' : ''}`} data-testid="decision-card" data-relevance={d.relevance}>
+      {primary ? (
+        <Link to={primary} className="topic-story-item-title topic-story-card-link">
+          {d.title}
+        </Link>
+      ) : (
+        <p className="topic-story-item-title">{d.title}</p>
+      )}
       <p className="topic-story-item-meta">
         {[d.jurisdiction_name, d.state_code].filter(Boolean).join(', ')}
         {d.outcome ? ` · ${d.outcome}` : ''}
@@ -116,7 +121,13 @@ export function TopicDecisionCard({ d }: { d: TopicDecision }) {
         ) : (
           <span>{meetingText}</span>
         )}
-        <Link to={d.decision_url}>Decision details</Link>
+        {d.decision_url && <Link to={d.decision_url}>Decision details</Link>}
+        {/* Open Publica's terms ask every use of a meeting to cite it with a link (#2725). */}
+        {d.source_url && (
+          <AnyLink href={d.source_url} label={`Vote record from Open Publica: ${d.title}`}>
+            Vote record: Open Publica
+          </AnyLink>
+        )}
       </p>
     </li>
   )
@@ -134,6 +145,8 @@ export function DecisionPanel({
   items,
   testId,
   lead,
+  open = false,
+  footer,
 }: {
   heading: string
   total: number
@@ -141,20 +154,25 @@ export function DecisionPanel({
   testId: string
   /** The count sentence for the folded form ("6 decisions only mention it in passing."). */
   lead: string
+  /** Show the newest cards outright, whatever the total: the list the screen is for (#6071). */
+  open?: boolean
+  /** The list's last row ("Show more"): a phone's fold (useScreenFit) never splits a list, so the two wait together. */
+  footer?: ReactNode
 }) {
   const display = pickDisplay({ items: total })
   if (display.kind === 'empty' || items.length === 0) return null
   const cards = (
     <ul className="topic-story-list" data-testid={testId}>
       {items.map((x) => (
-        <TopicDecisionCard key={x.event_decision_id} d={x} />
+        <TopicDecisionCard key={x.decision_id} d={x} />
       ))}
+      {footer && <li>{footer}</li>}
     </ul>
   )
   return (
     <section className="topic-story-panel" data-display={display.kind}>
       <h3 className="topic-story-subhead">{heading}</h3>
-      {display.kind === 'list' ? (
+      {open || display.kind === 'list' ? (
         cards
       ) : (
         <>

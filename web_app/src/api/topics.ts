@@ -191,7 +191,12 @@ export async function fetchTopicMeetings(
 
 /** A decision whose record matched the topic (#1293), with its meeting and why it is on the topic or only in passing. */
 export interface TopicDecision extends DecisionPeople {
-  event_decision_id: string
+  /** The record's own id (#6071). `event_decision_id` is set only for a debated decision, which has its own page. */
+  decision_id: string
+  source: 'youtube' | 'openpublica'
+  /** Debated on the record; false for an item taken up without debate. */
+  contested: boolean
+  event_decision_id?: string | null
   title: string
   /** Matched passage, terms in <mark> (render with highlightSnippet). */
   excerpt?: string | null
@@ -201,8 +206,11 @@ export interface TopicDecision extends DecisionPeople {
   state?: string | null
   meeting_name?: string | null
   meeting_date?: string | null
-  decision_url: string
+  /** The decision's own page; null for an item with no debate and for an Open Publica vote, which open their meeting. */
+  decision_url?: string | null
   meeting_url?: string | null
+  /** Open Publica's page for a vote it records, to credit it. */
+  source_url?: string | null
   video_url?: string | null
   video_id?: string | null
   relevance: 'on_topic' | 'in_passing'
@@ -238,10 +246,10 @@ export interface TopicDecisionList {
   in_passing: TopicDecision[]
 }
 
-/** `GET /api/topics/{id}/decisions`: decisions on the topic and ones that only mention it (#1293). */
+/** `GET /api/topics/{id}/decisions`: every decision on the topic (#6071) and ones that only mention it (#1293). */
 export async function fetchTopicDecisions(
   topicId: number,
-  params: { state?: string; city?: string; limit?: number } = {},
+  params: { state?: string; city?: string; limit?: number; offset?: number } = {},
 ): Promise<TopicDecisionList> {
   const res = await api.get<TopicDecisionList>(`/topics/${topicId}/decisions`, { params })
   return res.data

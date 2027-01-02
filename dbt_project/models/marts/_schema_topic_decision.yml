@@ -7,7 +7,7 @@ models:
       items taken up without debate (event_uncontested_item) and votes Open Publica records (openpublica_meeting_vote)
       whose headline names the topic. A decision on two topics is two rows, so never add topics up. Items only noted,
       discussed or announced, school board recordings and recordings that aren't a meeting are left out. Data centers keep
-      their own rules; data_center_decision is this table's data center rows. Not served yet (no serving tag).
+      their own rules; data_center_decision is this table's data center rows. Served: GET /api/topics/{topic_id}/decisions (#6071).
     config:
       materialized: table
       on_schema_change: fail
