@@ -272,7 +272,7 @@ models:
 
 unit_tests:
   # #1299: dc_decisions reads only the recording's preferred analysis (int_preferred_event_analysis),
-  # matching data_center_decision so superseded analyses in append-only event_decision cannot drift
+  # matching topic_decision so superseded analyses in append-only event_decision cannot drift
   # vote tiles away from /api/data-centers/vote-decisions.
   # #1992: the superseded event_meeting row (102) shares vid1 with a data_center_meeting_mention but
   # is not the preferred analysis, so it emits no row (it would inflate meetings_reviewed).

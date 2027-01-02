@@ -3220,9 +3220,9 @@ def build_decision_queries(
     limit: int,
     year: int | None = None,
 ) -> tuple[str, list[Any], str, list[Any]]:
-    """(counts SQL, params, items SQL, params) over ``data_center_decision``. Which decisions are
+    """(counts SQL, params, items SQL, params) over ``topic_decision``'s data center rows (#6119). Which decisions are
     about a data center is decided in dbt; this only counts and lists them, newest first."""
-    where: list[str] = []
+    where: list[str] = [f"d.topic_id = {DATA_CENTER_TOPIC_ID}"]
     params: list[Any] = []
     if scope.state_code:
         params.append(scope.state_code)
@@ -3234,20 +3234,20 @@ def build_decision_queries(
     if year is not None:
         params.append(year)
         where.append(f"EXTRACT(YEAR FROM d.meeting_date)::int = ${len(params)}")
-    where_sql = " AND ".join(where) or "TRUE"
+    where_sql = " AND ".join(where)
     counts_sql = (
         "SELECT count(*) FILTER (WHERE d.contested)::int AS contested, "
         "count(*) FILTER (WHERE NOT d.contested)::int AS uncontested, "
         "count(DISTINCT d.event_meeting_id)::int AS meetings "
-        f"FROM data_center_decision d WHERE {where_sql}"
+        f"FROM topic_decision d WHERE {where_sql}"
     )
     item_params = [*params, limit]
     items_sql = (
-        "SELECT d.data_center_decision_id, d.contested, d.headline, d.outcome, d.votes_for, d.votes_against, "
+        "SELECT d.decision_id AS data_center_decision_id, d.contested, d.headline, d.outcome, d.votes_for, d.votes_against, "
         "d.vote_text, d.meeting_date, d.jurisdiction_name, d.state_code, d.video_url, d.decision_url, "
         "CASE WHEN d.event_meeting_id IS NOT NULL THEN '/meetings/' || d.event_meeting_id::text END AS meeting_url "
-        f"FROM data_center_decision d WHERE {where_sql} "
-        "ORDER BY d.meeting_date DESC NULLS LAST, d.data_center_decision_id "
+        f"FROM topic_decision d WHERE {where_sql} "
+        "ORDER BY d.meeting_date DESC NULLS LAST, d.decision_id "
         f"LIMIT ${len(item_params)}"
     )
     return counts_sql, params, items_sql, item_params
@@ -3255,7 +3255,7 @@ def build_decision_queries(
 
 def decision_headlines_sql(scope: JobClaimScope, year: int | None = None) -> tuple[str, list[Any]]:
     """Every decision headline in scope, for the on-topic / in-passing counts (#1293)."""
-    where: list[str] = []
+    where: list[str] = [f"d.topic_id = {DATA_CENTER_TOPIC_ID}"]
     params: list[Any] = []
     if scope.state_code:
         params.append(scope.state_code)
@@ -3267,7 +3267,7 @@ def decision_headlines_sql(scope: JobClaimScope, year: int | None = None) -> tup
     if year is not None:
         params.append(year)
         where.append(f"EXTRACT(YEAR FROM d.meeting_date)::int = ${len(params)}")
-    return f"SELECT d.headline FROM data_center_decision d WHERE {' AND '.join(where) or 'TRUE'}", params
+    return f"SELECT d.headline FROM topic_decision d WHERE {' AND '.join(where)}", params
 
 
 async def _decision_people(items: list["DataCenterDecision"]) -> None:
@@ -3356,7 +3356,7 @@ async def data_center_decisions(
                     headlines = [r["headline"] for r in await conn.fetch(head_sql, *head_params)]
         except asyncpg.exceptions.UndefinedTableError as e:
             span.set_attribute("decisions.relation_missing", True)
-            logger.warning("data-centers: 'data_center_decision' isn't here yet ({}); unavailable", e)
+            logger.warning("data-centers: 'topic_decision' isn't here yet ({}); unavailable", e)
             return await redact_response(DataCenterDecisionsResponse(scope=applied, available=False), SNIPPET_FIELDS | {"vote_text"})
         except Exception as e:  # noqa: BLE001
             span.record_exception(e)

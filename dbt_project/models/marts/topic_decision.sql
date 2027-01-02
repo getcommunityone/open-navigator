@@ -16,7 +16,7 @@
 
     DATA CENTERS (topic 100001) keep the rules they have had since #933: is_data_center_decision for our own readings,
     int_data_center_openpublica__vote for Open Publica (which also takes a vote linked to a data center comment), and
-    vote_side. data_center_decision is this table's data center rows, so the two always agree.
+    vote_side. data_center_decision is a copy of those rows that nothing reads (#6119).
 
     COUNTED ONCE:
       * An uncontested item that reads like a debated decision on the same topic in the same meeting is dropped: pg_trgm

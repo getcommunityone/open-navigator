@@ -8,7 +8,7 @@ description: How story headlines read which way a recorded vote went, how the th
 
 **Issue:** [#1290](https://github.com/getcommunityone/open-navigator/issues/1290), following
 [#1289](https://github.com/getcommunityone/open-navigator/issues/1289) (PR #1298), which added the stance minimum, the vote
-check and the shared display rule. **Code:** `dbt_project/models/marts/data_center_decision.sql` (`vote_side`),
+check and the shared display rule. **Code:** `dbt_project/models/marts/topic_decision.sql` (`vote_side`),
 `api/routes/topic_caption_facts.py`, `web_app/src/utils/stanceEvidence.ts`, `web_app/src/utils/storyCaption.ts`,
 `web_app/src/components/stance/useScreenFit.ts`.
 
@@ -19,7 +19,7 @@ data centers: nationally 11 of the 12 tallied decisions passed (79–10), but 5 
 (Manitowoc County's 18-month moratorium passed 23–0). The summed votes turned "America hates data centers." into "America is
 divided on data centers." on the strength of moratoriums.
 
-**Decision.** `data_center_decision.vote_side` (dbt, a keyword reading of the item's own words, not a model's) says which way
+**Decision.** `topic_decision.vote_side` (dbt, a keyword reading of the item's own words, not a model's) says which way
 each tallied vote went for the data center:
 
 | Motion | Passed | Failed |

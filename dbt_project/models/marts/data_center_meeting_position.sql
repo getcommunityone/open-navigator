@@ -22,7 +22,7 @@
     number, a numeric string or null. A decision has a recorded tally only when BOTH parse
     as whole numbers. dc_decisions reads only the recording's preferred analysis
     (int_preferred_event_analysis mapped through int_event_meeting_key, the same rule as
-    data_center_decision, #1299, #2695) so superseded analyses in append-only event_decision
+    topic_decision, #1299, #2695) so superseded analyses in append-only event_decision
     never drift the vote tiles from the drill-down list. event_decision.analysis_id is the
     stable meeting id, not the bronze analysis id. decisions_with_tally counts those among the meeting's data center
     decisions; votes_for / votes_against sum them and are NULL (not 0) when there is none.

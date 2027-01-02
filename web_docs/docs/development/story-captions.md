@@ -308,7 +308,7 @@ Contract: caption facts add `official_against_meetings`, `official_for_meetings`
 [#1290](https://github.com/getcommunityone/open-navigator/issues/1290) revises #1289 below; the reasons are in
 [Story vote direction, speaker sources and phone fit](story-vote-direction-and-phone-fit.md).
 
-- **Votes.** The vote check reads which way each tallied vote went for the topic (`data_center_decision.vote_side`: a passed
+- **Votes.** The vote check reads which way each tallied vote went for the topic (`topic_decision.vote_side`: a passed
   moratorium is against, a passed approval or delay is for) and leans a way only with two thirds of the decisions. This
   answers #1289's caveat below; nationally the votes are mixed (7 for, 5 against), so the title is "America hates data
   centers." again.

@@ -147,7 +147,7 @@ TOPIC_RULES: dict[str, TopicRules] = {
         off=(r"\bsegways?\b", r"\bpersonal assistive\b", r"\bculvert\b", r"\bmountain bike\b", r"\bfeasibility\b"),
         on=(r"\b(?:bike|bicycle) lanes?\b", r"\bbikeway\b", r"\bprotected lanes?\b", r"\broad diet\b", r"\bcycle tracks?\b"),
     ),
-    # Data centers (the Data Center Story's decisions, data_center_decision): the decision names a data center project or
+    # Data centers (the Data Center Story's decisions, topic_decision): the decision names a data center project or
     # rule. Not: a procedural reshuffle, a candidate forum, a government's own server room.
     "data-centers": TopicRules(
         off=(

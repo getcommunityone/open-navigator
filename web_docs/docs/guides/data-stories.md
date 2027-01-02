@@ -496,7 +496,7 @@ Each panel takes its form from the shared display rule (`pickDisplay`, [#1289](h
 opens the decision's page (`/decisions/:id`), or our page for its meeting when it has none of its own, and the whole card is the
 tap target. An Open Publica vote also links its Open Publica record, as their terms ask. The neutral line is on the screen.
 
-The Data Center Story's Decisions screen uses the same rules on `data_center_decision` headlines: its squares group into
+The Data Center Story's Decisions screen uses the same rules on the data center headlines in `topic_decision`: its squares group into
 **On a data center** and **Mentioned in passing** (`counts.on_topic`, `counts.in_passing` on
 `GET /api/data-centers/decisions`), a square opens the decision page, else the meeting page, else the recording, and the
 screen's line says how many are on a data center.

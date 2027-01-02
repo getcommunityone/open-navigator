@@ -19,7 +19,7 @@ any other single topic, unless the thing itself exists only for that topic (a da
 
 | Step | Shared table | Takes over from | Status |
 |---|---|---|---|
-| 1 | `topic_decision` | `data_center_decision` | Done (#6040). `data_center_decision` is now its data center rows |
+| 1 | `topic_decision` | `data_center_decision` | Done (#6040). Nothing reads `data_center_decision` any more (#6119) |
 | 2 | `topic_upcoming` (exists) | Nothing to build | Hearings on every topic are already here (see below) |
 | 3 | `topic_comment` | `data_center_comment` | Done (#6053). `data_center_comment` is now its data center rows |
 | 3b | To decide | `data_center_comment_place`, `data_center_public_comment` | Places named in a comment could cover every topic; `data_center_public_comment` stays until then |
@@ -30,8 +30,22 @@ any other single topic, unless the thing itself exists only for that topic (a da
 **Stays separate:** `data_center_site` and its tables, `data_center_employment` and `data_center_job_source`. They describe
 buildings and jobs that only this topic has, as `alpr_camera` and `homeless_resource` do for theirs.
 
-Each step keeps the old table's name and columns as a selection from the shared one, so the API and the site don't change. No
-warehouse table is deleted without the owner's yes.
+Each step first keeps the old table's name and columns as a selection from the shared one, so the API and the site don't
+change. Then the readers move to the shared table, and the old one can go.
+
+## Which old tables can go
+
+On 2 January 2027 the owner said yes to deleting six data center tables once nothing uses them. A table goes only when its rows
+are in the shared one. Counted that day on the local warehouse, data center rows only:
+
+| Old table | Old | In the shared table too | What is left to do |
+|---|---|---|---|
+| `data_center_decision` | 732 | 732 | Nothing reads it (#6119). Delete it |
+| `data_center_comment` | 2,601 | 2,601 | Move its readers |
+| `data_center_openpublica_comment` | 3,140 | 2,997 | `topic_openpublica_comment` must take comments linked to a data center vote |
+| `data_center_meeting_mention` (meetings) | 10,335 | 9,208 | The matching rules differ, and three tables have keys to it |
+| `data_center_agenda_item` | 84 | 81 | Its concerns and matched site need a home |
+| `data_center_meeting_lean` (meetings) | 2,656 | 0 | `topic_meeting_lean` has no data center rows yet |
 
 ## Hearings are already shared
 
