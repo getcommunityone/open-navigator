@@ -2,6 +2,10 @@
 
 Loaded when working under `web_app/`. Moved from the root `CLAUDE.md`; the root rules still apply.
 
+## Signed In, My Block Is the Default Place (MANDATORY, owner, 2027-01-02, #6054, #6103)
+Home (`/`) and Reels (`/reels`) open on **My block** for a signed-in reader with a neighborhood saved, and Home asks for one when none
+is. Don't change `showsBlock()`, `startsOnBlock()` or their tests without the owner's yes.
+
 ## The Phone Footer Stays Nearly Empty (MANDATORY, owner, 2027-01-01, #6028)
 On a phone (under 768 px) the site footer shows only Privacy Policy, Terms of Service, Corrections and the one nonprofit line. **Never
 show section links, social icons or any other link there, and never bring them back in a redesign**: the owner has asked for this

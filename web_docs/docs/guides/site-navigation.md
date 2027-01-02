@@ -261,7 +261,7 @@ going on near my home?". Each town's front page links to it. The reader presses 
 - **Left out, and the page says so:** meetings (they have no location), data center sites known only by town, and
   shelters that keep their location private. Feed America rows with no page of their own are left out too (#4281).
 - **A kind that can't be read** says "We couldn't load …", never "none".
-- **Follow my neighborhood** comes after a location answer, not a ZIP one (`NeighborhoodFollow.tsx`, `lib/myNeighborhood.ts`). A
+- **Save as My block** (was "Follow my neighborhood") comes after a location answer, not a ZIP one (`NeighborhoodFollow.tsx`, `lib/myNeighborhood.ts`). A
   signed-in reader saves the answer's Census block group, an area of about 600 to 3,000 people, with
   `PUT /api/me/neighborhood` (`api/routes/my_neighborhood.py`). The page says so before the button, and says the location
   isn't saved. A signed-out reader signs in first and shares the location again, because we don't keep it.

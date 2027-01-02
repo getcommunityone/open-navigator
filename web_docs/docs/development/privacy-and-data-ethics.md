@@ -449,7 +449,7 @@ in served data stay "First L." unless the person claims their comment and choose
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
   and keep nothing: not the point, its block or its block group. The reader is shown their own tract and block (#5562). Distances are rounded to a tenth of a mile, and a decision is listed
   without the address it is about. If a
-  reader then chooses "Follow my neighborhood", only its Census block group is saved, an area of about 600 to 3,000
+  reader then chooses "Save as My block", only its Census block group is saved, an area of about 600 to 3,000
   people, in `user_neighborhood`. It is never counted in public, logged or sent to analytics. "Stop following" clears it
   at once, and deleting the account removes the row. An
   error's text can hold the point (the Census link is in it), so only the error's type is logged or traced;

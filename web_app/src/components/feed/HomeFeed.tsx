@@ -20,7 +20,7 @@ import WeeklyBox from './WeeklyBox'
 /** Where the two columns become one (the page's own CSS changes at the same width). */
 const NARROW = '(max-width: 899px)'
 
-export default function HomeFeed({ params, sources, own, ownFailed, saved, town, townId, townPending, towns, reader, live, titles, weeklyAsked, onWeekly }: {
+export default function HomeFeed({ params, sources, own, ownFailed, saved, town, townId, townPending, towns, reader, live, titles, askBlock = false, weeklyAsked, onWeekly }: {
   params: URLSearchParams
   sources: FeedSource[]
   own: OwnTab
@@ -36,6 +36,8 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
   reader: ReaderFollows
   live: readonly LiveStory[]
   titles: ReadonlyMap<string, string>
+  /** Signed in, with no neighborhood saved yet (#6103). */
+  askBlock?: boolean
   /** The reader pressed "Get weekly email" before they had a town: its box opens at the next step. */
   weeklyAsked: boolean
   onWeekly: () => void
@@ -72,6 +74,7 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
           params={params}
           sources={sources}
           own={own}
+          askBlock={askBlock}
           notice={nationalInstead(params, scope, ownTown(saved), ownFailed)}
           between={{ afterFirst: narrow ? <>{weekly}{coming.none ? null : next}</> : null, afterSecond: narrow ? <>{votes}{coming.none ? next : null}</> : null, talking }}
         />
