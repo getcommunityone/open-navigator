@@ -4,8 +4,10 @@ seeds:
   - name: curated_viral_reel_seed
     description: >
       Owner-approved, audited full-segment viral meeting moments surfaced in Reels as kind='viral' (#5959, #5926).
-      No minor or private resident full names are permitted. Every row must pass adult verification, safety review,
-      and the 15-360 second full-segment bounds before entering public.reel.
+      No minor or private resident full names are permitted in headlines or text. Every row must pass safety review
+      and the 15-360 second full-segment bounds before entering public.reel. Audited clips with
+      speaker_adult_verified = false are allowed only for non-school general public meetings already published on an
+      official channel (AGENTS.md, "Minors and students").
     columns:
       - name: reel_id
         description: "Primary key for the curated viral reel."
@@ -44,7 +46,7 @@ seeds:
                   - 'taxes_spending_salaries'
                   - 'meeting_confrontations'
       - name: speaker_adult_verified
-        description: "True only when the featured speaker(s) are confirmed adults (never minors/students under 18)."
+        description: "True when the featured speaker(s) are confirmed adults. False is permitted only for audited young speakers at non-school general public meetings (never school-board meetings, never named in headlines or text)."
         data_tests:
           - not_null
       - name: safety_approved

@@ -72,11 +72,13 @@ describe('Top-10 viral moments row on Home (#6058)', () => {
     expect(html).toContain('<ol ')
   })
 
-  it('uses hand-picked better frames and archive.org thumbnails for file clips', () => {
+  it('uses hand-picked better frames, archive.org thumbnails, and portal reel stills for file clips', () => {
     const file = { player: 'file' as const, mediaUrl: 'https://archive.org/download/worma-City_Council/City_Council.mp4' }
+    const portal = { player: 'file' as const, mediaUrl: 'https://cpmedia.azureedge.net/pittsburgca/d90beb74f5.mp4' }
     expect(pictures(clip('a', 402_000, { videoId: 'PggYDUr7rPI' }))[0]?.src).toBe('https://i.ytimg.com/vi/PggYDUr7rPI/hq1.jpg')
     expect(draw([clip('a', 402_000, { ...file, videoId: 'PggYDUr7rPI' })])).toContain('src="https://i.ytimg.com/vi/PggYDUr7rPI/hq1.jpg"')
     expect(draw([clip('a', 402_000, file)])).toContain('src="https://archive.org/services/img/worma-City_Council"')
+    expect(pictures(clip('viral-pittsburg-2026-07-20', 1_700_000, portal))[0]?.src).toContain('/reels/stills/viral-pittsburg-2026-07-20.jpg')
   })
 
   it('caps at ten cards and renders nothing when empty', () => {

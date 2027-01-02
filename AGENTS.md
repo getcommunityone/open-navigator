@@ -372,8 +372,7 @@ conflict, the rule wins: stop and ask the owner.
   minors. No voiceprint is made in a state until that state's law is confirmed and recorded in
   [Voice fingerprints and biometric law](web_docs/docs/development/voice-fingerprints-and-biometric-law.md) (#3560).
   Storing meeting audio is not a voiceprint and is allowed.
-- **Minors and students.** Never name, quote or tag a child or student identified in a meeting or document (school
-  board meetings, FERPA). No accounts under 13 (COPPA).
+- **Minors and students.** Never name or tag a child or student in text, and never quote or show a student from school-board meetings or education records (FERPA). A video clip of a young person speaking at a general public meeting (such as a city or county council) that is already published on an official channel may be shown in Reels without naming the speaker in headlines or text. No accounts under 13 (COPPA).
 - **Obituaries: the person who died is the one exception (owner, 2026-12-11, #3239).** An obituary may name the
   deceased in full. Every living person in it keeps the rules above: other people's names are served as "First L.",
   grandchildren and other children are not named (a count instead), no home addresses, and no health or religion is

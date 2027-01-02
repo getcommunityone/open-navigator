@@ -36,8 +36,9 @@
                        topic's own name. topic_mentions and matched_phrases say why it is here: how often the topic is said
                        in the clip, and with which of our phrases.
       kind 'viral'   : an audited, owner-approved full-segment viral moment from curated_viral_reel_seed (15-360s).
-                       Not a decision: outcome, votes and event_decision_id are null. Requires speaker_adult_verified = true,
-                       safety_approved = true, and clean listing/speech checks.
+                       Not a decision: outcome, votes and event_decision_id are null. Requires safety_approved = true
+                       and clean listing/speech checks; speaker_adult_verified = false is permitted only for non-school
+                       general public meetings (AGENTS.md, "Minors and students").
     FKs: event_meeting_id -> event_meeting (null when the recording has no meeting page), jurisdiction_id -> jurisdictions.
     The topics of all kinds are in reel_topic.
 
@@ -154,8 +155,14 @@ viral as (
     from {{ ref('curated_viral_reel_seed') }} as v
     inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = v.jurisdiction_id
     left join meeting as m on v.player = 'youtube' and m.video_id = v.video_id
-    where v.speaker_adult_verified = true
-      and v.safety_approved = true
+    where v.safety_approved = true
+      and (
+          v.speaker_adult_verified = true
+          or (
+              coalesce(v.jurisdiction_id, '') !~* 'school'
+              and coalesce(v.body_name, '') !~* 'school|board of education|board of managers'
+          )
+      )
       and v.end_seconds between v.start_seconds + 15 and v.start_seconds + 360
       and (coalesce(v.headline, '') || ' ' || coalesce(v.body_name, '') || ' ' || coalesce(j.name, '')) !~* {{ reel_unsafe_listing_pattern() }}
       and coalesce(v.headline, '') !~* {{ reel_unsafe_speech_pattern() }}
