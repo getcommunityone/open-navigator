@@ -5,7 +5,7 @@ title: "feat(reels): allow official public-meeting clips of young speakers and a
 author: jcbowyer
 reviewed_at: 2027-01-02
 reviewer: github-actions
-head_sha: 2bdd98d70227526fedb6d0599c8b829ca4191578
+head_sha: b60e5aa8b1d805744e602cd0feedff6c143995e4
 verdict: approve
 ---
 
@@ -23,6 +23,7 @@ Automated review (#648) for PR #6082 on `feat/6079-allow-youth-public-meeting-re
 - `dbt_project/models/marts/reel_topic.sql`
 - `dbt_project/seeds/_schema_curated_viral_reel_seed.yml`
 - `dbt_project/seeds/curated_viral_reel_seed.csv`
+- `pull_requests/pr-6082-review.md`
 - `tests/test_api_reels_viral_5959.py`
 - `web_app/src/components/home/HomeViral.test.tsx`
 - `web_app/src/components/home/HomeViral.tsx`
@@ -30,7 +31,7 @@ Automated review (#648) for PR #6082 on `feat/6079-allow-youth-public-meeting-re
 
 ## CI Status
 
-See the PR checks on `2bdd98d70227`.
+See the PR checks on `b60e5aa8b1d8`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
