@@ -1,5 +1,7 @@
 """Ready-to-play clips for the Reels page (#5432, #5580).
 
+``GET /api/reels/{reel_id}`` is one clip of that list (#5998).
+
 ``GET /api/reels?kinds=&topic=&place=&theme=&state=&meeting=&q=&block=&block_group=&tract=&fallback=&limit=&offset=``
 
 Reads ``public.reel`` (one row per playable YouTube clip, or video file of Open Publica or a city's meeting portal), ``public.reel_topic`` with ``public.civicsearch_topic`` for each
@@ -38,6 +40,8 @@ from api.routes.search_postgres import get_db_pool
 from api.routes.topics import _DETAIL_SQL
 
 router = APIRouter(prefix="/reels", tags=["reels"])
+#: One clip by its id (#5998). The apps add it after every other reels router: it would read "overview" as an id.
+clip_router = APIRouter(prefix="/reels", tags=["reels"])
 tracer = trace.get_tracer(__name__)
 
 ReelKind = Literal["decision", "topic", "viral", "side"]
@@ -691,3 +695,26 @@ async def list_reels(
             ),
             SNIPPET_FIELDS | {"outcome"},
         )
+
+
+@clip_router.get("/{reel_id}", response_model=ReelClip, responses={404: {"description": "We don't serve this clip."}})
+async def get_reel(reel_id: StillId) -> ReelClip:
+    """One clip by its id, as the list serves it, for an address that names it (#5998)."""
+    with tracer.start_as_current_span("reels-one") as span:
+        span.set_attribute("reels.reel_id", reel_id)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    f"SELECT {_COLUMNS} FROM reel c{_DECISION_LATERAL} WHERE {_SAFE} AND c.reel_id = $1::text", reel_id
+                )
+        except Exception as exc:
+            logger.exception("reels: one clip failed")
+            span.record_exception(exc)
+            # A failed query is not "we don't have it" (#816).
+            raise HTTPException(status_code=503, detail="Clips are unavailable right now.") from exc
+        if row is None or is_unsafe(row["headline"], row["body_name"], row["jurisdiction_name"], row["outcome"]):
+            raise HTTPException(status_code=404, detail="We don't serve this clip.")
+        clip = _clip(row)
+        add_summary([clip])
+        return await redact_response(clip, SNIPPET_FIELDS | {"outcome"})

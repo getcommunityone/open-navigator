@@ -824,6 +824,8 @@ app.include_router(my_block_routes.router, prefix="/api")
 from api.routes import reel_map as reel_map_routes
 
 app.include_router(reel_map_routes.router, prefix="/api")
+# One clip by its id, after the other reels routes: it would read "overview" as an id (#5998).
+app.include_router(reels_routes.clip_router, prefix="/api")
 # Quotes for Home's "What people say at meetings" row (#5492).
 from api.routes import meeting_quotes as meeting_quotes_routes
 
