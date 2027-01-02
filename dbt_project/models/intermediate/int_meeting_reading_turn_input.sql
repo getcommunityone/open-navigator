@@ -127,12 +127,24 @@ roster_hash as (
     group by p.jurisdiction_id
 ),
 
+us_state_hash as (
+    select md5(coalesce(string_agg(distinct lower(trim(state_name)), E'\n' order by lower(trim(state_name))), '')) as us_state_sig
+    from {{ ref('jurisdictions') }}
+    where state_name is not null
+),
+
 state_allow_hash as (
     select
         j.state_code::text as state_code,
-        md5(string_agg(j.name, E'\n' order by j.name)) as state_sig
+        md5(
+            string_agg(
+                concat_ws('|', coalesce(j.name, ''), coalesce(j.display_name, ''), coalesce(j.county_name, '')),
+                E'\n'
+                order by j.jurisdiction_id
+            )
+        ) as state_sig
     from {{ ref('jurisdictions') }} as j
-    where j.is_government and j.name is not null and j.state_code is not null
+    where j.is_government and j.state_code is not null
     group by j.state_code
 )
 
@@ -152,7 +164,8 @@ select
             coalesce(ph.phrase_sig, ''),
             coalesce(hh.heard_sig, ''),
             coalesce(rh.roster_sig, ''),
-            coalesce(sh.state_sig, '')
+            coalesce(sh.state_sig, ''),
+            uh.us_state_sig
         )
     )::text as input_hash
 from latest as l
@@ -164,3 +177,4 @@ left join phrase_hash as ph on ph.video_id = l.video_id
 left join heard_hash as hh on hh.video_id = l.video_id
 left join roster_hash as rh on rh.jurisdiction_id = r.jurisdiction_id
 left join state_allow_hash as sh on sh.state_code = r.state_code
+cross join us_state_hash as uh

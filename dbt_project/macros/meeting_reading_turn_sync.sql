@@ -59,6 +59,8 @@ begin
          where video_id = any(v_ids);
     end if;
 end $$;
+{% else %}
+select 1
 {% endif %}
 {%- endmacro %}
 

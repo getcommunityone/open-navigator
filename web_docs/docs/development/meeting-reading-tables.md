@@ -348,9 +348,11 @@ fingerprint in `int_meeting_reading_turn_input` and `gold.meeting_reading_turn_s
 metadata, `int_meeting_turn_gave_address`, `int_meeting_reading_turn_phrase`, `int_meeting_reading_heard_name`, current
 `person_government` roster names, and state government allowlist names. Before inserting changed rows, a pre-hook
 deletes stale/changed recordings (including re-reads that now yield 0 served turns) after removing their referencing
-rows in `meeting_reading_mention` and `meeting_speaker_capacity` so inbound foreign keys remain valid. Rebuild those
-child models after changing `meeting_reading_turn`. To force a full re-redaction after macro/filter changes, bump the
-version literal in `int_meeting_reading_turn_input` or pass `--vars '{full_run: true}'`.
+rows in `meeting_reading_mention` and `meeting_speaker_capacity` so inbound foreign keys remain valid. Run
+`dbt run --select meeting_reading_turn+` (or rebuild `meeting_reading_mention` and `meeting_speaker_capacity` right
+after) because deleting changed videos from those child tables leaves them absent until rebuilt. To force a full
+re-redaction after macro/filter changes, bump the version literal in `int_meeting_reading_turn_input` or pass
+`--vars '{full_run: true}'`.
 
 ## One speaker label per person across slices (#3396)
 
