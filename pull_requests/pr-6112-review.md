@@ -1,47 +1,28 @@
 ---
 pr: 6112
+issue: 5998
 branch: fix/5998-reels-linked-clip-first
 title: "fix(reels): a copied clip address opens that clip"
 author: jcbowyer
 reviewed_at: 2027-01-02
-reviewer: github-actions
+reviewer: claude-code (self-review)
 head_sha: b0740ab6f39ff12a9042f54d84ac94d5bdd18b72
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(reels): a copied clip address opens that clip
+# PR Review: a copied clip address opens that clip
 
 ## Summary
 
-Automated review (#648) for PR #6112 on `fix/5998-reels-linked-clip-first`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A copied clip address opens its own clip, and the page says so when we no longer serve it.
 
-## Scope of Change
+## Checked
 
-- `api/app.py`
-- `api/main.py`
-- `api/routes/reels.py`
-- `tests/test_api_reel_by_id_5998.py`
-- `tests/test_privacy_redaction_api.py`
-- `web_app/src/api/reels.ts`
-- `web_app/src/components/reels/useReels.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/ReelsPage.linked.test.tsx`
-- `web_app/src/pages/ReelsPage.tsx`
-- `web_docs/docs/development/reels-design.md`
-
-## CI Status
-
-See the PR checks on `b0740ab6f39f`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The new route uses the list's own columns, safety rule, unsafe-words filter and name filter. The privacy test now lists it.
+- New API tests failed before the fix. Whole Python suite: 15,874 passed, 120 skipped, 2 failed. Both also fail on `main`: #6109, and one that fails only when the suite is started in the background (it passes run directly).
+- Whole web suite: 6,035 passed. Type check clean. Looked at in a browser with stand-in data at 390 and 1280 px.
+- The route is added last, so `/api/reels/overview` still reaches the overview.
+- Scans: no secrets, no served made-up data (test data is invented), no personal data.
 
 ## Findings
 
@@ -51,12 +32,8 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None. Not tried with real clips.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The linked clip is asked for while the list is still loading, so an address whose clip is on the first page makes one extra request.
