@@ -6,12 +6,14 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../lib/api'
 import {
-  areaWords, cardWords, credits, groupDetail, groupsAt, headline, levelLabel, mapNote, maybeWords, monthOf, noneWords, placed, rowsOf, sinceChoices,
+  areaWords, cardWords, credits, groupDetail, groupsAt, headline, levelLabel, mapNote, maybeWords, monthOf, nearestWords, noneWords, placed, rowsOf, sinceChoices,
   type Area, type Group, type Kind, type Level, type MyBlock, type MyBlockItem, type MyBlockLevel, type Row,
 } from '../../utils/aroundYou'
+import type { Home } from '../../utils/savedHome'
 import ChartFrame from '../chart/ChartFrame'
 import PanelSkeleton from '../loading/PanelSkeleton'
 import HowCalculated from '../stance/HowCalculated'
+import { HOME } from './foundColors'
 
 const AroundMap = lazy(() => import('./AroundMap'))
 
@@ -61,7 +63,7 @@ function Item({ row }: { row: Row }) {
 }
 
 /** One kind: its count as the title, the map, and the list under it. `at` is the list's own answer, so the title counts it. */
-export function PickedView({ at, group, where, years, newest, items, pending, failed, controls }: {
+export function PickedView({ at, group, where, years, newest, items, pending, failed, controls, home = null }: {
   /** Null until the list is read. */
   at: MyBlockLevel | null
   group: Group
@@ -73,26 +75,34 @@ export function PickedView({ at, group, where, years, newest, items, pending, fa
   pending: boolean
   failed: boolean
   controls?: ReactNode
+  home?: Home | null
 }) {
   const [most, setMost] = useState(FIRST)
   const count = at ? group.kinds.reduce((a, k) => a + (at.counts?.[k] ?? 0), 0) : 0
   const rows = placed(items)
   const note = at && count > 0 ? mapNote(group, at, count, items) : null
   const detail = at && count > 0 ? groupDetail(group, at) : null
+  const nearest = at && count > 0 ? nearestWords(items, count, home) : null
   const legend = [
+    ...(home ? [{ key: 'home', label: 'Your home', color: HOME, shape: 'dot' as const }] : []),
     ...(rows.some((r) => r.lines.length === 0) ? [{ key: 'one', label: `One ${group.id === 'biking' ? 'bike rack' : group.one}; a number is that many close together`, color: group.color, shape: 'dot' as const }] : []),
     ...(rows.some((r) => r.lines.length > 0) ? [{ key: 'line', label: 'A bike path or lane', color: group.color, shape: 'line' as const }] : []),
   ]
-  const list = rowsOf(items, group, items.length >= count)
+  const list = rowsOf(items, group, items.length >= count, home)
   const title = <>{at ? headline(group, count, at, where, years) : `${group.label} ${where}`}{'\u00a0'}<HowCalculated caption={{ basis: group.how }} /></>
-  const words = detail && <p className="m-0 mb-2 text-base text-stone-800" data-testid="around-detail">{detail}</p>
+  const words = (nearest || detail) && (
+    <>
+      {nearest && <p className="m-0 mb-2 text-base font-semibold text-stone-900" data-testid="around-nearest">{nearest}</p>}
+      {detail && <p className="m-0 mb-2 text-base text-stone-800" data-testid="around-detail">{detail}</p>}
+    </>
+  )
   return (
     <>
       {rows.length > 0 ? (
         <ChartFrame title={title} titleAs="h3" titleClassName="!text-lg" legend={legend} legendClassName="!text-[13px]" controls={controls} source={credits(items) ?? undefined}>
           {words}
           <Suspense fallback={<PanelSkeleton what="the map" minHeight={300} />}>
-            <AroundMap rows={rows} color={group.color} many={group.many} label={`Map of ${group.many} ${where}`} />
+            <AroundMap home={home} rows={rows} color={group.color} many={group.many} label={`Map of ${group.many} ${where}`} />
           </Suspense>
         </ChartFrame>
       ) : (
@@ -129,6 +139,8 @@ interface AroundProps {
   area: Area
   town?: string | null
   heading?: string
+  /** The reader's home, when they gave an address or saved one. It is sent nowhere: this page measures from it. */
+  home?: Home | null
 }
 
 /** Another area is another reader's page: nothing of the last one, not even while the new one loads. */
@@ -153,7 +165,7 @@ export function settle(data: MyBlock | undefined, picks: Picks) {
   return { level, groups, group, since: group?.id === 'crashes' ? picks.since : null }
 }
 
-function Around({ area, town, heading = 'What is around you' }: AroundProps) {
+function Around({ area, town, heading = 'What is around you', home = null }: AroundProps) {
   const [picks, setPicks] = useState<Picks>({ level: null, group: null, since: null })
   // The counts at every level, of all years: one request, no items fetched. The time picked is the list's alone.
   const counts = useQuery(ask(area, { limit: 0 }))
@@ -161,7 +173,7 @@ function Around({ area, town, heading = 'What is around you' }: AroundProps) {
   const list = useQuery({ ...ask(area, { level: level ?? undefined, kinds: group?.kinds, since, limit: MOST, countsAllLevels: false }), enabled: Boolean(group && level) })
   return (
     <AroundView
-      heading={heading} town={town} mainZip={!area.zip} picks={picks} onPick={(next) => setPicks({ ...picks, ...next })}
+      home={home} heading={heading} town={town} mainZip={!area.zip} picks={picks} onPick={(next) => setPicks({ ...picks, ...next })}
       data={counts.data} pending={counts.isPending} failed={counts.isError} onRetry={() => void counts.refetch()}
       list={list.data} listPending={list.isPending} listFailed={list.isError}
     />
@@ -169,7 +181,7 @@ function Around({ area, town, heading = 'What is around you' }: AroundProps) {
 }
 
 /** The drawing, apart from its requests, so it is tested without them. */
-export function AroundView({ heading, town, mainZip = false, picks, onPick, data, pending, failed, onRetry, list, listPending, listFailed }: {
+export function AroundView({ heading, town, mainZip = false, picks, onPick, data, pending, failed, onRetry, list, listPending, listFailed, home = null }: {
   heading: string
   town?: string | null
   /** The ZIP code is worked out, not the reader's own words. */
@@ -184,6 +196,7 @@ export function AroundView({ heading, town, mainZip = false, picks, onPick, data
   list: MyBlock | undefined
   listPending: boolean
   listFailed: boolean
+  home?: Home | null
 }) {
   const { level, groups, group, since } = settle(data, picks)
   // On a phone the map is under all the kinds: a press brings it into view, also of the kind already picked.
@@ -249,7 +262,7 @@ export function AroundView({ heading, town, mainZip = false, picks, onPick, data
           <div ref={shown} className="mt-4 scroll-mt-20">
             {group && (
               <PickedView
-                key={`${group.id}-${level}-${since ?? ''}`}
+                key={`${group.id}-${level}-${since ?? ''}`} home={home}
                 at={unread ? null : list?.levels?.find((l) => l.level === level) ?? null} group={group} where={where} years={group.id === 'crashes' ? years : null}
                 newest={group.id === 'crashes' ? data.newest?.crash : undefined} items={unread ? [] : list?.items ?? []} pending={listPending} failed={unread} controls={group.id === 'crashes' ? when : undefined}
               />

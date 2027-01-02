@@ -40,13 +40,15 @@ describe('NearHomePage', () => {
 
   it('never puts the location or the ZIP in a URL, analytics or storage', () => {
     const src = readFileSync(new URL('./NearHomePage.tsx', import.meta.url), 'utf8')
-    expect(src).toContain("api.post<NearHome>('/near-home', where)")
+    expect(src).toContain("api.post<NearHome>('/near-home', asked.where)")
+    expect(src).toContain("api.post<NearHome>('/near-home', { ...state.where, radius_miles: reach })")
     expect(src).toContain("api.post<FoundPlace>('/near-home/find', { place: place.trim() })")
     expect(src).not.toMatch(/localStorage|sessionStorage|useSearchParams|navigate\(|track\([^)]*(zip|point|where|place)/)
   })
 
   it('says the answer is about the block the reader chose on the map (#5965)', () => {
     expect(html(<NearHomeResult data={answer({})} picked />)).toContain('Within a mile of your block')
+    expect(html(<NearHomeResult data={answer({})} picked home />)).toContain('Within a mile of your home')
     expect(html(<NearHomeResult data={answer({})} />)).not.toContain('Within a mile of your block')
   })
 

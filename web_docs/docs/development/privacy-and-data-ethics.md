@@ -434,8 +434,14 @@ in served data stay "First L." unless the person claims their comment and choose
   - Nothing is sent while the reader types. "Find my block" sends the text once, in the body of `POST /api/near-home/find`, and the page
     says that the Census Bureau looks it up and we don't keep it.
   - We pass it to the U.S. Census Geocoder, then ask the Bureau's map service for the outline and streets of that block, or of the
-    blocks at that corner. The text, the point and the block are in no log, trace, cache, storage or analytics.
-  - The answer holds the Bureau's own middle point of the block, never the address's point, and that is what the second request uses.
+    blocks at that corner. The text, the point and the block are in no log, trace, cache, storage of ours or analytics.
+  - The answer holds the address's point as well as the block (owner, 2027-01-02: "i want to know how close this is to my house"). It goes
+    back to the reader who typed it and to nobody else, with `Cache-Control: no-store`. The page puts the home on its maps, works out
+    the distances in the browser, and sends the point once more in the body of `POST /api/near-home`, like a device's location.
+  - **A reader can save their home, in their own browser only** (owner, 2027-01-02). Nothing is saved until they press "Save my home".
+    The address, its point and its block go in that browser's storage, under their account or "signed out", and never to us. The page
+    says so first, and that others could see it on a shared computer. It is not shown after sign-out, and "Remove my home" deletes it.
+  - To draw the map, the reader's browser asks OpenStreetMap for the street pictures of that area.
     `POST /api/near-home` itself still refuses a body with an address.
 - **The block map on `/near-home` asks the Census Bureau from the reader's browser (#5965).** A reader who looks up a ZIP code
   can tap their Census block on a map. To draw it, their browser asks the Census Bureau's map service for that ZIP code's outline,

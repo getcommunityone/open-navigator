@@ -1,4 +1,4 @@
-"""``POST /api/near-home`` (#4216, MAP-5.1): what our records hold within a mile of a home.
+"""``POST /api/near-home`` (#4216, MAP-5.1): what our records hold within 1, 10 or 25 miles of a home.
 
 The reader's 5-digit ZIP code, or the point their device gave, arrives in the body, so it is in no URL, log or browser
 history. This answer takes no street address: a body that holds one is refused. The U.S. Census Geocoder
@@ -7,7 +7,7 @@ on a span or cached (AGENTS.md, "Our users' data").
 
 Only a record with a real point of its own is measured, with one exception: a decision about a private home. We never say
 where that home is, so it stands at a point inside its Census area (#5560). It is listed when that point is within the
-mile, marked ``location_is_approximate``, and with no distance, because the home itself can be nearer or farther. A data
+distance asked, marked ``location_is_approximate``, and with no distance, because the home itself can be nearer or farther. A data
 center site placed at its town, a decision about a whole road or a whole town, and a meeting (which has no point at all) are
 left out, and ``left_out`` says so. A shelter that
 keeps its location private is never returned. A ZIP code is an area with no point, so a ZIP answer lists what has that
@@ -19,7 +19,8 @@ body there too.
 
 ``POST /api/near-home/find`` (#6107; owner, 2027-01-02, which changes #4340 for this page) finds the reader's block from an address or
 the nearest intersection, and names it by its streets. The text goes once to the Census Geocoder and is not kept: it is never
-logged, cached or put on a span. The answer gives the block's own middle point, never the address's.
+logged, cached or put on a span. The answer also says where the address is, so that its own reader sees their home on the map and how
+far each place is from it (owner, 2027-01-02). It goes back to that reader alone.
 """
 
 from __future__ import annotations
@@ -87,6 +88,7 @@ class NearHomeRequest(BaseModel):
     zip: str | None = Field(None, pattern=r"^[0-9]{5}$", description="A 5-digit ZIP code.")
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
+    radius_miles: Literal[1, 10, 25] = Field(1, description="How far from the point to look. A ZIP answer has no distance.")
 
     @model_validator(mode="after")
     def _one_question(self) -> NearHomeRequest:
@@ -185,6 +187,9 @@ class FoundPlace(BaseModel):
     kind: Literal["address", "corner"] | None = None
     label: str | None = Field(None, description="The address or corner as the Census Bureau matched it.")
     corner: tuple[float, float] | None = Field(None, description="Where the two streets meet, as longitude and latitude. Null for an address.")
+    home: tuple[float, float] | None = Field(
+        None, description="Where the address is, as longitude and latitude, for its own reader's map. Never kept. Null for a corner."
+    )
     blocks: list[FoundBlock] = Field([], description="One block for an address, or the blocks that meet at a corner, from the north round.")
     streets: list[NamedStreet] = []
 
@@ -449,6 +454,7 @@ async def find_block(body: FindRequest, response: Response) -> FoundPlace:
             kind="corner" if corner else "address",
             label=address_label(str(match["matchedAddress"])),
             corner=at if corner else None,
+            home=None if corner else at,
             blocks=[
                 FoundBlock(
                     geoid=b.geoid,
@@ -466,7 +472,7 @@ async def find_block(body: FindRequest, response: Response) -> FoundPlace:
 
 @router.post("", response_model=NearHome)
 async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
-    """Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept."""
+    """Records near a point, or with a ZIP code in their address. Nothing the reader sends is kept."""
     response.headers["Cache-Control"] = "no-store"
     with tracer.start_as_current_span("near-home") as span:
         # Never the ZIP, the point, the block or the block group.
@@ -496,7 +502,7 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
         home_block = next((str(g["GEOID"]) for g in geos.get(BLOCKS) or [] if len(str(g.get("GEOID") or "")) == 15), None)
         answer = NearHome(
             matched=True,
-            radius_miles=RADIUS_MILES,
+            radius_miles=float(body.radius_miles),
             block_group_geoid=str(block["GEOID"]) if block else None,
             block_geoid=home_block,
             tract_geoid=home_block[:11] if home_block else None,
@@ -505,5 +511,5 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
             county=to_body(county, ours),
             left_out=LEFT_OUT_MILE,
         )
-        await collect_around(answer, lat, lon, RADIUS_MILES)
+        await collect_around(answer, lat, lon, float(body.radius_miles))
         return answer

@@ -1,6 +1,7 @@
 // What our maps hold around a reader (#5864), from `POST /api/my-block` (#5848). The words and the picks, apart from the drawing,
 // so they are tested without it. Every number is one the API sent; a kind it couldn't read is never shown as none.
 import type { components } from '../lib/api.types'
+import { fromHome, milesFrom, type Home } from './savedHome'
 
 export type MyBlock = components['schemas']['MyBlock']
 export type MyBlockItem = components['schemas']['MyBlockItem']
@@ -207,7 +208,7 @@ export function itemLink(i: MyBlockItem): Row['link'] {
 }
 
 /** The list. The pieces of one path under one name are one row, and so are the cameras of one maker. */
-export function rowsOf(items: readonly MyBlockItem[], group: Group, all = true): Row[] {
+export function rowsOf(items: readonly MyBlockItem[], group: Group, all = true, home: Home | null = null): Row[] {
   if (group.id === 'cameras') {
     const makers = new Map<string, number>()
     for (const i of items) makers.set(i.name ?? '', (makers.get(i.name ?? '') ?? 0) + 1)
@@ -215,12 +216,16 @@ export function rowsOf(items: readonly MyBlockItem[], group: Group, all = true):
       .map(([name, count]) => ({ id: name || 'none', name: name ? `Made by ${name}` : 'Maker not on the map', detail: all ? `${n(count)} ${count === 1 ? 'camera' : 'cameras'}` : null, organization: null, link: null }))
   }
   const rows = new Map<string, Row & { pieces: number }>()
-  for (const i of items) {
+  // From a home, the nearest first; what has no spot of its own comes last.
+  const miles = new Map(home ? placed(items).map((p) => [p.item, milesFrom(home, p)]) : [])
+  const ordered = home ? [...items].sort((a, b) => (miles.get(a) ?? Infinity) - (miles.get(b) ?? Infinity) || 0) : items
+  const away = (i: MyBlockItem) => (miles.has(i) ? fromHome(miles.get(i)!) : null)
+  for (const i of ordered) {
     const line = i.kind === 'bike_path' || i.kind === 'bike_lane'
     const key = line ? `${i.kind}|${i.name ?? ''}` : i.id
     const had = rows.get(key)
     if (had) had.pieces += 1
-    else rows.set(key, { id: i.id, name: itemName(i), detail: itemDetail(i, group.kinds.length > 1), organization: i.organization_id ?? null, link: line || i.kind === 'parking' || i.organization_id ? null : itemLink(i), pieces: 1 })
+    else rows.set(key, { id: i.id, name: itemName(i), detail: [itemDetail(i, group.kinds.length > 1), away(i)].filter(Boolean).join(' · ') || null, organization: i.organization_id ?? null, link: line || i.kind === 'parking' || i.organization_id ? null : itemLink(i), pieces: 1 })
   }
   return [...rows.values()].map(({ pieces, ...r }) => (pieces > 1 ? { ...r, detail: [r.detail, `${n(pieces)} stretches`].filter(Boolean).join(' · ') } : r))
 }
@@ -286,3 +291,11 @@ export function linePoints(geojson: string | null | undefined): Point[][] {
 /** The items with a spot of their own. */
 export const placed = (items: readonly MyBlockItem[]): Placed[] =>
   items.flatMap((item) => (item.latitude == null || item.longitude == null ? [] : { item, lat: item.latitude, lon: item.longitude, lines: linePoints(item.line_geojson) }))
+
+/** "The nearest one on the map is 0.4 miles from your home." Null unless every one on record was sent: a nearer one could be missing. */
+export function nearestWords(items: readonly MyBlockItem[], total: number, home: Home | null): string | null {
+  const spots = placed(items)
+  if (!home || spots.length === 0 || items.length < total) return null
+  const miles = fromHome(Math.min(...spots.map((p) => milesFrom(home, p))))
+  return spots.length === 1 ? `It is ${miles}, in a straight line.` : `The nearest one on the map is ${miles}, in a straight line.`
+}

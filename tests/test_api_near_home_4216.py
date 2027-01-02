@@ -117,6 +117,17 @@ def test_a_point_gives_what_is_within_a_mile_and_who_governs(monkeypatch) -> Non
     assert str(LAT) not in r.text and str(LON) not in r.text
 
 
+def test_a_reader_can_look_10_or_25_miles_out_and_no_further(monkeypatch) -> None:
+    for miles in (1, 10, 25):
+        conn = Conn()
+        body = ask(monkeypatch, conn, {**POINT, "radius_miles": miles}).json()
+        assert body["radius_miles"] == float(miles)
+        asked = [args for sql, args in conn.calls if "miles <= $7" in sql]
+        assert asked and {args[6] for args in asked} == {float(miles)}
+        assert all(args[3] - args[2] == pytest.approx(2 * 1.02 * miles / nh.MILES_PER_DEGREE) for args in asked)
+    assert ask(monkeypatch, Conn(), {**POINT, "radius_miles": 500}).status_code == 422
+
+
 def test_the_block_is_named_by_its_streets_and_an_outage_costs_only_the_name(monkeypatch) -> None:  # #6098
     conn = Conn()
     assert ask(monkeypatch, conn).json()["area_name"] == "the Census block bounded by Oak St and Elm St (ZIP 99999)"

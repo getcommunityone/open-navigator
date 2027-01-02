@@ -1,7 +1,7 @@
 // #6107: the blocks at a corner or an address. Test-only places: nothing here is served.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { pictureOf, SIZE, type FoundPlace } from '../../utils/cornerPicture'
+import { viewOf, type FoundPlace } from '../../utils/cornerPicture'
 import FoundBlocks from './FoundBlocks'
 
 const STEP = 0.001
@@ -44,28 +44,36 @@ describe('FoundBlocks', () => {
     expect(out).toContain('Your block: 2nd St, 3rd St, Ash Ave and Elm Ave')
     expect(out).toContain('1 Test St, Testville, ZZ 99999')
     expect(out).not.toContain('<button')
+    expect(out).toContain('Opening the map')
   })
 
   it('still names and lists the blocks when there is no outline to draw', () => {
     const out = html({ ...corner, blocks: corner.blocks!.map((b) => ({ ...b, outline: [] })), streets: [] })
-    expect(out).not.toContain('<svg viewBox')
+    expect(out).not.toContain('Opening the map')
     expect(out.match(/<button/g)).toHaveLength(3)
   })
 })
 
-describe('pictureOf', () => {
-  const picture = pictureOf(corner)!
-  it('puts north at the top, and each number inside its block', () => {
-    const [ne, se, sw] = picture.blocks.map((b) => b.at)
-    expect(ne![0]).toBeGreaterThan(SIZE / 2)
-    expect(ne![1]).toBeLessThan(SIZE / 2)
-    expect(se![1]).toBeGreaterThan(SIZE / 2)
-    expect(sw![0]).toBeLessThan(SIZE / 2)
-    expect(picture.corner).toEqual([SIZE / 2, SIZE / 2])
+describe('viewOf', () => {
+  it('puts each number inside its block, near the corner', () => {
+    const [ne, se, sw] = viewOf(corner)!.blocks.map((b) => b.at)
+    expect(ne![0]).toBeGreaterThan(33)
+    expect(ne![1]).toBeGreaterThan(-87)
+    expect(se![0]).toBeLessThan(33)
+    expect(se![1]).toBeGreaterThan(-87)
+    expect(sw![1]).toBeLessThan(-87)
+    expect(viewOf(corner)!.corner).toEqual([33, -87])
   })
 
-  it('writes each street once, and no route number over a street that has a name', () => {
-    expect(picture.labels.map((l) => l.name).sort()).toEqual(['2nd St', 'Elm Ave'])
-    for (const { at } of picture.labels) expect(Math.hypot(at[0] - SIZE / 2, at[1] - SIZE / 2)).toBeGreaterThan(18)
+  it('shows all of a big block at an address, so its own streets are on the map', () => {
+    const wide = ring(0, 0).map(([x, y]) => [-87 + (x + 87) * 25, 33 + (y - 33) * 25] as [number, number]) // about 2.3 by 2.8 km
+    const [[south, west], [north, east]] = viewOf({ ...corner, kind: 'address', corner: null, blocks: [{ ...corner.blocks![0]!, outline: [wide] }] })!.box
+    expect([south, west, north, east].map((n) => Number(n.toFixed(4)))).toEqual([33, -87, 33.025, -86.975])
+  })
+
+  it('a corner of big blocks still opens close to the corner', () => {
+    const big = corner.blocks!.map((b) => ({ ...b, latitude: 33 + (b.latitude - 33) * 40, longitude: -87 + (b.longitude + 87) * 40 }))
+    const [[south], [north]] = viewOf({ ...corner, blocks: big })!.box
+    expect((north - south) * 111_320).toBeCloseTo(600, 0)
   })
 })

@@ -58,8 +58,10 @@ saved neighborhood, and on `/near-home` after an address, an intersection, "Use 
 Most people know their address, or the nearest corner, and not their Census block. So the first box on `/near-home` is "Your address, or
 the nearest intersection" (owner, 2027-01-02, [#6107](https://github.com/getcommunityone/open-navigator/issues/6107)).
 
-- **An address** goes straight to its block. The page draws it with its streets, and what is near it follows.
-- **An intersection** ("Main St and 2nd Ave, Springfield IL") shows a small map of the blocks that meet there, numbered, and the same
+- **An address** goes straight to its block. The page shows the whole block outlined on a street map, however big it is, with a
+  pin on the home, and what is near it follows. (Until 2 January 2027 it drew its own picture, at most 380 metres each way from
+  the block's middle, so a big block showed an empty middle and none of the streets in its name.)
+- **An intersection** ("Main St and 2nd Ave, Springfield IL") shows a street map of the blocks that meet there, numbered, and the same
   blocks as buttons: "Northeast of the corner", then its streets. The reader picks theirs.
 - `POST /api/near-home/find` (`api/block_finder.py`) asks the Census Geocoder once. It knows addresses and intersections alike. Then
   it asks the Bureau's map service for the block outlines and the streets round them. That service sometimes hangs, so a request
@@ -69,7 +71,15 @@ the nearest intersection" (owner, 2027-01-02, [#6107](https://github.com/getcomm
   "along" them, and with none it goes by its Census number. A block needs no 10 homes here: that rule is for naming someone
   else's home, and here readers are told about their own.
 - A road with a route number and a name goes by its name: University Blvd, not State Rte 215.
-- What the reader types is not kept: [Privacy and data ethics](./privacy-and-data-ethics.md).
+- **How far from home** (owner, 2 January 2027). With an address, the home is on every map on the page, each place says how far it
+  is in a straight line, the list starts with the nearest, and a line says how far the nearest one is. That line shows only when
+  every place on record was sent, because a nearer one could be missing otherwise. Distances are to a tenth of a mile: the
+  Census Bureau places an address along its street, not on its roof. The browser works these out, so the home is not sent again.
+- **Within 1, 10 or 25 miles** are buttons over the list of decisions, food, shelter, health care, job centers and data centers.
+  `POST /api/near-home` takes `radius_miles` (1, 10 or 25) with a point; a ZIP code has no distance.
+- **Save my home** keeps the address, its point and its block in the reader's own browser, one for each account. The page then opens
+  on it with no look-up. It goes off the page at sign-out, and "Remove my home" deletes it (`web_app/src/utils/savedHome.ts`).
+- What the reader types is not kept by us: [Privacy and data ethics](./privacy-and-data-ethics.md).
 
 ## Finding your block on a map
 
@@ -82,7 +92,7 @@ like our other shape maps ([#6098](https://github.com/getcommunityone/open-navig
    Main St"). There is no street map at this level. A ZIP code of one part skips it.
 2. **The blocks** of the part pressed, after a smooth zoom (none for a reader who asked for less motion). Streets and buildings
    show under them from here on.
-3. **One block.** The page says what it is called, and "This is my block" gives the answer: "Within a mile of your block", from a
+3. **One block.** The page says what it is called, and "This is my block" gives the answer, "Your block", from a
    point inside that block.
 
 What an area is called follows the rule for a private home (owner, 29 December 2026: 10 homes or more, else the tract):
