@@ -50,6 +50,14 @@ describe('NearHomePage', () => {
     expect(html(<NearHomeResult data={answer({})} />)).not.toContain('Within a mile of your block')
   })
 
+  it('calls the block by its streets, before its numbers (#6098)', () => {
+    const out = html(<NearHomeResult data={answer({ area_name: 'the Census block bounded by Oak St and Elm St (ZIP 99999)' })} />)
+    expect(out).toContain('You are in the Census block bounded by Oak St and Elm St (ZIP 99999).')
+    expect(html(<NearHomeResult data={answer({ area_name: 'Census tract 1.02 (ZIP 99999)' })} picked blockName="the Census block bounded by Oak St and Elm St" />)).toContain(
+      'You are in the Census block bounded by Oak St and Elm St (ZIP 99999).',
+    )
+  })
+
   it('says which block the answer is about, by its streets, before its numbers (#6107)', () => {
     const out = html(<NearHomeResult data={answer({})} picked blockName="the Census block bounded by Oak St and Elm St" />)
     expect(out).toContain('You are in the Census block bounded by Oak St and Elm St.')

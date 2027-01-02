@@ -54,11 +54,18 @@ class Conn:
         key = "shelter" if "= 'shelter'" in sql else next((k for k in self.rows if f"FROM {k} " in sql), "")
         return self.rows.get(key, [])
 
-    async def fetchval(self, sql: str, *args: Any) -> int | None:
+    async def fetchval(self, sql: str, *args: Any) -> int | str | None:
+        if "zip_census_area" in sql:  # #6098
+            self.calls.append((sql, args))
+            if "zip_census_area" in self.broken:
+                raise asyncpg.PostgresError(f"bad value {args}")
+            return "the Census block bounded by Oak St and Elm St (ZIP 99999)"
         return 1 if self.zip_known else None
 
 
-def ask(monkeypatch, conn: Conn, body: dict[str, Any] = POINT, match: Any = MATCH, transport: Any = None) -> httpx.Response:
+def ask(
+    monkeypatch, conn: Conn, body: dict[str, Any] = POINT, match: Any = MATCH, transport: Any = None, path: str = "/api/near-home"
+) -> httpx.Response:
     class Pool:
         @asynccontextmanager
         async def acquire(self):
@@ -89,7 +96,7 @@ def ask(monkeypatch, conn: Conn, body: dict[str, Any] = POINT, match: Any = MATC
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            return await c.post("/api/near-home", json=body)
+            return await c.post(path, json=body)
 
     return asyncio.run(go())
 
@@ -108,6 +115,40 @@ def test_a_point_gives_what_is_within_a_mile_and_who_governs(monkeypatch) -> Non
     assert "left out" in body["left_out"]
     # The point itself isn't sent back.
     assert str(LAT) not in r.text and str(LON) not in r.text
+
+
+def test_the_block_is_named_by_its_streets_and_an_outage_costs_only_the_name(monkeypatch) -> None:  # #6098
+    conn = Conn()
+    assert ask(monkeypatch, conn).json()["area_name"] == "the Census block bounded by Oak St and Elm St (ZIP 99999)"
+    assert (["990010001001053", "99001000100"],) in [args for _sql, args in conn.calls]
+    r = ask(monkeypatch, Conn(broken=("zip_census_area",)))
+    assert r.status_code == 200 and r.json()["area_name"] is None and r.json()["matched"]
+
+
+def area(geoid: str, kind: str, name: str, at: float | None = 33.1) -> dict[str, Any]:
+    return {"area_geoid": geoid, "area_kind": kind, "tract_geoid": geoid[:11], "area_name": name, "latitude": at, "longitude": at and -87.5}
+
+
+def test_a_zip_gives_its_named_areas_with_their_named_blocks(monkeypatch) -> None:  # #6098
+    conn = Conn({"zip_census_area": [
+        area("99001000200", "tract", "Census tract 2", None),
+        area("99001000100", "tract", "north Testville near Main St (ZIP 99999)"),
+        area("990010001001053", "block", "the Census block along Oak St (ZIP 99999)"),
+    ]})
+    r = ask(monkeypatch, conn, {"zip": "99999"}, path="/api/near-home/areas")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    plain, north = r.json()["areas"]
+    assert plain["blocks"] == [] and plain["latitude"] is None
+    assert north["name"].startswith("north Testville") and [b["geoid"] for b in north["blocks"]] == ["990010001001053"]
+    assert conn.calls[0][1] == ("99999",)
+
+
+def test_a_zip_nobody_lives_in_has_no_areas_and_an_outage_is_a_503_without_the_zip(monkeypatch) -> None:  # #6098
+    assert ask(monkeypatch, Conn(), {"zip": "99998"}, path="/api/near-home/areas").json() == {"matched": False, "zip": "99998", "areas": []}
+    down = ask(monkeypatch, Conn(broken=("zip_census_area",)), {"zip": "99998"}, path="/api/near-home/areas")
+    assert down.status_code == 503 and "99998" not in down.text
+    for bad in ({"zip": "9999"}, {"zip": "99999", "address": ADDRESS}, {}):
+        assert ask(monkeypatch, Conn(), bad, path="/api/near-home/areas").status_code == 422
 
 
 def test_the_point_reaches_no_log_span_or_error(monkeypatch, caplog) -> None:

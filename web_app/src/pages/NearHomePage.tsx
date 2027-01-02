@@ -101,6 +101,9 @@ export function NearHomeResult({ data, around, picked = false, focus = picked, b
   const groups = nearGroups(data)
   const none = noneLine(data)
   const census = censusLine(data.block_geoid)
+  // The name the reader just picked, with its ZIP code; else the name we hold for the area (#6098).
+  const zip = data.area_name?.match(/ \(ZIP \d{5}\)$/)?.[0] ?? ''
+  const called = blockName ? `${blockName}${zip}` : data.area_name
   const unavailable = unavailableLine(data)
   return (
     <div data-answer>
@@ -111,9 +114,9 @@ export function NearHomeResult({ data, around, picked = false, focus = picked, b
             What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
           </p>
         )}
-        {blockName && <p className="mt-2 text-gray-700">You are in {blockName}.</p>}
+        {called && <p className="mt-2 text-gray-700">You are in {called}.</p>}
         {census && (
-          <p className="mt-2 text-gray-700">
+          <p className={called ? 'mt-1 text-sm text-gray-600' : 'mt-2 text-gray-700'}>
             {census} <span className="text-sm text-gray-600">Full block code: {data.block_geoid}. We don’t save it.</span>
           </p>
         )}

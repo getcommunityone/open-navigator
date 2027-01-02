@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: zip_census_area
+    description: >
+      The Census areas people live in inside a ZIP code, each with its name (#6098). One row per ZIP code and area: every 2020 tract
+      with residents there, and every block there with 10 or more homes and a street we can name. Public Census data only, no address
+      and no person. The block map on /near-home is drawn from it.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [zip, area_geoid]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [zip, area_geoid]
+    columns:
+      - name: zip
+        description: "Primary key, with area_geoid: the 5-digit 2020 ZIP area."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: area_geoid
+        description: "Primary key, with zip: an 11-digit tract or a 15-digit block."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: area_kind
+        description: "'tract' or 'block'."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['tract', 'block']
+      - name: tract_geoid
+        description: "The 11-digit tract the area is, or is in."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: area_name
+        description: >
+          The name, written to stand after the word "in": a block by its streets, a tract by its part of town and main roads, or
+          "Census tract 125.02" where the tract's town and roads aren't loaded.
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: state_code
+        description: "2-letter state code of the tract."
+        data_type: text
+      - name: state
+        description: "Full state name of the tract."
+        data_type: text
+      - name: latitude
+        description: "Latitude of the middle of where the area's people live inside the ZIP. Empty where we hold no block points."
+        data_type: double precision
+      - name: longitude
+        description: "Longitude of the same point."
+        data_type: double precision

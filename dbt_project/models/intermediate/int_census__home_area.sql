@@ -38,26 +38,10 @@ with blocks as materialized (
 ),
 
 -- ---- blocks ----
-streets as (
-    select s.block_geoid, {{ street_base_name('n.name') }} as base_name, s.meters / b.outline_meters as share, n.name
-    from {{ source('bronze', 'bronze_census_block_street_2020') }} as s
-    join blocks as b on b.block_geoid = s.block_geoid and b.housing_units >= 10
-    cross join lateral (select regexp_replace(s.street_name, '^(I|US|CR|SR)- ', '\1-') as name) as n
-    where s.road_class in ('S1100', 'S1200', 'S1400') and n.name ~ '[A-Za-z]{2}|^I-\d' and n.name !~* '\m(alley|aly|driveway|drwy)\M'
-),
-
-block_streets as (
-    select block_geoid, {{ street_shown_name('name', 'base_name', 'share') }} as name, sum(share) as share,
-           row_number() over (partition by block_geoid order by sum(share) desc, base_name) as rank
-    from streets
-    group by block_geoid, base_name
-    having sum(share) >= 0.05
-),
-
 named_blocks as (
     select block_geoid,
            array_agg(name order by substring(name from '\d+')::bigint nulls last, name) filter (where rank <= 4) as names
-    from block_streets
+    from {{ ref('int_census__block_street_name') }}
     group by block_geoid
     having count(*) >= 2 and sum(share) >= 0.5
 ),
