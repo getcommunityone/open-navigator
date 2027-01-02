@@ -33,7 +33,7 @@ import { useGoneVideos, videosAhead, withoutGone } from '../components/reels/mis
 import { ReelSlide, type ReelMotion } from '../components/reels/ReelSwipe'
 import { pageScrolls } from '../components/reels/useCardSwipe'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
-import { clipsOf, useReels } from '../components/reels/useReels'
+import { clipsOf, useLinkedReel, useReels } from '../components/reels/useReels'
 import { useReelsOverview } from '../components/reels/map/useReelsOverview'
 import BlockLevels from '../components/reels/BlockLevels'
 import TownPills from '../components/reels/TownPills'
@@ -135,7 +135,7 @@ export default function ReelsPage() {
   // With no `tab`, the reader's own list when they have one. Clips near their block come first.
   const byDefault = !choice && !askedMine && tabParam !== 'national' && !nearHome && (waiting || sources.length > 0)
   const mineAsked = askedMine || byDefault
-  const { reels: listed, total, matchedScope, levels, pending, failed, moreFailed, hasMore, loaded, loadMore, fellBack } = useReels(
+  const { reels: listed, total, matchedScope, levels, pending: listPending, failed, moreFailed, hasMore, loaded, loadMore, fellBack } = useReels(
     mineAsked ? (waiting ? [] : sources) : null,
     choice,
     nearBlock,
@@ -143,10 +143,15 @@ export default function ReelsPage() {
   )
   const followingTab = mineAsked && !fellBack
   const linked = params.get('reel')
-  // A clip pressed on Home's strip can be past the list's first page: it is here at once, and only once.
+  // A clip pressed on Home's strip can be past the list's first page: it is here at once, and only once. A copied address
+  // names its clip too, and that one is asked for (#5998). Nothing plays before it is known, so no other clip comes first.
   const [opened] = useState(() => (routerLocation.state as ReelsState | null)?.opened ?? null)
-  const pressed = !choice && !nearBlock && opened && opened.id === linked && !listed.some((r) => r.id === linked) ? opened : null
-  const all = useMemo(() => (pressed ? [pressed, ...listed] : listed), [pressed, listed])
+  const missing = !choice && !nearBlock && linked && !listed.some((r) => r.id === linked) ? linked : null
+  const inHand = opened && opened.id === missing ? opened : null
+  const asked = useLinkedReel(inHand ? null : missing)
+  const pressed = inHand ?? asked.reel
+  const pending = listPending || asked.pending
+  const all = useMemo(() => (asked.pending ? [] : pressed ? [pressed, ...listed] : listed), [asked.pending, pressed, listed])
   const reels = useMemo(() => withoutGone(all, gone), [all, gone])
   // The list's size without them, so the last clip is "11 of 11" and the end card counts what was shown.
   const totalLeft = total == null ? null : total - (all.length - reels.length)
@@ -190,6 +195,8 @@ export default function ReelsPage() {
   const hasEnd = Boolean(choice) && !pending && !hasMore && !moreFailed
   const at = placeIn(shown, place, hasEnd)
   const reel = shown[at]
+  // Said on the first clip alone: by the next one the reader has moved on.
+  const lostNote = asked.lost === null || at > 0 ? null : asked.lost === 'gone' ? 'The clip in this link is no longer here. These are other clips.' : 'The clip in this link could not be loaded right now. These are other clips.'
   // Taking out the clip on the card leaves the reader's place where it was, so the next clip fills it.
   useGoneVideos(videosAhead(shown, at), (id) => setGone((ids) => (ids.includes(id) ? ids : [...ids, id])))
   // A follow, or its Undo, counts at once: the button follows the server's last answer before the reader's list is read again.
@@ -254,10 +261,10 @@ export default function ReelsPage() {
   // Ask for the next page within two clips of the end. A failed page is asked again when the reader moves, and by "next"
   // at the last loaded clip.
   useEffect(() => {
-    if (hasMore && shown.length - 1 - at <= 2) loadMore()
+    if (hasMore && !asked.pending && shown.length - 1 - at <= 2) loadMore()
     // loadMore is new on each render; asking follows the reader's place in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasMore, loaded, shown.length, at])
+  }, [hasMore, loaded, shown.length, at, asked.pending])
   useEffect(() => {
     setFollowedHere([])
   }, [followingTab])
@@ -593,6 +600,9 @@ export default function ReelsPage() {
               {/* Its line is kept while it loads, so the card under it doesn't move. */}
               {counting && !emptyNote && (
                 <p data-testid="reels-held" className="m-0 min-h-[24px] shrink-0 px-5 pb-1 text-[13px] text-stone-300">{held && !heldBefore && held.total > 0 && clipsHeld(held)}</p>
+              )}
+              {lostNote && reel && (
+                <p role="status" data-testid="reels-lost" className="shrink-0 px-3 pb-1 text-center text-[13px] text-stone-200">{lostNote}</p>
               )}
               {emptyNote && (
                 <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">{emptyNote}</p>

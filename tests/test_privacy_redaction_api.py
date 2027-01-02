@@ -26,7 +26,7 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
 from api import privacy_redaction as pr
@@ -72,7 +72,7 @@ HANDLERS: dict[str, list[str]] = {
     "short_term_rentals": ["platform_companies"],
     "editions": ["get_edition"],
     "event_bills": ["get_bill_reference"],
-    "reels": ["list_reels"],
+    "reels": ["list_reels", "get_reel"],
     "reel_map": ["reels_meeting"],
 }
 CASES = [(m, h) for m, hs in HANDLERS.items() for h in hs]
@@ -148,7 +148,8 @@ def _fields_for(module: str, handler: str) -> tuple[frozenset[str], frozenset[st
 
 def _response_model(module: str, handler: str) -> Any:
     mod = importlib.import_module(f"api.routes.{module}")
-    for route in mod.router.routes:
+    # A module can hold a second router, for a route the apps have to add last (reels.clip_router, #5998).
+    for route in (r for router in vars(mod).values() if isinstance(router, APIRouter) for r in router.routes):
         if getattr(route, "endpoint", None) is not None and route.endpoint.__name__ == handler:
             return route.response_model or typing.get_type_hints(route.endpoint).get("return")
     raise AssertionError(f"no route for {module}.{handler}")
