@@ -191,6 +191,11 @@ python -m ingestion.meetings.reel_export render tuscaloosa-short-term-rentals --
   that clip its own `day`. Roseville's second voice is from a month before the first.
 - **Both sides or neither.** A slide with only one side is refused. When we haven't read both sides of a question, it isn't made
   into one of these.
+- **Each side can have a Reel of its own** (owner, 1 January 2027, [#6089](https://github.com/getcommunityone/open-navigator/issues/6089)).
+  A plan's `full` section gives one whole statement for and one against, up to 2 minutes each, and the two are refused apart.
+  `render <plan> --side against` makes that side's Reel. It ends on a "Now the other side" card with the other person's words and
+  the outcome, so the two and the summary are watched one after another. Start after the speaker has given a name and address, and
+  leave nothing else out of the middle.
 - **Every quote has its proof.** The plan gives the recording and the second for each quote. `check` looks the words up in our
   saved transcript and refuses a quote that isn't there within a minute of its second. When we hold no transcript it says so,
   and a person checks it. Only "um" and "uh" are ignored.

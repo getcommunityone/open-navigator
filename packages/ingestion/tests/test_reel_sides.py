@@ -324,3 +324,58 @@ def test_render_plays_music_under_the_slides_and_not_the_clip(raw, tmp_path):
         return float(log.split("mean_volume:")[1].split()[0])
 
     assert level(8, 4) > level(0.5, 1.5) + 10
+
+
+WINDSOR = yaml.safe_load((reel.PLANS / "windsor-plate-cameras.yaml").read_text(encoding="utf-8"))  # fmt: skip
+
+
+@pytest.fixture
+def paired():
+    return copy.deepcopy(WINDSOR)
+
+
+def test_full_statements_come_in_pairs(paired):
+    assert set(parse(paired).full) == {"for", "against"}
+    del paired["full"]["for"]
+    with pytest.raises(base.PlanError, match="come in pairs"):
+        parse(paired)
+
+
+def test_each_sides_reel_ends_on_the_other_side(paired):
+    plan = parse(paired)
+    before = {side: reel.draw_next(plan, side).tobytes() for side in ("for", "against")}
+    paired["local"]["for"]["quote"] = "a different quote"
+    after = {side: reel.draw_next(parse(paired), side).tobytes() for side in ("for", "against")}  # fmt: skip
+    assert before["against"] != after["against"]  # its card shows what the other side, for, said
+    assert before["for"] == after["for"]
+
+
+def test_a_full_statement_is_held_to_the_same_rules(paired):
+    lines = paired["full"]["against"]["captions"]
+    lines[0].update(words="I live at 4200 Sample Oak Drive")
+    with pytest.raises(base.PlanError, match="address") as refused:
+        parse(paired)
+    assert "Sample Oak" not in str(refused.value)
+
+
+def test_a_full_statement_has_its_own_limit(paired):
+    clip = paired["full"]["against"]
+    clip["end"] = clip["start"] + 121
+    with pytest.raises(base.PlanError, match="the most is 120s"):
+        parse(paired)
+
+
+def test_side_is_refused_without_full_statements(raw, tmp_path):
+    with pytest.raises(base.PlanError, match="no full statements"):
+        reel.run("render", parse(raw), None, tmp_path / "out.mp4", side="for")
+
+
+@needs_ffmpeg
+def test_a_sides_reel_is_its_statement_and_the_other_sides_card(paired, tmp_path):
+    recording = tmp_path / "clip.mp4"
+    base._run(["ffmpeg", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4", "-f", "lavfi", "-i", "sine=300:d=4", "-shortest",
+               "-preset", "ultrafast", str(recording)])  # fmt: skip
+    paired["full"]["for"].update(start=0.0, end=2.0, captions=[{"start": 0.1, "end": 1.5, "words": "Hello."}])  # fmt: skip
+    out = reel.render(parse(paired), [recording], None, tmp_path / "for.mp4", preset="ultrafast", side="for")  # fmt: skip
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)], capture_output=True, check=True)  # fmt: skip
+    assert float(probe.stdout) == pytest.approx(2.0 + reel.NEXT_SECONDS, abs=0.15)

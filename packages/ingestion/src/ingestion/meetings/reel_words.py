@@ -100,11 +100,11 @@ def write(path: Path, rows: list[list[float]]) -> None:
     left = iter(rows)
     lines = []
     for line in path.read_text(encoding="utf-8").splitlines():
-        if re.match(r"^    at: \[", line):
+        if re.match(r"^ +at: \[", line):
             continue
         lines.append(line)
-        if line.startswith("    words: "):
-            lines.append(f"    at: [{', '.join(f'{t:g}' for t in next(left))}]")
+        if found := re.match(r"^( +)words: ", line):
+            lines.append(f"{found[1]}at: [{', '.join(f'{t:g}' for t in next(left))}]")
     if next(left, None) is not None:
         raise base.PlanError(f"A caption in {path.name} runs over two lines; put its words on one")  # fmt: skip
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -119,12 +119,12 @@ def main() -> None:
         if path is None:
             raise SystemExit(f"No two-sided plan called {name}")
         plan = sides.parse_plan(yaml.safe_load(path.read_text(encoding="utf-8")), path.stem)  # fmt: skip
-        found.append((path, plan, [sides.fetch_clip(c, base.OUTPUT / plan.slug) for c in plan.clips]))  # fmt: skip
+        found.append((path, plan, [sides.fetch_clip(c, base.OUTPUT / plan.slug) for c in plan.every_clip]))  # fmt: skip
     # all in one go: loading the model takes longer than hearing a Reel
     heard = iter(hear([r for _, _, recordings in found for r in recordings]))
     for path, plan, _ in found:
         rows = []
-        for clip in plan.clips:
+        for clip in plan.every_clip:
             for caption, (times, share) in zip(clip.captions, align(clip.captions, next(heard), clip.start), strict=True):  # fmt: skip
                 rows.append((times, share))
                 if share < 0.5:

@@ -113,6 +113,163 @@ clips:
     end: 11422.9
     words: four, five, zero.
     at: [11420.7, 11421.4, 11422.2]
+full:
+  against:
+    hook:
+    - Turn the plate
+    - cameras back on?
+    - “There’s no discussion”
+    source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+    start: 3793.6
+    end: 3857.2
+    label: Against the cameras
+    who: Resident
+    left: 0.66
+    top: 0
+    zoom: 1.1
+    captions:
+    - start: 3793.6
+      end: 3797.1
+      words: I am here in opposition to the Flock cameras.
+      at: [3793.6, 3794.72, 3795.04, 3795.22, 3795.36, 3795.74, 3796.1, 3796.22, 3796.4]
+    - start: 3797.1
+      end: 3805.94
+      words: I find this sort of warrantless surveillance absolutely antithetical to a free society.
+      at: [3797.1, 3798.92, 3799.24, 3800.52, 3800.82, 3801.04, 3801.74, 3802.24, 3803.54, 3804.42, 3805.22, 3805.38, 3805.5]
+    - start: 3805.94
+      end: 3810.94
+      words: And I can't understand how something like this
+      at: [3805.94, 3807.06, 3808.12, 3808.68, 3809.1, 3809.6, 3810.4, 3810.72]
+    - start: 3810.94
+      end: 3816.5
+      words: could have been approved in the first place without some kind of discussion.
+      at: [3810.94, 3811.16, 3811.32, 3811.64, 3812.32, 3812.6, 3812.7, 3812.94, 3813.5, 3815.08, 3815.58, 3815.88, 3816]
+    - start: 3816.5
+      end: 3821.08
+      words: The lack of discussion is probably the single most disturbing part of this.
+      at: [3816.5, 3817.76, 3818.08, 3818.2, 3818.64, 3818.82, 3819.08, 3819.28, 3819.6, 3819.84, 3820.24, 3820.64, 3820.84]
+    - start: 3821.08
+      end: 3824.42
+      words: We have a town referendum for the budget.
+      at: [3821.08, 3822.34, 3822.74, 3823.02, 3823.3, 3823.66, 3824.02, 3824.12]
+    - start: 3824.42
+      end: 3828.36
+      words: We have a town referendum for a traffic circle that might go in.
+      at: [3824.42, 3825.12, 3825.38, 3825.52, 3825.74, 3826.04, 3826.54, 3826.94, 3827.24, 3827.66, 3827.84, 3828.02, 3828.18]
+    - start: 3828.36
+      end: 3833.8
+      words: But something that is this serious an affront to our Fourth Amendment rights
+      at: [3828.36, 3829.3, 3829.58, 3829.86, 3830.04, 3830.32, 3830.97, 3831.26, 3831.68, 3832.42, 3832.66, 3832.96, 3833.22]
+    - start: 3833.8
+      end: 3838.84
+      words: happens without anybody saying anything in public.
+      at: [3833.8, 3835.6, 3835.98, 3836.5, 3836.82, 3837.24, 3838.06]
+    - start: 3838.84
+      end: 3843.62
+      words: There's no discussion, there's no campaigning, there's no vote.
+      at: [3838.84, 3839.54, 3839.72, 3840.3, 3840.72, 3841, 3842.06, 3842.52, 3842.82]
+    - start: 3843.62
+      end: 3848.92
+      words: And if the result of this is that the good people here
+      at: [3843.62, 3844.88, 3845.38, 3845.8, 3846.5, 3846.7, 3846.92, 3847.18, 3847.46, 3848.28, 3848.4, 3848.64]
+    - start: 3848.92
+      end: 3853.28
+      words: are the ones who are going to decide on our freedoms,
+      at: [3848.92, 3849.12, 3849.24, 3849.48, 3849.62, 3849.68, 3849.86, 3850.06, 3850.56, 3851.44, 3852.66]
+    - start: 3853.28
+      end: 3855.96
+      words: then I hope you all make the right decision.
+      at: [3853.28, 3854.2, 3854.34, 3854.5, 3854.62, 3854.74, 3854.92, 3855.06, 3855.2]
+    - start: 3855.96
+      end: 3857.15
+      words: Thank you very much.
+      at: [3855.96, 3856.72, 3856.82, 3856.96]
+  for:
+    hook:
+    - Turn the plate
+    - cameras back on?
+    - “A very useful tool”
+    source: https://archive.org/download/openpublica-windsor-connecticut-9a83cafd-49e7-479e-a040-46483254a37c/9a83cafd-49e7-479e-a040-46483254a37c.mp4
+    start: 8235.2
+    end: 8322.6
+    label: For the cameras
+    who: Windsor police chief
+    left: 0.915
+    top: 0
+    zoom: 1.35
+    captions:
+    - start: 8235.2
+      end: 8240.9
+      words: So you've heard me speak many times before about how our officers use Flock cameras
+      at: [8235.2, 8235.56, 8236.34, 8236.46, 8236.68, 8237.38, 8237.9, 8238.18, 8238.42, 8239.04, 8239.36, 8239.5, 8239.74, 8240.12, 8240.46]
+    - start: 8240.9
+      end: 8246.58
+      words: and the success they've had in being able to obtain leads
+      at: [8240.9, 8242.3, 8242.78, 8243.54, 8243.98, 8244.24, 8244.4, 8244.58, 8244.8, 8244.98, 8246.14]
+    - start: 8246.58
+      end: 8248.92
+      words: on many cases where they may not have.
+      at: [8246.58, 8246.94, 8247.26, 8247.62, 8247.92, 8248.14, 8248.5, 8248.74]
+    - start: 8248.92
+      end: 8255.42
+      words: It includes larceny theft incidents, hit-and-run motor vehicle accidents,
+      at: [8248.92, 8249.02, 8250.14, 8251.56, 8251.78, 8252.88, 8254.08, 8254.62, 8254.86]
+    - start: 8255.42
+      end: 8260.7
+      words: so evading accidents, welfare checks, so people that are missing, endangered,
+      at: [8255.42, 8256.14, 8256.44, 8256.94, 8257.7, 8258.14, 8258.42, 8258.66, 8258.82, 8258.88, 8259.16]
+    - start: 8260.7
+      end: 8266.72
+      words: motor vehicle thefts, stolen motor vehicles, thefts from vehicles,
+      at: [8260.7, 8262.56, 8262.84, 8263.64, 8264.06, 8264.32, 8265.6, 8266.12, 8266.28]
+    - start: 8266.72
+      end: 8272.28
+      words: along with weapons offenses, so guns, incidents that have involved guns,
+      at: [8266.72, 8267.84, 8268.3, 8268.84, 8269.24, 8269.6, 8269.9, 8271.14, 8271.29, 8271.45, 8271.7]
+    - start: 8272.28
+      end: 8275.9
+      words: displays, threats, shots fired incidents in town.
+      at: [8272.28, 8273.04, 8273.82, 8274.72, 8275.08, 8275.42, 8275.68]
+    - start: 8275.9
+      end: 8279.46
+      words: Probably on a weekly basis, the officers asked me
+      at: [8275.9, 8277.68, 8277.84, 8277.92, 8278.08, 8278.5, 8278.72, 8278.94, 8279.24]
+    - start: 8279.46
+      end: 8282.98
+      words: when are we turning them back on because it has been such a valuable tool.
+      at: [8279.46, 8279.74, 8279.8, 8279.88, 8280.1, 8280.26, 8280.46, 8280.72, 8281.44, 8281.62, 8281.8, 8282, 8282.2, 8282.32, 8282.56]
+    - start: 8282.98
+      end: 8288.86
+      words: They are still able to search other areas not in Windsor because our cameras are off,
+      at: [8282.98, 8283.82, 8284.08, 8284.66, 8285.04, 8285.3, 8285.9, 8286.5, 8287.06, 8287.38, 8287.56, 8287.84, 8288.06, 8288.18, 8288.42, 8288.62]
+    - start: 8288.86
+      end: 8291.3
+      words: and they do continue to do that.
+      at: [8288.86, 8289.86, 8290.06, 8290.42, 8290.84, 8291, 8291.12]
+    - start: 8291.3
+      end: 8296.9
+      words: I believe during a three-month period leading up from when the cameras were shut off,
+      at: [8291.3, 8291.44, 8291.68, 8293.4, 8293.59, 8294.42, 8294.88, 8295.18, 8295.44, 8295.68, 8295.82, 8295.94, 8296.18, 8296.34, 8296.54]
+    - start: 8296.9
+      end: 8303.48
+      words: there was over 450 searches by our officers for about 70 different cases,
+      at: [8296.9, 8297.34, 8297.54, 8297.74, 8298.82, 8299.74, 8300.06, 8300.2, 8300.48, 8301.76, 8302.38, 8302.82, 8303.12]
+    - start: 8303.48
+      end: 8306.42
+      words: and then probably another 50 cases
+      at: [8303.48, 8304.24, 8304.94, 8305.46, 8305.62, 8306]
+    - start: 8306.42
+      end: 8312.86
+      words: where officers documented that Flock was unavailable to be able to search for their cases.
+      at: [8306.42, 8306.64, 8307.06, 8308.78, 8309.2, 8309.54, 8309.78, 8310.3, 8311.16, 8311.28, 8311.4, 8311.52, 8311.84, 8312.4, 8312.54]
+    - start: 8312.86
+      end: 8318.66
+      words: It is a very useful tool and I'll answer any questions
+      at: [8312.86, 8314.2, 8314.36, 8314.62, 8315.2, 8315.58, 8315.9, 8316.96, 8317.66, 8318.14, 8318.36]
+    - start: 8318.66
+      end: 8322
+      words: you may have on its use or what it provides to Windsor.
+      at: [8318.66, 8318.92, 8319.02, 8319.24, 8319.36, 8319.52, 8319.74, 8320.12, 8320.84, 8320.96, 8321.2, 8321.52]
 local:
   title: In Windsor, CT
   note: Town council · July 6, 2026
