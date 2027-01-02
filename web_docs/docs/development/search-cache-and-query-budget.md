@@ -60,6 +60,8 @@ takes free text); this cache is the route's own and bounded.
   the key stops an older answer being served under a newer version.
 - **Only whole answers.** An answer missing a type because its query failed or timed out is served but never kept,
   and an error is never kept.
+- **A count that fails is never 0 (#5887, #5992).** Every `count_*` in `api/routes/search.py` raises on a database error, so
+  its total is left out. A table this site doesn't publish is no failure: its total is left out too, and the answer is kept.
 - **Nothing per reader.** `/api/search` reads no session, cookie or user, so an answer is the same for everyone. The
   wrapper refuses, at start-up, a route that takes a `Request`, a `Depends()` or a user parameter, so a reader's own
   answer can't be shared by accident.

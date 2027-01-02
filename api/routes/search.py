@@ -16,6 +16,7 @@ from loguru import logger
 import re
 import os
 import sys
+import asyncpg
 import requests
 from functools import lru_cache
 from datetime import date, datetime, timedelta
@@ -573,7 +574,7 @@ async def count_organizations(
         except Exception as e:
             logger.error(f"Count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 # A facet count over a common word nationally ("church" ~300k matches) takes a
@@ -887,7 +888,7 @@ async def count_persons(
         except Exception as e:
             logger.error(f"Persons count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def resolve_topic_tsquery(topic_id: int) -> Optional[str]:
@@ -1274,7 +1275,7 @@ async def count_events(
         except Exception as e:
             logger.error(f"Events count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_decisions(
@@ -1389,7 +1390,7 @@ async def count_decisions(
         except Exception as e:
             logger.error(f"Decisions count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_bills(
@@ -1497,7 +1498,7 @@ async def count_bills(
         except Exception as e:
             logger.error(f"Bills count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_documents(
@@ -1605,7 +1606,7 @@ async def count_documents(
         except Exception as e:
             logger.error(f"Documents count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_meeting_documents(
@@ -1688,7 +1689,7 @@ async def count_meeting_documents(
         except Exception as e:
             logger.error(f"Meeting documents count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_topics(
@@ -1772,7 +1773,7 @@ async def count_topics(
         except Exception as e:
             logger.error(f"Topics count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_causes(query: Optional[str] = None) -> int:
@@ -1825,7 +1826,7 @@ async def count_causes(query: Optional[str] = None) -> int:
         except Exception as e:
             logger.error(f"Causes count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_questions(query: Optional[str] = None, question_id: Optional[str] = None) -> int:
@@ -1892,7 +1893,7 @@ async def count_questions(query: Optional[str] = None, question_id: Optional[str
         except Exception as e:
             logger.error(f"Questions count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_grants(
@@ -1985,7 +1986,7 @@ async def count_grants(
         except Exception as e:
             logger.error(f"Grants count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 async def count_grant_opportunities(query: Optional[str] = None) -> int:
@@ -2037,7 +2038,7 @@ async def count_grant_opportunities(query: Optional[str] = None) -> int:
         except Exception as e:
             logger.error(f"Grant opportunities count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 def _typed_zip(q: Optional[str]) -> Optional[str]:
@@ -2088,7 +2089,7 @@ async def count_news(
         except Exception as e:
             logger.error(f"News count error: {e}")
             span.record_exception(e)
-            return 0
+            raise  # the caller leaves the total out; 0 would be made up (#5992)
 
 
 
@@ -2786,7 +2787,8 @@ async def unified_search(
         late_org_count = False
         for key, outcome in zip(count_keys, counted):
             if isinstance(outcome, Exception):
-                failed_counts = True
+                # A table this site doesn't publish is no failure: the total is left out, and the answer can be kept (#5992).
+                failed_counts = failed_counts or not isinstance(outcome, asyncpg.UndefinedTableError)
                 logger.error(f"❌ {key} count failed: {_format_exc(outcome, timeout_s=SUBSEARCH_TIMEOUT_S)}")
                 if key == '__org_type_facets':
                     type_totals.pop('organizations', None)
@@ -2829,7 +2831,7 @@ async def unified_search(
         if 'grants' in type_totals and 'grants' not in counted_ok and not use_db_pagination:
             type_totals.pop('grants', None)
         # #4139: an answer missing a leg (failed or timed out) is served but never kept in the search cache.
-        if failed_searches or late_org_count or any(isinstance(o, Exception) for o in counted):
+        if failed_searches or late_org_count or failed_counts:
             search_cache.mark_degraded()
 
         if counts_only:
