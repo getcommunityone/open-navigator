@@ -1,7 +1,7 @@
 """``POST /api/near-home`` (#4216, MAP-5.1): what our records hold within a mile of a home.
 
 The reader's 5-digit ZIP code, or the point their device gave, arrives in the body, so it is in no URL, log or browser
-history. We never ask for a street address (owner, #4340), and a body that holds one is refused. The U.S. Census Geocoder
+history. This answer takes no street address: a body that holds one is refused. The U.S. Census Geocoder
 names the block group and the government a point is in. The point is used for this one answer: never stored, logged, put
 on a span or cached (AGENTS.md, "Our users' data").
 
@@ -12,6 +12,10 @@ center site placed at its town, a decision about a whole road or a whole town, a
 left out, and ``left_out`` says so. A shelter that
 keeps its location private is never returned. A ZIP code is an area with no point, so a ZIP answer lists what has that
 ZIP in its address and gives no distance.
+
+``POST /api/near-home/find`` (#6107; owner, 2027-01-02, which changes #4340 for this page) finds the reader's block from an address or
+the nearest intersection, and names it by its streets. The text goes once to the Census Geocoder and is not kept: it is never
+logged, cached or put on a span. The answer gives the block's own middle point, never the address's.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ import asyncio
 import math
 import re
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import asyncpg
 import httpx
@@ -28,10 +32,12 @@ from core_lib.privacy import is_school_board
 from fastapi import APIRouter, HTTPException, Response
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from api import block_finder
 from api.home_places import fetch_places
 from api.privacy_redaction import ensure_officials, redact_headline
+from api.routes.geocode import address_label, census_address
 from api.routes.governing_body import (
     LAYERS,
     Body,
@@ -106,6 +112,37 @@ class NearHome(BaseModel):
     items: list[NearItem] = []
     unavailable: list[Kind] = Field([], description="Kinds that couldn't be read just now. Not the same as none.")
     left_out: str | None = None
+
+
+class FindRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    place: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)] = Field(
+        description='A U.S. street address, or two streets that meet ("Main St and 2nd Ave, Springfield IL"). Looked up once and not kept.'
+    )
+
+
+class FoundBlock(BaseModel):
+    geoid: str = Field(..., description="The 15-digit 2020 Census block.")
+    name: str | None = Field(None, description='Its name by its streets, to stand after "in". Null when they don\'t say where it is.')
+    side: str | None = Field(None, description='Its side of the corner ("northeast"). Null for an address.')
+    latitude: float = Field(..., description="The Census Bureau's own point inside the block, never the address.")
+    longitude: float
+    outline: list[list[tuple[float, float]]] = Field([], description="Its outer rings, as longitude and latitude.")
+
+
+class NamedStreet(BaseModel):
+    name: str
+    lines: list[list[tuple[float, float]]] = Field(..., description="Its pieces near the blocks, as longitude and latitude.")
+
+
+class FoundPlace(BaseModel):
+    matched: bool
+    kind: Literal["address", "corner"] | None = None
+    label: str | None = Field(None, description="The address or corner as the Census Bureau matched it.")
+    corner: tuple[float, float] | None = Field(None, description="Where the two streets meet, as longitude and latitude. Null for an address.")
+    blocks: list[FoundBlock] = Field([], description="One block for an address, or the blocks that meet at a corner, from the north round.")
+    streets: list[NamedStreet] = []
 
 
 LEFT_OUT_MILE = (
@@ -282,6 +319,67 @@ async def zip_on_record(zip_code: str) -> bool:
     except (asyncpg.PostgresError, OSError, RuntimeError) as e:
         logger.warning("near home: the ZIP list could not be read ({})", type(e).__name__)
         return True
+
+
+async def _own_block(own: dict[str, Any]) -> list[block_finder.Block]:
+    """An address's block. The geocoder already gave it with its middle point, so it stands when the map service is down."""
+    try:
+        if found := await block_finder.block_by_geoid(str(own["GEOID"])):
+            return found
+    except httpx.HTTPError as exc:
+        logger.warning("near home: the Census block outline failed ({})", type(exc).__name__)
+    return [block_finder.Block(str(own["GEOID"]), float(own["INTPTLAT"]), float(own["INTPTLON"]), [])]
+
+
+@router.post("/find", response_model=FoundPlace)
+async def find_block(body: FindRequest, response: Response) -> FoundPlace:
+    """The Census block of an address, or the blocks that meet at an intersection. What the reader typed is not kept."""
+    response.headers["Cache-Control"] = "no-store"
+    with tracer.start_as_current_span("near-home.find"):  # never what was typed or found
+        try:
+            match = await census_address(body.place, layers=BLOCKS)
+            if match is None:
+                return FoundPlace(matched=False)
+            at = (float(match["coordinates"]["x"]), float(match["coordinates"]["y"]))
+            corner = " & " in str(match["matchedAddress"])
+            sides: dict[str, str] = {}
+            if corner:
+                blocks = await block_finder.blocks_at(at)
+                sides = block_finder.sides_of(at, blocks)
+                blocks = sorted((b for b in blocks if b.geoid in sides), key=lambda b: block_finder.SIDES.index(sides[b.geoid]))
+            else:
+                own = next(iter((match.get("geographies") or {}).get(BLOCKS) or []), None)
+                blocks = await _own_block(own) if own else []
+            if not blocks:
+                return FoundPlace(matched=False)
+            try:
+                streets = await block_finder.streets_around(blocks)
+            except (httpx.HTTPError, ValueError) as exc:  # the blocks still stand, without their names
+                logger.warning("near home: the Census streets failed ({})", type(exc).__name__)
+                streets = []
+        except (httpx.HTTPError, ValueError, KeyError, AttributeError, TypeError) as exc:
+            # A web error's text holds the request's URL, and so what was typed: log and send only its type.
+            logger.warning("near home: the block lookup failed ({})", type(exc).__name__)
+            raise HTTPException(status_code=503, detail="The lookup is unavailable right now.") from None
+        centre = at if corner else (blocks[0].longitude, blocks[0].latitude)
+        return FoundPlace(
+            matched=True,
+            kind="corner" if corner else "address",
+            label=address_label(str(match["matchedAddress"])),
+            corner=at if corner else None,
+            blocks=[
+                FoundBlock(
+                    geoid=b.geoid,
+                    name=block_finder.block_name(b, streets),
+                    side=sides.get(b.geoid),
+                    latitude=b.latitude,
+                    longitude=b.longitude,
+                    outline=b.rings,
+                )
+                for b in blocks
+            ],
+            streets=[NamedStreet(name=s.name, lines=s.lines) for s in block_finder.near_pieces(streets, centre)],
+        )
 
 
 @router.post("", response_model=NearHome)

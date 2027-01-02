@@ -37,7 +37,7 @@ the narrowest that has anything. A level with none says 0 and is never filled fr
 
 "What is around you" (`web_app/src/components/block/AroundYou.tsx`,
 [#5864](https://github.com/getcommunityone/open-navigator/issues/5864)) is on Home under My block, for a signed-in reader with a
-saved neighborhood, and on `/near-home` after "Use my location" or a ZIP code, signed in or not. Reels under My block links to it.
+saved neighborhood, and on `/near-home` after an address, an intersection, "Use my location" or a ZIP code, signed in or not. Reels under My block links to it.
 
 - It opens on the narrowest area that has anything. The buttons zoom out: Neighborhood, Wider neighborhood, ZIP code, the town.
 - Each kind is a button with its count. One kind at a time is on the map and in the list.
@@ -52,6 +52,24 @@ saved neighborhood, and on `/near-home` after "Use my location" or a ZIP code, s
 - The ⓘ beside each title says what is counted, from which list, and what is left out.
 - The area is in the request's body and, between our own pages, in the browser's history step. It is never in an address, storage
   or analytics, and the page never prints it.
+
+## Finding your block by address or corner
+
+Most people know their address, or the nearest corner, and not their Census block. So the first box on `/near-home` is "Your address, or
+the nearest intersection" (owner, 2027-01-02, [#6107](https://github.com/getcommunityone/open-navigator/issues/6107)).
+
+- **An address** goes straight to its block. The page draws it with its streets, and what is near it follows.
+- **An intersection** ("Main St and 2nd Ave, Springfield IL") shows a small map of the blocks that meet there, numbered, and the same
+  blocks as buttons: "Northeast of the corner", then its streets. The reader picks theirs.
+- `POST /api/near-home/find` (`api/block_finder.py`) asks the Census Geocoder once. It knows addresses and intersections alike. Then
+  it asks the Bureau's map service for the block outlines and the streets round them. That service sometimes hangs, so a request
+  that takes more than 4 seconds is sent again, up to 3 times. With no outline an address still gets its block.
+- **Names work anywhere in the country,** because the streets are read for the blocks asked about. A block is
+  "bounded by" its streets when they go round at least half of it, else
+  "along" them, and with none it goes by its Census number. A block needs no 10 homes here: that rule is for naming someone
+  else's home, and here readers are told about their own.
+- A road with a route number and a name goes by its name: University Blvd, not State Rte 215.
+- What the reader types is not kept: [Privacy and data ethics](./privacy-and-data-ethics.md).
 
 ## Finding your block on a map
 

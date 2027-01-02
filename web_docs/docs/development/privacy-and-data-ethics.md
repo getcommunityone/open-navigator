@@ -426,8 +426,16 @@ in served data stay "First L." unless the person claims their comment and choose
 - **No page asks a reader for a street address (owner, 2026-12-17, #4340).** This replaces #4312, which let `/who-governs`
   and `/near-home` ask. Both take a ZIP code or the device's location, and `POST /api/governing-body` and
   `POST /api/near-home` refuse a body that holds an address. When the city limits split a ZIP, the reader picks the side.
-  The one exception since 2026-12-29 is the search on Maps, in the next point. A form may still ask for a public place's address, such as where a
+  Two places have been allowed since: the search on Maps (2026-12-29) and the box on `/near-home` (2027-01-02), both described here. A form may still ask for a public place's address, such as where a
   service in an obituary is held.
+- **`/near-home` finds your block from an address or the nearest intersection (owner, 2027-01-02, #6107).** The owner asked
+  for it because few people can name their Census block. It changes #4340 for this page only.
+  - Nothing is sent while the reader types. "Find my block" sends the text once, in the body of `POST /api/near-home/find`, and the page
+    says that the Census Bureau looks it up and we don't keep it.
+  - We pass it to the U.S. Census Geocoder, then ask the Bureau's map service for the outline and streets of that block, or of the
+    blocks at that corner. The text, the point and the block are in no log, trace, cache, storage or analytics.
+  - The answer holds the Bureau's own middle point of the block, never the address's point, and that is what the second request uses.
+    `POST /api/near-home` itself still refuses a body with an address.
 - **The block map on `/near-home` asks the Census Bureau from the reader's browser (#5965).** A reader who looks up a ZIP code
   can tap their Census block on a map. To draw it, their browser asks the Census Bureau's map service where that ZIP code is and
   for the block outlines in the area on screen, so the Bureau sees the ZIP code, that area and the reader's network address. The
@@ -435,7 +443,7 @@ in served data stay "First L." unless the person claims their comment and choose
   a point the Census gives inside that block, never where the reader tapped, in the body of `POST /api/near-home`, where it is
   used once like a device's location. We keep neither the block nor the point.
 - **Maps can pin a street address (owner, 2026-12-29, #5639).** The owner asked to keep the old map's search by address, on
-  every Maps view. It is the only place on the site that takes one, and the reader decides to use it:
+  every Maps view. The reader decides to use it:
   - Nothing is sent while an address is being typed. Enter or "Find this address" sends it once, in the body of
     `POST /api/geocode/address`, and the box says first that the Census Bureau looks it up and we don't keep it.
   - We pass it to the U.S. Census Geocoder and answer with `Cache-Control: no-store`. It is in no log, trace, cache or error:
@@ -444,7 +452,7 @@ in served data stay "First L." unless the person claims their comment and choose
     or saved place gets it. The box the map asks its places for is rounded outward to about a kilometer.
   - The card beside the map shows the address and nothing about it. We never show an owner, a value or a tax record: that would
     tie a person to a home.
-  - `/who-governs`, `/near-home`, the home box and the town picker still take a ZIP code or the device's location only.
+  - `/who-governs`, the home box and the town picker still take a ZIP code or the device's location only.
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
   and keep nothing: not the point, its block or its block group. The reader is shown their own tract and block (#5562). Distances are rounded to a tenth of a mile, and a decision is listed

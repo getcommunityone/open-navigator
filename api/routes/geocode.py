@@ -23,9 +23,10 @@ keeps working.
 NOTE: for production scale, self-host Nominatim or use a paid geocoder — a
 single shared 1 req/s budget is a courtesy limit, not a throughput guarantee.
 
-``POST /geocode/address`` (#5639) is separate: a street address typed in the search box on Maps, the one place we ask for
-one (owner, 2026-12-29). It arrives in the request body, goes once to the U.S. Census Bureau's geocoder and is not kept: it
-is never cached, logged, traced or put in an address of ours, and an error names only the kind of failure.
+``POST /geocode/address`` (#5639) is separate: a street address typed in the search box on Maps (owner, 2026-12-29). Only
+that box and ``POST /near-home/find`` (#6107) take one. It arrives in the request body, goes once to the U.S. Census Bureau's
+geocoder and is not kept: it is never cached, logged, traced or put in an address of ours, and an error names only the kind of
+failure.
 """
 
 from __future__ import annotations
@@ -245,13 +246,13 @@ def address_label(matched: str) -> str:
     return f"{', '.join(words)}, {state.upper()} {zip_code}"
 
 
-async def census_address(address: str) -> dict[str, Any] | None:
+async def census_address(address: str, layers: str = "Counties") -> dict[str, Any] | None:
     """The Census Bureau's first match for an address, or None. One request, identified, with a timeout."""
     params = {
         "address": address,
         "benchmark": "Public_AR_Current",
         "vintage": "Current_Current",
-        "layers": "Counties",
+        "layers": layers,
         "format": "json",
     }
     async with httpx.AsyncClient(timeout=20, headers={"User-Agent": _USER_AGENT}) as client:
