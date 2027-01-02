@@ -95,7 +95,7 @@ def test_curated_viral_seed_rows_pass_safety_and_duration_gates() -> None:
     seed_path = Path(__file__).resolve().parents[1] / "dbt_project" / "seeds" / "curated_viral_reel_seed.csv"
     with seed_path.open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) >= 17
+    assert len(rows) >= 19
     ids = [r["reel_id"] for r in rows]
     assert len(ids) == len(set(ids))
     expected = {
@@ -109,10 +109,17 @@ def test_curated_viral_seed_rows_pass_safety_and_duration_gates() -> None:
         "viral-hisd-2026-08-13",
         "viral-jonesboro-2026-12-12",
         "viral-loganville-2026-11-12",
+        "viral-pittsburg-2026-07-20",
+        "viral-hillsboro-2025-11-04",
     }
     assert expected.issubset(set(ids))
     for r in rows:
-        assert r["speaker_adult_verified"] == "true", r["reel_id"]
+        assert r["speaker_adult_verified"] in {"true", "false"}, r["reel_id"]
+        if r["speaker_adult_verified"] == "false":
+            assert "school" not in r["jurisdiction_id"].lower(), r["reel_id"]
+            assert "school" not in r["body_name"].lower(), r["reel_id"]
+            assert "board of education" not in r["body_name"].lower(), r["reel_id"]
+            assert "board of managers" not in r["body_name"].lower(), r["reel_id"]
         assert r["safety_approved"] == "true", r["reel_id"]
         dur = int(r["end_seconds"]) - int(r["start_seconds"])
         assert 15 <= dur <= 360, f"{r['reel_id']} duration={dur}"

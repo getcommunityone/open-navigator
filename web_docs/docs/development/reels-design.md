@@ -53,7 +53,7 @@ Open Publica MP4 recordings on archive.org, and video files on a city's own meet
 - **Left out for safety,** on top of the rules under [What is left out](#what-is-left-out): a recording whose body or
   government we don't know, and a minute in which a speaker gives a home address or tells their own or a relative's story of illness, addiction, arrest or lost housing,
   or uses strong language, or in which an age under 18 is said. The rules read the captions with every run of spaces as one,
-  because some captions hold two (#5952). The recording can't be redacted, so the whole clip goes.
+  because some captions hold two (#5952). The recording can't be redacted, so the whole clip goes. Automated topic and decision clips keep these youth/minor exclusions; audited curated viral clips (`kind = 'viral'`) of young speakers at general public meetings (city or county councils, never school-board meetings) that are already published on an official channel are allowed without naming the speaker in headlines or text (`AGENTS.md`, "Minors and students").
 - **One meeting, one clip of a moment.** A second upload of a meeting we have makes no clips (`int_meeting_copy__youtube`), nor does
   a recording from the same place, within three days, whose minute on the topic has the same phrases said as often. When we hold
   a meeting from both YouTube and Open Publica (`meeting_openpublica.in_our_archive`, `meeting_source_map`, or same-place
@@ -91,7 +91,7 @@ Open Publica MP4 recordings on archive.org, and video files on a city's own meet
 `decision_clip` keeps the decision's own words (`headline`, `outcome`) and its counted vote (`vote_yes`, `vote_no`, empty when
 the record gives no count). A clip's own minute runs from `clip_start_seconds` to `clip_end_seconds`.
 `discussion_end_seconds` is how far the page may play on, to hear the discussion out (owner, 31 December 2026, #5949): the end
-of the recorded window, but never into a moment held out because it may show a young person, and never past the recording's next
+of the recorded window, but never into a moment held out because it may show a young person (automated decision clips keep this guardrail; audited curated viral clips from non-school general public meetings follow `AGENTS.md`, "Minors and students"), and never past the recording's next
 clip. It is empty for a window over two hours, which is a misread, and for topic clips. `meeting_clip_number` counts a
 meeting's clips in order, so the feed can show one clip from each meeting before a second from any.
 

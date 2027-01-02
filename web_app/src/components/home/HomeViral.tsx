@@ -6,8 +6,8 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Flame, Play } from 'lucide-react'
 import { fetchReels } from '../../api/reels'
 import { formatDateOnly } from '../../lib/dates'
-import { archiveStill } from '../../lib/youtubeThumbnail'
 import { CLIP_DATE, formatViralViews, type Reel } from '../../utils/reels'
+import { fileStill } from '../reels/clipStill'
 import { useGoneVideos, withoutGone } from '../reels/missingStill'
 import { clipsOf } from '../reels/useReels'
 import HowCalculated from '../stance/HowCalculated'
@@ -48,13 +48,13 @@ export function viralBasis(reels: readonly Reel[]): string {
   ].join(' ')
 }
 
-/** Candidate stills to try in order: hand-picked YouTube frame or hqdefault, then archive.org thumbnail for file clips. */
+/** Candidate stills to try in order: hand-picked YouTube frame or hqdefault, then archive.org or portal frame for file clips. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function pictures(r: Reel): { src: string; bars: boolean }[] {
   const frame = BETTER_FRAME[r.videoId]
   const yt = r.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(r.videoId)}/${frame ?? 'hqdefault'}.jpg` : frame ? `https://i.ytimg.com/vi/${encodeURIComponent(r.videoId)}/${frame}.jpg` : null
-  const archive = archiveStill(r.mediaUrl)
-  return [...(yt ? [{ src: yt, bars: true }] : []), ...(archive ? [{ src: archive, bars: false }] : [])]
+  const filePic = fileStill(r)
+  return [...(yt ? [{ src: yt, bars: true }] : []), ...(filePic ? [{ src: filePic, bars: false }] : [])]
 }
 
 const MANY = 5
