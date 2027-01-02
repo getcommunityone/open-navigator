@@ -63,7 +63,7 @@ def test_the_list_of_copies(body, want):
     assert ah.listed_copies(body) == want
 
 
-def _archive(copies: dict[str, tuple[str, str]], status: int = 200):
+def _archive(copies: dict[str, tuple[str, str]], status: int = 200, refused_copy: tuple[str, int] | None = None):
     asked: list[str] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -76,6 +76,8 @@ def _archive(copies: dict[str, tuple[str, str]], status: int = 200):
         if "/cdx/" in url:
             return httpx.Response(200, text=json.dumps([["timestamp", "digest"], *([s, d] for s, (d, _) in copies.items())]))
         stamp = url.split("/web/")[1][:14]
+        if refused_copy and stamp == refused_copy[0]:
+            return httpx.Response(refused_copy[1])
         return httpx.Response(200, text=copies[stamp][1], headers={"content-type": "text/html"})
 
     saved: list[ah.PageHistory] = []
@@ -111,6 +113,19 @@ def test_a_refusal_from_archive_org_ends_the_run(status):
     result, saved, asked = _archive({OLD: ("A", BEFORE)}, status=status)
     assert result["refused"] and result["done"] == 0 and saved == []
     assert len({u for u in asked}) == 1  # the second page is never asked for
+
+
+def test_a_page_with_a_refused_copy_is_written_down_so_the_next_run_starts_behind_it():
+    result, saved, asked = _archive({OLD: ("A", BEFORE), NEW: ("B", BEFORE)}, refused_copy=(NEW, 403))
+    assert result == {"pages": 2, "done": 1, "left": 1, "refused": True}
+    assert [h.page.jurisdiction_id for h in saved] == ["sampleton_0100001"]
+    assert saved[0].refused and saved[0].copies_read == 1 and {r["seen_on"] for r in saved[0].rows} == {date(2024, 4, 2)}
+    assert sum(NEW in u for u in asked) == 1 and not any(URL + "2" in u for u in asked)  # it stops, and asks nothing again
+
+
+def test_too_many_requests_is_about_us_so_the_page_stays_on_the_list():
+    result, saved, _ = _archive({OLD: ("A", BEFORE), NEW: ("B", BEFORE)}, refused_copy=(NEW, 429))
+    assert result["refused"] and result["done"] == 0 and saved == []
 
 
 def test_the_nightly_list_puts_recorded_councils_first_and_waits_7_30_or_90_days():
