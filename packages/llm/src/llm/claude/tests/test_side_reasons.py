@@ -548,21 +548,23 @@ def test_parallel_workers_tag_all_and_enforce_hard_cap(tmp_path: Path, monkeypat
 
     barrier = threading.Barrier(2, timeout=2.0)
     use_barrier = True
+    waited = 0
     active = 0
     max_active = 0
     guard = threading.Lock()
     call_cost = 0.0002
 
     def fake_call_tagger(*a, **k):
-        nonlocal active, max_active
+        nonlocal active, max_active, waited
+        should_wait = False
         with guard:
             active += 1
             max_active = max(max_active, active)
-        if use_barrier and max_active <= 2:
-            try:
-                barrier.wait()
-            except threading.BrokenBarrierError:
-                pass
+            if use_barrier and waited < 2:
+                waited += 1
+                should_wait = True
+        if should_wait:
+            barrier.wait()
         with guard:
             active -= 1
         return {"text": reply, "cost_usd": call_cost, "error": None}
@@ -598,6 +600,46 @@ def test_parallel_workers_tag_all_and_enforce_hard_cap(tmp_path: Path, monkeypat
     rows_cap = [json.loads(line) for line in next(out_cap.glob("*.jsonl")).read_text().splitlines()]
     assert len(rows_cap) == 2
     assert list(out_cap.glob("*-pending.json")) == []
+
+
+def test_call_tagger_retries_rate_limit_error_and_records_cost(tmp_path: Path, monkeypatch) -> None:
+    """#6077: HTTP 429 / RateLimitError retries once with backoff and counts both attempts."""
+    import anthropic
+    import httpx
+    from llm.claude import text_client
+    from llm.gemini.audio_extract import PendingRequests
+    from llm.usage import calls as usage_calls
+
+    calls = {"n": 0}
+    sleeps: list[float] = []
+    reply = json.dumps({"reasons": [{"kind": "no_reason_given"}], "speaker_check": "resident"})
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    resp = httpx.Response(429, request=req)
+
+    def fake_call(**_kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise anthropic.RateLimitError("rate limited", response=resp, body=None)
+        return SimpleNamespace(
+            text=reply,
+            usage=SimpleNamespace(
+                input_token_count=100,
+                output_token_count=50,
+                cached_input_token_count=0,
+                cache_write_token_count=0,
+            ),
+        )
+
+    monkeypatch.setattr(text_client, "call_claude_analysis", fake_call)
+    monkeypatch.setattr(usage_calls, "record_llm_call", lambda **_: None)
+    monkeypatch.setattr(sr.time, "sleep", sleeps.append)
+
+    pending = PendingRequests(tmp_path / "p.json", 0.01)
+    res = sr.call_tagger(object(), sr.DEFAULT_MODEL, [{"type": "text", "text": "sys"}], "usr", 100, 50, pending, "sid-1")
+    assert res["error"] is None
+    assert calls["n"] == 2
+    assert len(sleeps) == 1 and 2.0 <= sleeps[0] <= 3.0
+    assert res["cost_usd"] > 0
 
 
 def test_max_output_tokens_leaves_room_for_haiku_thinking() -> None:

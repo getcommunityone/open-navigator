@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import random
 import re
 import threading
 import time
@@ -788,6 +789,7 @@ def call_tagger(
     while True:
         attempts += 1
         usage, error, text = None, None, ""
+        retryable_status = False
         pending.sent()
         try:
             result = call_claude_analysis(
@@ -803,6 +805,7 @@ def call_tagger(
             text, usage = result.text, result.usage
         except anthropic.APIError as err:
             error = f"{type(err).__name__}: {getattr(err, 'message', err)}"
+            retryable_status = isinstance(err, anthropic.RateLimitError) or getattr(err, "status_code", None) in (429, 529)
         except Exception as err:  # noqa: BLE001 - refusal, truncation or empty answer: keep what it cost
             error = f"{type(err).__name__}: {err}"
             usage = getattr(err, "usage", None)
@@ -841,12 +844,10 @@ def call_tagger(
                 error == "unparseable reply"
                 or "Connection" in error
                 or "Timeout" in error
-                or "RateLimit" in error
-                or "429" in error
-                or "Overloaded" in error
+                or retryable_status
             )
         ):
-            delay = 2.0 * attempts if ("RateLimit" in error or "429" in error or "Overloaded" in error) else 1.0
+            delay = (2.0 * attempts + random.uniform(0.0, 1.0)) if retryable_status else 1.0
             logger.warning("{}: attempt failed ({}); retrying once", side_id, error)
             time.sleep(delay)
             continue
@@ -1038,47 +1039,60 @@ def run(
         )
         return 0
 
+    # All mutable state below (spent, in_flight_reserved, tagged, in_flight, out writes) runs on the main thread.
     lock = threading.Lock()
     in_flight_reserved = 0.0
     stopped_at_cap = False
     stop_reason: tuple[int, float, float] | None = None
+    first_exc: BaseException | None = None
     in_flight: dict[Future[dict[str, Any]], tuple[Job, Any, float]] = {}
 
     def _settle(done_futs: Iterable[Future[dict[str, Any]]]) -> None:
-        nonlocal spent, in_flight_reserved, tagged
+        nonlocal spent, in_flight_reserved, tagged, first_exc
         for fut in done_futs:
             job, pending, reserve = in_flight.pop(fut)
-            res = fut.result()
-            with lock:
-                in_flight_reserved = max(0.0, in_flight_reserved - reserve)
-                spent += res["cost_usd"]
-                if res["error"]:
-                    logger.warning(
-                        "{}: not tagged ({})", job.side.meeting_reading_side_id, res["error"]
+            try:
+                res = fut.result()
+                with lock:
+                    spent += res["cost_usd"]
+                    if res["error"]:
+                        logger.warning(
+                            "{}: not tagged ({})", job.side.meeting_reading_side_id, res["error"]
+                        )
+                        pending.clear()
+                        continue
+                    tag = check_answer(parse_reply(res["text"]), job.reason_list, job.window)
+                    row = tag_row(
+                        job.side,
+                        tag,
+                        list_version=job.reason_list.list_version,
+                        model=ns.model,
+                        cost_usd=res["cost_usd"],
                     )
-                    pending.clear()
-                    continue
-                tag = check_answer(parse_reply(res["text"]), job.reason_list, job.window)
-                row = tag_row(
-                    job.side,
-                    tag,
-                    list_version=job.reason_list.list_version,
-                    model=ns.model,
-                    cost_usd=res["cost_usd"],
-                )
-                with out.open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-                pending.clear()  # the row now records the cost
-                tagged += 1
+                    with out.open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    pending.clear()  # the row now records the cost
+                    tagged += 1
+            except Exception as exc:  # noqa: BLE001 - drain remaining paid futures before propagating
+                logger.exception("{}: failed while settling result", job.side.meeting_reading_side_id)
+                if first_exc is None:
+                    first_exc = exc
+            finally:
+                with lock:
+                    in_flight_reserved = max(0.0, in_flight_reserved - reserve)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for n, job in enumerate(jobs, 1):
+            if first_exc is not None:
+                break
             prefix = min(job.tokens, len(job.system[0]["text"]) // 4)
             reserve = worst_case_usd(ns.model, job.tokens, prefix)
             while True:
                 while len(in_flight) >= workers:
                     done_futs, _ = wait(in_flight, return_when=FIRST_COMPLETED)
                     _settle(done_futs)
+                if first_exc is not None:
+                    break
                 with lock:
                     over_cap = spent + in_flight_reserved + reserve > ns.cap_usd
                     if not over_cap:
@@ -1092,7 +1106,7 @@ def run(
                 stopped_at_cap = True
                 stop_reason = (n - 1, reserve, cur_spent)
                 break
-            if stopped_at_cap:
+            if stopped_at_cap or first_exc is not None:
                 break
             pending = PendingRequests(
                 out_dir / f"{CLASSIFIER_VERSION}-{stamp}-{job.side.meeting_reading_side_id}-pending.json",
@@ -1118,6 +1132,8 @@ def run(
         while in_flight:
             done_futs, _ = wait(in_flight, return_when=FIRST_COMPLETED)
             _settle(done_futs)
+    if first_exc is not None:
+        raise first_exc
     if stopped_at_cap and stop_reason is not None:
         done_n, reserve, cur_spent = stop_reason
         logger.error(
