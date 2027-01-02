@@ -40,6 +40,8 @@ NUMBERED = re.compile(r"^(?:(?:State|US|Co|County|Old|N|S|E|W) )*(?:Hwy|Rte|Rd|H
 SMALLEST_BLOCK_M2 = 1500
 ALONG_METERS = 6.0
 SAMPLE_METERS = 10.0
+#: A rural block can be 200 km round: it is measured at this many points at most, so naming it stays quick.
+MOST_SAMPLES = 400
 #: How much of the streets is sent for the picture.
 PICTURE_METERS = 400
 SIDES = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
@@ -130,12 +132,15 @@ def _area(ring: Sequence[Point]) -> float:
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in pairwise([*ring, ring[0]]))) / 2
 
 
-def _samples(ring: Sequence[Point]) -> list[Point]:
-    """Points along an outline, at the middle of pieces about ``SAMPLE_METERS`` long."""
-    found = []
+def _samples(ring: Sequence[Point], step: float) -> list[Point]:
+    """Points along an outline, one every ``step`` metres."""
+    found, due = [], step / 2
     for a, b in pairwise([*ring, ring[0]]):
-        n = max(1, round(math.dist(a, b) / SAMPLE_METERS)) if a != b else 0
-        found.extend((a[0] + (b[0] - a[0]) * (i + 0.5) / n, a[1] + (b[1] - a[1]) * (i + 0.5) / n) for i in range(n))
+        long = math.dist(a, b)
+        while due < long:
+            found.append((a[0] + (b[0] - a[0]) * due / long, a[1] + (b[1] - a[1]) * due / long))
+            due += step
+        due -= long
     return found
 
 
@@ -159,7 +164,9 @@ def block_name(block: Block, streets: Sequence[Street]) -> str | None:
         for line in s.lines
         for a, b in pairwise(in_meters(line, origin))
     ]
-    outline = [p for ring in block.rings for p in _samples(in_meters(ring, origin))]
+    rings = [in_meters(ring, origin) for ring in block.rings]
+    step = max(SAMPLE_METERS, sum(math.dist(a, b) for r in rings for a, b in pairwise([*r, r[0]])) / MOST_SAMPLES)
+    outline = [p for ring in rings for p in _samples(ring, step)]
     if not outline:
         return None
     along: dict[str, int] = defaultdict(int)
@@ -172,6 +179,8 @@ def block_name(block: Block, streets: Sequence[Street]) -> str | None:
             along[_base(name)] += 1
             spellings[_base(name)].add(name)
     round_it = [name for name, n in along.items() if n / len(outline) >= 0.05]
+    if not round_it:  # a big block among many short roads: the two longest beside it
+        round_it = sorted((name for name, n in along.items() if n / len(outline) >= 0.01), key=lambda name: (-along[name], name))[:2]
     if not round_it:
         return None
     bounded = len(round_it) > 1 and sum(along[name] for name in round_it) / len(outline) >= 0.5
@@ -250,4 +259,3 @@ def near_pieces(streets: Iterable[Street], centre: Point, meters: float = PICTUR
         if lines:
             found.append(Street(s.name, lines))
     return found
-

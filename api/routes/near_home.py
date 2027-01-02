@@ -362,6 +362,8 @@ async def find_block(body: FindRequest, response: Response) -> FoundPlace:
             logger.warning("near home: the block lookup failed ({})", type(exc).__name__)
             raise HTTPException(status_code=503, detail="The lookup is unavailable right now.") from None
         centre = at if corner else (blocks[0].longitude, blocks[0].latitude)
+        # Off the main loop: a big rural block takes a second to measure.
+        names = await asyncio.to_thread(lambda: {b.geoid: block_finder.block_name(b, streets) for b in blocks})
         return FoundPlace(
             matched=True,
             kind="corner" if corner else "address",
@@ -370,7 +372,7 @@ async def find_block(body: FindRequest, response: Response) -> FoundPlace:
             blocks=[
                 FoundBlock(
                     geoid=b.geoid,
-                    name=block_finder.block_name(b, streets),
+                    name=names[b.geoid],
                     side=sides.get(b.geoid),
                     latitude=b.latitude,
                     longitude=b.longitude,

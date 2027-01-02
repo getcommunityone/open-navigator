@@ -147,6 +147,18 @@ def test_a_block_with_streets_on_little_of_it_is_along_them_and_with_none_has_no
     assert bf.block_name(block, []) is None
 
 
+def test_a_huge_block_is_measured_at_a_few_hundred_points() -> None:
+    ring = bf.in_meters(bf.read_blocks([block_feature("990010001001001", 0, 0, size=0.5)])[0].rings[0], (LON, LAT))
+    around = 2 * (0.5 * bf.METERS_PER_DEGREE) * 2
+    assert len(bf._samples(ring, around / bf.MOST_SAMPLES)) <= bf.MOST_SAMPLES
+
+
+def test_a_big_block_with_only_short_roads_beside_it_takes_the_longest_two() -> None:
+    block = bf.read_blocks([block_feature("990010001001001", 0, 0)])[0]
+    short = [road("A Ln", (0.2, 0), (0.37, 0)), road("B Ln", (0.5, 0), (0.64, 0)), road("C Ln", (0.8, 0), (0.86, 0))]
+    assert bf.block_name(block, bf.read_streets(short)) == "the Census block along A Ln and B Ln"
+
+
 def test_a_strip_between_two_lanes_is_not_a_block_at_the_corner() -> None:
     blocks = bf.read_blocks([block_feature("990010001001001", 0, 0), block_feature("990010001001009", 0, 0, size=0.0002)])
     assert set(bf.sides_of((LON, LAT), blocks)) == {"990010001001001"}
